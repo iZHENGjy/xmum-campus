@@ -602,6 +602,7 @@ body.wd-open #socStat,body.wd-open #socMenu,body.wd-open #socCard,body.wd-open #
   function endRide(why, tell){
     const R = S.ride; if (!R) return;
     S.ride = null; window.RIDE_CAM = null;
+    if (!driving && typeof engineStop === 'function') engineStop();   /* the driver's engine started in rideFrame */
     if (tell) send(R.uid, 'bye', {});
     const p = peer(R.uid), c = p && p.car;
     if (c){
@@ -632,6 +633,9 @@ body.wd-open #socStat,body.wd-open #socMenu,body.wd-open #socCard,body.wd-open #
     if (dt > 0 && R.lx != null){ const v = Math.min(120, Math.hypot(cp.x - R.lx, cp.z - R.lz) / dt); R.sp = (R.sp || 0) + (v - (R.sp || 0)) * Math.min(1, dt * 4); }
     R.lx = cp.x; R.lz = cp.z;
     window.RIDE_CAM = {car:c, sp:R.sp || 0};
+    /* the engine sound: js/40-vehicles.js only starts it when you get into a car yourself, so a passenger starts one for the driver's car
+       (its own pitch per model; js/90-main.js feeds it the driver's speed). Retried every frame until the audio is unlocked; a new car swaps it */
+    if (typeof engineStart === 'function' && (!engine || R.ek !== c.kind)){ if (engine) engineStop(); engineStart(c.kind); R.ek = engine ? c.kind : ''; }
     nw.x = cp.x + cs * s[0] + sn * s[2]; nw.z = cp.z - sn * s[0] + cs * s[2]; nw.y = cp.y + s[1]; nw.h = h;
     nw.state = 'sit'; nw.air = false; nw.spd = 0; nw.vy = 0; nw.bike = !!(c.T && c.T.bike);
     if (camYawHold <= 0) camYaw += wrapA(h + Math.PI - camYaw) * Math.min(1, dt * 3);
