@@ -25,52 +25,7 @@ function wdNebula(g, w, h, bg, blobs){
   g.fillStyle = bg; g.fillRect(0, 0, w, h);
   for (const [x, y, r, c] of blobs){ for (const dx of [-w, 0, w]){ const gr = g.createRadialGradient(x * w + dx, y * h, 0, x * w + dx, y * h, r * w); gr.addColorStop(0, c); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); } }
 }
-/* XMUM 校徽 badge: drawn here; if assets/xmum-crest.png exists (the official crest, square, transparent corners) it is used instead */
-let wdCrestImg = null, wdCrestTried = false;
-function wdCrestLoad(){
-  if (wdCrestTried) return; wdCrestTried = true;
-  const im = new Image(); im.onload = () => { wdCrestImg = im; for (const k of ['crestBody', 'crestBelly']) if (wdTexCache[k]) wdTexCache[k].redraw(); }; im.src = 'assets/xmum-crest.png';
-}
-function wdArcText(g, txt, r, step, top, font){
-  g.font = font; const chars = [...txt], st = top ? step : -step;
-  chars.forEach((ch, i) => { const a = (i - (chars.length - 1) / 2) * st; g.save(); g.rotate(a); g.translate(0, top ? -r : r); g.fillText(ch, 0, 0); g.restore(); });
-}
-function wdStar8(g, x, y, r){
-  g.beginPath(); for (let i = 0; i < 16; i++){ const a = i / 16 * Math.PI * 2, rr = i % 2 ? r * .42 : r; g.lineTo(x + Math.sin(a) * rr, y - Math.cos(a) * rr); } g.closePath(); g.fill();
-}
-/* drawn after the crest the owner sent: blue double ring, 廈門大學 over the top (read right to left), UNIVERSITAS AMOIENSIS under it,
-   eight-point stars either side, a shield with the gate tower and the 止於至善 ribbon in the middle */
-function wdCrest(g, cx, cy, rx, ry){
-  g.save(); g.translate(cx, cy); g.scale(rx / 100, ry / 100);
-  g.fillStyle = '#fbfcfe'; g.beginPath(); g.arc(0, 0, 100, 0, 7); g.fill();
-  if (wdCrestImg){ g.save(); g.beginPath(); g.arc(0, 0, 97, 0, 7); g.clip(); g.drawImage(wdCrestImg, -97, -97, 194, 194); g.restore(); g.restore(); return; }
-  const B = '#1d3f8f'; g.strokeStyle = B; g.fillStyle = B; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.lineWidth = 7; g.beginPath(); g.arc(0, 0, 95, 0, 7); g.stroke(); g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 61, 0, 7); g.stroke();
-  wdArcText(g, '學大門廈', 78, .5, true, '900 27px "Noto Serif SC","Songti SC",serif');
-  wdArcText(g, 'UNIVERSITAS AMOIENSIS', 79, .118, false, '800 16px Arial,sans-serif');
-  wdStar8(g, -78, 0, 10); wdStar8(g, 78, 0, 10);
-  /* shield */
-  g.lineWidth = 2.5; g.beginPath(); g.moveTo(-30, -40); g.lineTo(30, -40); g.lineTo(30, 4); g.quadraticCurveTo(30, 28, 0, 38); g.quadraticCurveTo(-30, 28, -30, 4); g.closePath(); g.stroke();
-  /* gate tower: two wings, a taller middle with battlements, an arched gate */
-  g.fillRect(-22, -14, 44, 26); g.fillRect(-12, -26, 24, 12);
-  for (const [x0, y0, n] of [[-22, -18, 5], [-12, -30, 3]]) for (let i = 0; i < n; i++) g.fillRect(x0 + i * (n === 5 ? 9.4 : 8.4), y0, 5, 4.5);
-  g.fillStyle = '#fbfcfe'; g.beginPath(); g.moveTo(-7, 12); g.lineTo(-7, 0); g.arc(0, 0, 7, Math.PI, 0); g.lineTo(7, 12); g.closePath(); g.fill();
-  for (const x of [-17, 13]) g.fillRect(x, -8, 4, 6); g.fillRect(-3, -22, 6, 5);
-  /* motto ribbon */
-  g.fillStyle = '#fbfcfe'; g.strokeStyle = B; g.lineWidth = 2;
-  g.beginPath(); g.moveTo(-40, 22); g.quadraticCurveTo(0, 32, 40, 22); g.lineTo(38, 36); g.quadraticCurveTo(0, 46, -38, 36); g.closePath(); g.fill(); g.stroke();
-  g.fillStyle = B; g.font = '700 10px "Noto Serif SC","Songti SC",serif'; g.fillText('善 至 於 止', 0, 33);
-  g.restore();
-}
 const WD_TEX = {
-  crestBody:() => { wdCrestLoad(); return wdTex('crestBody', 512, 256, (g, w, h) => {
-    g.fillStyle = '#3c80e0'; g.fillRect(0, 0, w, h);
-    const ry = 23, rx = ry * 1.75;   /* the lathe stretches u about 1.75x more than v round the belly */
-    for (const [u, v] of [[.5, .45], [.3, .58], [.7, .58], [.38, .26], [.62, .26], [.12, .66], [.88, .66], [.5, .78]]) wdCrest(g, u * w, (1 - v) * h, rx * (v > .7 ? .8 : 1), ry);
-  }); },
-  crestBelly:() => { wdCrestLoad(); return wdTex('crestBelly', 256, 256, (g, w, h) => {
-    g.fillStyle = '#a9d0f2'; g.fillRect(0, 0, w, h); wdCrest(g, w / 2, h * .54, 68, 100);
-  }, true); },
   rainbow:() => wdTex('rainbow', 128, 128, (g, w, h) => {
     const im = g.createImageData(w, h), c = new THREE.Color();
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){
@@ -182,7 +137,6 @@ const WD_ITEMS = [
   {id:'blue', slot:'skin', name:'蓝色型', desc:'冷静的蓝奶娃', price:60, tier:'n', skin:'#3f8fe6', belly:'#b6dcf7', hand:'#2a5a9c', foot:'#24508c'},
   {id:'rainbow', slot:'skin', name:'虹彩型', desc:'从头到脚一道彩虹', price:1200, tier:'r', tex:'rainbow', belly:'#f4ead8', hand:'#5b4fd2', foot:'#4b3fb8'},
   {id:'galaxy', slot:'skin', name:'星空型', desc:'身上有星星，晚上会发光', price:2800, tier:'l', tex:'galaxy', glow:'galaxyGlow', belly:'#2a2f6e', hand:'#24263a', foot:'#1e2032', iris:'#9fe0ff'},
-  {id:'xmumblue', slot:'skin', name:'XMUM 校徽型', desc:'蓝色奶娃，肚子上一枚大校徽，身上贴满小校徽', price:999, tier:'r', tex:'crestBody', bellyTex:'crestBelly', hand:'#3a3d44', foot:'#2c5aa6'},
   {id:'gold', slot:'skin', name:'鎏金型', desc:'纯金打造，全校最贵', price:5000, tier:'l', skin:'#f3c24e', metal:.4, rough:.3, belly:'#f3dc9a', hand:'#6b4f1d', foot:'#5a4218'},
 
   /* body shapes */
