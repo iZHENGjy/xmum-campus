@@ -887,7 +887,7 @@ XI18N.add({
 '皮肤':'Skin', '服饰':'Outfit', '头饰':'Head', '眼部':'Eyes', '颈部':'Neck', '背后':'Back', '手上':'Hand', '身形':'Body',
 '原味奶黄':'Classic custard', '最初的样子':'The original look', '橙色型':'Orange', '像一颗大橙子':'Like a big orange', '粉色型':'Pink', '草莓牛奶味':'Strawberry milk flavour',
 '白色型':'White', '刚洗完澡':'Fresh out of the bath', '蓝色型':'Blue', '冷静的蓝奶娃':'A calm blue Naiwa', '虹彩型':'Rainbow', '从头到脚一道彩虹':'A rainbow from head to toe',
-'星空型':'Starry', '身上有星星，晚上会发光':'Covered in stars that glow at night', 'XMUM 校徽型':'XMUM crest', '蓝色奶娃，肚子上一枚大校徽，身上贴满小校徽':'A blue Naiwa with a big crest on the belly and little crests all over',
+'星空型':'Starry', '身上有星星，晚上会发光':'Covered in stars that glow at night',
 '鎏金型':'Gilded', '纯金打造，全校最贵':'Solid gold, the priciest on campus', '原版身材':'Original', '圆滚滚':'Round', '更圆、肚子更大':'Rounder, bigger belly', '瘦高':'Tall', '苗条一点、高一点':'A bit slimmer and taller', '大只':'Big', '整只大一号':'One size up all over',
 '衬衫领带':'Shirt & tie', '上班族奶娃：白衬衫、蓝领带、黑西裤':'Office Naiwa: white shirt, blue tie, black trousers', '警察制服':'Police uniform', '浅蓝警服、深蓝领带、警徽和肩章。被保安追的时候穿上它':'Light-blue uniform, navy tie, badge and epaulettes. Wear it when the guards are after you',
 '红马甲':'Red vest', '双髻红衫那套的马甲，敞着怀露出肚皮':'The vest from the twin-bun outfit, open to show the belly', '圣诞衣装':'Christmas suit', '红衣白毛边、黑腰带，配圣诞帽更像':'Red with white fur trim and a black belt; best with the Santa hat',
