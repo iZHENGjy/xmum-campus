@@ -8,6 +8,7 @@
  *   4. 速度线（标准、高清）和边缘模糊（只有电脑的标准、高清）：一次全屏绘制，慢下来就不画。借 js/18-gfx.js 的 gfxPost。
  *   5. 奶娃：加速往后仰、急刹往前栽、过弯往外甩、快了脸被风吹扁张着嘴、飞起来举手瞪眼、落地压扁弹一下。
  *      以车顶那圈胶边为支点转，所以不会从车顶穿出来。
+ *   6. 搭车的人（js/96-social.js）也有这些：车的位置是网络传来的，加速、转弯、腾空由 senseRide 自己估；同车的人在各自屏幕上一起做动作。
  * 「暂停」面板里能关掉（开车特效）；系统开了「减少动态效果」时镜头和速度线默认就是关的。
  * 存档：localStorage「xmum-feel-v1」= {fx}。
  * 对外：window.XFeel = {st 当前状态, fx, setFx(on)} */
@@ -84,6 +85,30 @@
     S.air = !!c.air; S.vy = c.vy;
     const thr = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.y; S.thr = Math.abs(thr) < .1 ? 0 : clamp(thr, -1, 1);
   }
+  /* a passenger: the car is the driver's ghost (js/net.js), all we have is where it is. Speed and its changes are eased twice, or every
+     network correction would throw 奶娃 about */
+  const Q = {a:0, x:0, y:0, z:0, h:0, w:0, vx:0, vz:0, vf:0, up:0};
+  function senseRide(c, dt){
+    const p = c.root.position, h = c.root.rotation.y;
+    if (c !== S.car){
+      relax(S.car); S.car = c; S.acc = S.lat = S.land = S.nos = S.thr = 0; S.air = false; S.fresh = true; B.p = B.pv = B.r = B.rv = 0;
+      Q.x = p.x; Q.y = p.y; Q.z = p.z; Q.h = h; Q.a = Q.w = Q.up = 0; Q.vx = Math.sin(h) * S.v; Q.vz = Math.cos(h) * S.v; Q.vf = S.v; S.fresh = false; return;
+    }
+    if (dt < 1e-4) return;
+    const dx = p.x - Q.x, dz = p.z - Q.z, dh = Math.atan2(Math.sin(h - Q.h), Math.cos(h - Q.h)), e = 1 - Math.exp(-dt * 6);
+    if (Math.hypot(dx, dz) < 130 * dt + 1){ Q.vx += (dx / dt - Q.vx) * e; Q.vz += (dz / dt - Q.vz) * e; Q.w += (clamp(dh / dt, -4, 4) - Q.w) * e; }   /* further than that is a teleport */
+    const vf = Q.vx * Math.sin(h) + Q.vz * Math.cos(h), a0 = clamp((vf - Q.vf) / dt, -60, 40), e2 = 1 - Math.exp(-dt * 5);
+    Q.a += (a0 - Q.a) * e2; const a = Math.sign(Q.a) * Math.max(0, Math.abs(Q.a) - 1 - .13 * Math.abs(vf));   /* late packets shake a fast car the most: ignore small changes there */
+    const high = p.y - groundAt(p.x, p.z) > .6; Q.up = high ? Q.up + dt : 0;
+    const air = high && (S.air || Q.up > .12);
+    S.acc += ((air ? 0 : a) - S.acc) * e2; S.lat += ((air ? 0 : clamp(vf * Q.w, -60, 60)) - S.lat) * e2;
+    S.vf = Q.vf = vf; S.v += (Math.hypot(Q.vx, Q.vz) - S.v) * (1 - Math.exp(-dt * 3)); S.h = h;   /* the camera and the lines follow this: slow is fine, shaky is not */
+    S.vy = (p.y - Q.y) / dt; S.nos = 0; S.thr = 0;
+    if (S.air && !air) S.land = clamp(Q.airT * .9, .15, 1);
+    Q.airT = air ? (S.air ? Q.airT : 0) + dt : Q.airT; S.air = air;
+    Q.x = p.x; Q.y = p.y; Q.z = p.z; Q.h = h;
+  }
+  const rideCar = () => !driving && mode === 'naiwa' && window.RIDE_CAM && RIDE_CAM.car || null;
   function bodyTick(c, dt){
     if (!c || c.loopRide || dt <= 0){ if (c && c.loopRide) relax(c); return; }
     const wantP = S.acc >= 0 ? -.05 * Math.tanh(S.acc / 16) : .062 * Math.tanh(-S.acc / 26);
@@ -114,8 +139,8 @@
     const want = clamp(S.acc * .045, -1.5, 1.3) + S.nos * .8, h = Math.min(dt, .05);
     C.bv += ((want - C.back) * 42 - C.bv * 10) * h; C.back = clamp(C.back + C.bv * h, -2, 2.6);
     const dx = camera.position.x - camLook.x, dz = camera.position.z - camLook.z, d = Math.hypot(dx, dz) || 1, fast = smooth(22, 75, S.v);
-    /* js/90-main.js trails further and further behind the faster you go (24 m at 288 km/h, the car a dot): pull most of that back in */
-    let b = C.back - .1 * S.v * smooth(12, 45, S.v); if (d + b < 4) b = Math.min(0, 4 - d);
+    /* js/90-main.js trails further and further behind the faster you go (24 m at 288 km/h, the car a dot; a passenger's camera follows more softly and trails more): pull most of that back in */
+    let b = C.back - (driving ? .1 : .16) * S.v * smooth(12, 45, S.v); if (d + b < 4) b = Math.min(0, 4 - d);
     if (b > 0 && hitsBuilding(camera.position.x + dx / d * (b + .5), camera.position.z + dz / d * (b + .5), .6)) b = 0;
     const j = .028 * fast + S.nos * .03;                       /* a light buzz at speed */
     C.off.set(dx / d * b + Math.sin(C.t * 41) * j, -fast * 1.1 + Math.sin(C.t * 53 + 1) * j, dz / d * b + Math.sin(C.t * 47 + 2) * j);
@@ -128,7 +153,7 @@
 
   /* ---------- everything that needs the physics of this frame ---------- */
   { const u0 = updateNaiwaMode;
-    updateNaiwaMode = function(dt, T){ camUndo(); u0(dt, T); sense(driving, dt); bodyTick(driving, dt); camAdd(driving, dt); }; }
+    updateNaiwaMode = function(dt, T){ camUndo(); u0(dt, T); const rc = rideCar(), c = driving || rc; if (rc) senseRide(rc, dt); else sense(driving, dt); bodyTick(c, dt); camAdd(c, dt); }; }
 
   /* ---------- 4. speed lines and edge blur ---------- */
   const vs = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -152,12 +177,13 @@
   const _v = new THREE.Vector3(), L = {k:0};
   { const g0 = gfxRender;
     gfxRender = function(dt, T){
-      g0(dt, T);
-      const c = driving, on = fx && c && mode === 'naiwa' && !gx.paused && XQ.level !== 'low' && !(window.XJumps && XJumps.cam) && !(typeof indoorNow === 'function' && indoorNow());
+      const c = driving || rideCar(), mates = c && N.live ? poseMates(c, T) : null;
+      try { g0(dt, T); } finally { if (mates) for (const f of mates) f(); }
+      const on = fx && c && mode === 'naiwa' && !gx.paused && XQ.level !== 'low' && !(window.XJumps && XJumps.cam) && !(typeof indoorNow === 'function' && indoorNow());
       const want = on ? smooth(15, 52, S.v) + S.nos * .5 : 0; L.k += (want - L.k) * Math.min(1, dt * 5);
       if (!on || L.k < .03) return;
       const blur = !XQ.touch, m = blur ? mBlur[XQ.level] || mBlur.mid : mLine, u = m.uniforms;
-      _v.set(c.x, c.y + c.T.H * .7, c.z).project(camera);
+      _v.copy(c.root.position); _v.y += c.T.H * .7; _v.project(camera);
       u.k.value = L.k; u.time.value = T; u.asp.value = camera.aspect; u.c.value.set(clamp(_v.x * .5 + .5, .3, .7), clamp(_v.y * .5 + .56, .35, .7));
       if (blur){
         const P = gfxPost; renderer.getDrawingBufferSize(P.size); if (P.size.x !== P.w || P.size.y !== P.h) P.resize(P.size.x, P.size.y);
@@ -167,14 +193,47 @@
     }; }
 
   /* ---------- 5. 奶娃 at the wheel ---------- */
-  const N = {on:false, s0:new THREE.Vector3(), p:0, pv:0, r:0, rv:0, q:0, qv:0, air:0, wind:0}, _e = new THREE.Euler(), _p = new THREE.Vector3();
+  const N = {on:false, live:false, s0:new THREE.Vector3(), p:0, pv:0, r:0, rv:0, q:0, qv:0, air:0, wind:0}, _e = new THREE.Euler(), _p = new THREE.Vector3();
+  /* put the lean, the face and the arms on one sitting 奶娃 n; seatY = how high the seat is in the car, late = seconds behind the others */
+  function react(n, c, seatY, T, late){
+    const b = n.body, s0x = b.scale.x, s0y = b.scale.y, s0z = b.scale.z, flap = Math.sin((T - late) * 43) * N.wind;
+    /* lean about the rubber ring in the roof, so the body never cuts through the roof */
+    _e.set(b.rotation.x + N.p + flap * .008, 0, b.rotation.z + N.r); b.rotation.copy(_e);
+    const hr = NW_SIT_DROP + (c.T.bike ? 0 : clamp((c.T.H - seatY) / NAI_S, 0, 1.2));
+    _p.set(0, hr, 0).applyEuler(_e); b.position.x = -_p.x; b.position.z = -_p.z; b.position.y += hr - _p.y;
+    b.scale.set(s0x * (1 - N.q * .35 + .03 * N.wind + flap * .008), s0y * (1 + N.q), s0z * (1 - N.q * .35 - .08 * N.wind));
+    /* the face: squinting into the wind with the mouth blown open; wide eyes in the air (the simplified ghosts have no face) */
+    const o = Math.max(N.air * .13, N.wind * (.052 + .02 * Math.sin((T - late) * 31))); if (n.mouth) n.mouth.scale.y = Math.max(n.mouth.scale.y, o);
+    for (const e of n.eyes || []){ const k = 1 + .28 * N.air; e.scale.set(k, e.scale.y * (1 - .5 * N.wind * (1 - N.air)) * k, k); }
+    if (N.air > .02 && n.arms){
+      const [aL, aR] = n.arms, [eL, eR] = n.elbows || [], k = N.air, wv = Math.sin((T - late) * 19) * .16, m = (a, z) => a + (z - a) * k;
+      aL.rotation.set(m(aL.rotation.x, -.1), 0, m(aL.rotation.z, 2.75 + wv)); aR.rotation.set(m(aR.rotation.x, -.1), 0, m(aR.rotation.z, -2.75 + wv));
+      if (eL && eR){ eL.rotation.x = m(eL.rotation.x, -.25); eR.rotation.x = m(eR.rotation.x, -.25); eL.rotation.z = m(eL.rotation.z, 0); eR.rotation.z = m(eR.rotation.z, 0); }
+    }
+  }
+  /* the others in the same car: js/net.js and js/96-social.js pose them every frame, so ours goes on right before the render and comes off right
+     after it → the functions that take it off */
+  function poseMates(c, T){
+    const undo = [];
+    try {
+      const all = window.XNet && XNet.peers ? XNet.peers() : null; if (!all) return undo;
+      for (const [, r] of all){
+        const n = r.g && r.g.vis && r.g.n; if (!n || !n.body || n.root.parent !== c.body) continue;
+        const keep = [n.body, n.mouth, ...(n.eyes || []), ...(n.arms || []), ...(n.elbows || [])].filter(Boolean).map(o => [o, o.position.clone(), o.rotation.clone(), o.scale.clone()]);
+        undo.push(() => { for (const [o, p, q, k] of keep){ o.position.copy(p); o.rotation.copy(q); o.scale.copy(k); } });
+        react(n, c, n.root.position.y, T, .07 + .05 * undo.length);
+      }
+    } catch(e){}
+    return undo;
+  }
   { const a0 = animNaiwa;
     animNaiwa = function(dt, T){
       const b = NW.body;
       if (N.on){ if (N.body === b){ b.scale.copy(N.s0); b.position.x = b.position.z = 0; } for (const e of N.eyes) e.scale.set(1, 1, 1); N.on = false; }
       a0(dt, T);
-      const c = driving;
-      if (!c || nw.state !== 'sit' || mode !== 'naiwa' || (gx.paused && !(window.XPhoto && XPhoto.on)) || c.loopRide){ N.p = N.pv = N.r = N.rv = N.q = N.qv = N.air = N.wind = 0; S.land = 0; return; }
+      const c = driving || rideCar();
+      N.live = !!c && nw.state === 'sit' && mode === 'naiwa' && !(gx.paused && !(window.XPhoto && XPhoto.on)) && !c.loopRide;
+      if (!N.live){ N.p = N.pv = N.r = N.rv = N.q = N.qv = N.air = N.wind = 0; S.land = 0; return; }
       const d = gx.paused ? 0 : Math.min(dt, .05);      /* photo mode holds the pose */
       const wantP = (S.acc >= 0 ? -.24 * Math.tanh(S.acc / 14) : .36 * Math.tanh(-S.acc / 28)) - .06 * N.wind, wantR = .3 * Math.tanh(S.lat / 34);
       if (S.land){ N.qv -= 3.2 * S.land; N.pv += 2.2 * S.land; S.land = 0; }
@@ -186,20 +245,7 @@
       N.p = clamp(N.p, -.34, .46); N.r = clamp(N.r, -.4, .4); N.q = clamp(N.q, -.24, .2);
       N.air += ((S.air ? 1 : 0) - N.air) * Math.min(1, d * (S.air ? 7 : 9)); N.wind += (smooth(16, 38, S.v) - N.wind) * Math.min(1, d * 4);
       N.on = true; N.body = b; N.eyes = NW.eyes; N.s0.copy(b.scale);
-      const flap = Math.sin(T * 43) * N.wind;
-      /* lean about the rubber ring in the roof, so the body never cuts through the roof */
-      _e.set(b.rotation.x + N.p + flap * .008, 0, b.rotation.z + N.r); b.rotation.copy(_e);
-      const hr = NW_SIT_DROP + (c.T.bike ? 0 : clamp((c.T.H - c.T.seat[1]) / NAI_S, 0, 1.2));
-      _p.set(0, hr, 0).applyEuler(_e); b.position.x = -_p.x; b.position.z = -_p.z; b.position.y += hr - _p.y;
-      const s = N.s0; b.scale.set(s.x * (1 - N.q * .35 + .03 * N.wind + flap * .008), s.y * (1 + N.q), s.z * (1 - N.q * .35 - .08 * N.wind));
-      /* the face: squinting into the wind with the mouth blown open; wide eyes in the air */
-      const o = Math.max(N.air * .13, N.wind * (.052 + .02 * Math.sin(T * 31))); NW.mouth.scale.y = Math.max(NW.mouth.scale.y, o);
-      for (const e of NW.eyes){ const k = 1 + .28 * N.air; e.scale.set(k, e.scale.y * (1 - .5 * N.wind * (1 - N.air)) * k, k); }
-      if (N.air > .02){
-        const [aL, aR] = NW.arms, [eL, eR] = NW.elbows || [], k = N.air, wv = Math.sin(T * 19) * .16, m = (a, z) => a + (z - a) * k;
-        aL.rotation.set(m(aL.rotation.x, -.1), 0, m(aL.rotation.z, 2.75 + wv)); aR.rotation.set(m(aR.rotation.x, -.1), 0, m(aR.rotation.z, -2.75 + wv));
-        if (eL){ eL.rotation.x = m(eL.rotation.x, -.25); eR.rotation.x = m(eR.rotation.x, -.25); eL.rotation.z = m(eL.rotation.z, 0); eR.rotation.z = m(eR.rotation.z, 0); }
-      }
+      react(NW, c, driving ? c.T.seat[1] : nw.y - c.root.position.y, T, 0);
     }; }
 
   /* ---------- the switch, in the pause panel ---------- */
@@ -215,5 +261,5 @@
       const h = b.querySelector('h3'); h ? b.insertBefore(d, h) : b.appendChild(d);
     };
   }
-  window.XFeel = {st:S, get fx(){ return fx; }, setFx};
+  window.XFeel = {st:S, nw:N, get fx(){ return fx; }, setFx};
 })();
