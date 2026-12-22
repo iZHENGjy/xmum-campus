@@ -10,7 +10,7 @@
  *      以车顶那圈胶边为支点转，所以不会从车顶穿出来。
  * 「暂停」面板里能关掉（开车特效）；系统开了「减少动态效果」时镜头和速度线默认就是关的。
  * 存档：localStorage「xmum-feel-v1」= {fx}。
- * 对外：window.XFeel = {st 当前状态（回放 js/94-replay.js 往里写）, fx, setFx(on), tap() 引擎声的录音流, reset()} */
+ * 对外：window.XFeel = {st 当前状态, fx, setFx(on)} */
 'use strict';
 (() => {
   if (typeof updateNaiwaMode !== 'function' || typeof engineUpdate !== 'function' || typeof gfxPost === 'undefined') return;
@@ -18,20 +18,18 @@
   let fx = !REDUCED;
   try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d && typeof d.fx === 'boolean') fx = d.fx; } catch(e){}
   /* what the car is doing right now, read by the sound, the lines and 奶娃 */
-  const S = {car:null, v:0, vf:0, acc:0, lat:0, thr:0, air:false, vy:0, land:0, nos:0, rate:1, replay:false};
+  const S = {car:null, v:0, vf:0, acc:0, lat:0, thr:0, air:false, vy:0, land:0, nos:0};
   const GEARLESS = {cart:1, patrol:1, trolley:1, kart:1};
   const nosNow = c => typeof ND !== 'undefined' && c === driving ? clamp(ND.mult * 3, 0, 1) : 0;
 
   /* ---------- 1. engine sound ---------- */
-  let bus = null, tapNode = null;
-  function busOf(a){ if (!bus){ bus = a.createGain(); bus.connect(a.destination); } return bus; }
-  engineStart = function(kind){
+    engineStart = function(kind){
     const a = ac(); if (!a || engine) return;
     const o = a.createOscillator(), o2 = a.createOscillator(), mix = a.createGain(), sh = a.createWaveShaper(), f = a.createBiquadFilter(), g = a.createGain();
     const cv = new Float32Array(257); for (let i = 0; i < 257; i++) cv[i] = Math.tanh((i / 128 - 1) * 1.8); sh.curve = cv;
     o.type = 'sawtooth'; o2.type = 'square'; mix.gain.value = .55; f.type = 'lowpass'; f.frequency.value = 400; f.Q.value = 1.6; g.gain.value = 0;
-    o.connect(mix); o2.connect(mix); mix.connect(sh).connect(f).connect(g).connect(busOf(a)); o.start(); o2.start();
-    const loop = (type, hz, q) => { const s = a.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const b = a.createBiquadFilter(); b.type = type; b.frequency.value = hz; b.Q.value = q; const gg = a.createGain(); gg.gain.value = 0; s.connect(b).connect(gg).connect(busOf(a)); s.start(); return [s, gg]; };
+    o.connect(mix); o2.connect(mix); mix.connect(sh).connect(f).connect(g).connect(a.destination); o.start(); o2.start();
+    const loop = (type, hz, q) => { const s = a.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const b = a.createBiquadFilter(); b.type = type; b.frequency.value = hz; b.Q.value = q; const gg = a.createGain(); gg.gain.value = 0; s.connect(b).connect(gg).connect(a.destination); s.start(); return [s, gg]; };
     const [sk, sg] = loop('bandpass', 1800, 3), [wd, wg] = loop('bandpass', 620, .5);
     engine = {o, o2, f, g, sk, sg, wd, wg, kind, lt:0, still:0, gear:1, cut:0,
       base:({bus:38, cart:90, patrol:85, rr:40, mase:58, p911:66, lambo:72, myvi:62, gwag:44, moto:96})[kind] || 55};
@@ -43,7 +41,7 @@
     const E = engine, t = AC.currentTime, dt = E.lt ? clamp(t - E.lt, 0, .25) : 0; E.lt = t;
     E.still = speed < 1.5 ? E.still + dt : 0;
     const T = driving ? driving.T : CAR_T[E.kind], top = (T && T.maxV || 44) * (1 + (typeof ND !== 'undefined' && driving ? Math.max(0, ND.mult) : 0)), u = speed / top;
-    const pedal = driving || S.replay ? S.thr : .6;          /* a passenger can't feel the pedal: call it half */
+    const pedal = driving ? S.thr : .6;          /* a passenger can't feel the pedal: call it half */
     let rk;
     if (GEARLESS[E.kind]) rk = clamp(u, 0, 1);
     else {
@@ -54,8 +52,8 @@
       rk = E.gear === 1 ? clamp(u / lim(1), 0, 1) : .42 + .58 * clamp((u - lo) / (lim(E.gear) - lo), 0, 1);
     }
     E.cut = Math.max(0, E.cut - dt);
-    const load = pedal > 0 ? 1 : pedal < 0 ? .35 : .5, slow = .55 + .45 * S.rate;
-    const hz = E.base * (1 + 2.15 * rk) * (E.cut > 0 ? .8 : 1) * slow, k = E.cut > 0 ? .02 : .045;
+    const load = pedal > 0 ? 1 : pedal < 0 ? .35 : .5;
+    const hz = E.base * (1 + 2.15 * rk) * (E.cut > 0 ? .8 : 1), k = E.cut > 0 ? .02 : .045;
     E.o.frequency.setTargetAtTime(hz, t, k); E.o2.frequency.setTargetAtTime(hz * .5, t, k);
     E.f.frequency.setTargetAtTime((230 + rk * 780 + S.nos * 500) * (.6 + .4 * load), t, .06);
     const rest = clamp((E.still - 2.5) / 3, 0, 1), live = soundOn && on;
@@ -64,8 +62,6 @@
     E.sg.gain.setTargetAtTime(live && slip > 3 ? Math.min(.16, slip * .012) : 0, t, .05);
     if (E.wg) E.wg.gain.setTargetAtTime(live ? .07 * smooth(18, 70, speed) : 0, t, .15);
   };
-  /* the same sound as a stream, for saving a replay as a video */
-  function tap(){ const a = ac(); if (!a || !a.createMediaStreamDestination) return null; if (!tapNode){ tapNode = a.createMediaStreamDestination(); busOf(a).connect(tapNode); } return tapNode.stream; }
 
   /* ---------- 2. the body on its springs ---------- */
   const B = {car:null, p:0, pv:0, r:0, rv:0};
@@ -157,7 +153,7 @@
   { const g0 = gfxRender;
     gfxRender = function(dt, T){
       g0(dt, T);
-      const c = driving, on = fx && c && mode === 'naiwa' && !gx.paused && !S.replay && XQ.level !== 'low' && !(window.XJumps && XJumps.cam) && !(typeof indoorNow === 'function' && indoorNow());
+      const c = driving, on = fx && c && mode === 'naiwa' && !gx.paused && XQ.level !== 'low' && !(window.XJumps && XJumps.cam) && !(typeof indoorNow === 'function' && indoorNow());
       const want = on ? smooth(15, 52, S.v) + S.nos * .5 : 0; L.k += (want - L.k) * Math.min(1, dt * 5);
       if (!on || L.k < .03) return;
       const blur = !XQ.touch, m = blur ? mBlur[XQ.level] || mBlur.mid : mLine, u = m.uniforms;
@@ -178,8 +174,8 @@
       if (N.on){ if (N.body === b){ b.scale.copy(N.s0); b.position.x = b.position.z = 0; } for (const e of N.eyes) e.scale.set(1, 1, 1); N.on = false; }
       a0(dt, T);
       const c = driving;
-      if (!c || nw.state !== 'sit' || mode !== 'naiwa' || (gx.paused && !S.replay && !(window.XPhoto && XPhoto.on)) || c.loopRide){ N.p = N.pv = N.r = N.rv = N.q = N.qv = N.air = N.wind = 0; S.land = 0; return; }
-      const d = gx.paused && !S.replay ? 0 : Math.min(dt, .05) * S.rate;      /* photo mode holds the pose */
+      if (!c || nw.state !== 'sit' || mode !== 'naiwa' || (gx.paused && !(window.XPhoto && XPhoto.on)) || c.loopRide){ N.p = N.pv = N.r = N.rv = N.q = N.qv = N.air = N.wind = 0; S.land = 0; return; }
+      const d = gx.paused ? 0 : Math.min(dt, .05);      /* photo mode holds the pose */
       const wantP = (S.acc >= 0 ? -.24 * Math.tanh(S.acc / 14) : .36 * Math.tanh(-S.acc / 28)) - .06 * N.wind, wantR = .3 * Math.tanh(S.lat / 34);
       if (S.land){ N.qv -= 3.2 * S.land; N.pv += 2.2 * S.land; S.land = 0; }
       for (let left = d; left > 0; left -= .008){
@@ -219,5 +215,5 @@
       const h = b.querySelector('h3'); h ? b.insertBefore(d, h) : b.appendChild(d);
     };
   }
-  window.XFeel = {st:S, get fx(){ return fx; }, setFx, tap, poseBody, relax, reset(){ relax(S.car); S.car = null; }};
+  window.XFeel = {st:S, get fx(){ return fx; }, setFx};
 })();

@@ -333,7 +333,7 @@
       if (!found[J.id] && performance.now() - R.slowTold > 20000){ R.slowTold = performance.now(); toast('这里好像能飞……', '速度再快一点（54 km/h 以上）冲上去试试', 2200); }
       return;
     }
-    R.run = {J, x0:c.x, z0:c.z, hp0:c.hp, t:0}; R.ramp = J.mesh[J.s] || null;
+    R.run = {J, x0:c.x, z0:c.z, hp0:c.hp, t:0};
     R.trap = {car:c, J, end:Infinity, told:false};
     if (!REDUCED){
       try { gxSlow = Math.max(gxSlow, 1.2); } catch(e){}   /* js/85-activities.js: gx.scale() turns this into time × 0.35 */
@@ -476,7 +476,7 @@
     return rows;
   }
 
-  window.XJumps = {get cam(){ return !!R.cam; }, get lastRamp(){ return R.ramp || null; },   /* js/94-drive-feel.js, js/94-replay.js: the side camera is on; the mesh of the ramp jumped last */
+  window.XJumps = {get cam(){ return !!R.cam; },   /* js/94-drive-feel.js: the side camera is on */
     list:JUMPS, total:JUMPS.length, found:() => Object.assign({}, found), count,
     traps:TRAPS, up:() => ALL.filter(J => J.st !== ST_OFF).map(J => J.id + (J.s < 0 ? '↩' : '') + ':' + ['off', 'rise', 'up', 'sink'][J.st]),
     state:R, audit,
