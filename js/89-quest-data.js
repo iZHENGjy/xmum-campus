@@ -32,6 +32,7 @@
 window.XQD = (() => {
   const D = {people:{}, npcs:{}, chapters:[], sides:[], diary:{}, msgs:{}, events:[], homesick:{}, watch:[]};
   const K = (pc, touch) => (typeof TOUCH !== 'undefined' && TOUCH) ? touch : pc;
+  const G0 = (f, d) => { try { const v = f(); return v === undefined ? d : v; } catch(e){ return d; } };
   const npcAt0 = id => window.XQuest && XQuest.npcAt ? XQuest.npcAt(id) : null;
 
   /* ---------- 发消息的人 ---------- */
@@ -49,74 +50,66 @@ window.XQD = (() => {
     chat:['迷路了就按 M 看地图，我画得可清楚了。', '今天的外卖单多不多？D6 那边最旺。', '有事就来南门找我，我天天在这儿。']};
 
   /* ================= 第 1 章 新生报到（核心，js/89-quest.js 的作者负责） ================= */
-  /* 第 1 章（2026-11-12 提速）：数据说 401 个玩家里 250 个 5 分钟内就走了，所以前几分钟要尽快开上车、挣到钱。
-     小满学姐陪你走（follow），在 A3 当面教接单，送完第一单就在你身边交钥匙，不用回南门。
-     跑步留在这一章做可选；地图、指南、工作牌、秋千、小猫挪到第 2 章做可选（opt：不挡进度、不抢指南针，做了照样给钱）。 */
-  D.chapters.push({n:1, id:'c1', title:'新生报到', npc:'xiaoman', place:'南门', unlock:'drive', unlockAt:'end',
-    guide:['keys', 'map', 'hello'], report:'跟小满学姐拿车钥匙（她就在你旁边）', diaryStart:'c1_start', diaryEnd:'c1_end', endMsg:'xm_ch1done',
-    recap:'（补记）那时候刚来，小满学姐陪我走到 A3，教我走路送外卖。',
+  /* 第 1 章（2026-12-23 再提速）：618 个玩家里一半只玩 2.3 分钟，手机上是 2 分钟，而以前要 3–4 分钟才开上车。
+     现在小满在南门三句话就交钥匙（startReward），坐上车直接开去接第一单，她坐在你车里；送到了停下车，她就在车里跟你说完、交代老周。
+     走去 A3、听讲怎么接单（c1_a3、c1_xm）不再是必做：A3 留作可选，接单到了光圈再教。地图、指南、工作牌、秋千、小猫在第 2 章做可选。 */
+  D.chapters.push({n:1, id:'c1', title:'新生报到', npc:'xiaoman', place:'南门', unlock:'drive', unlockAt:'start',
+    guide:['keys', 'map', 'hello'], report:'停下车，听小满学姐说两句', diaryStart:'c1_start', diaryEnd:'c1_end', endMsg:'xm_ch1done',
+    recap:'（补记）那时候刚来，小满学姐把一辆旧 Myvi 交给我，坐在副驾教我送外卖。',
     intro:[
-      ['xiaoman', '欢迎来到 XMUM！大巴一路晃过来累了吧？'],
-      ['xiaoman', '你就是今年最后一个报到的吧？钱包里……就这么点？没事，学姐教你挣。'],
-      ['xiaoman', () => K('走，我陪你走一段。先去 A3 大台阶，跟着屏幕上面的指南针走，按住 Shift 能跑。', '走，我陪你走一段。先去 A3 大台阶，跟着屏幕上面的指南针走，摇杆推到底就是跑。')]
+      ['xiaoman', '欢迎来到 XMUM！我是小满，来接你的学姐。'],
+      ['xiaoman', '喏，一辆 Myvi，毕业的学长留下的。旧是旧了点，跑得动，归你了。'],
+      ['xiaoman', '上车吧，我带你去挣第一笔钱！']
     ],
+    startReward:{car:'myvi'},
     outro:[
-      /* driving is open from the start now: if you already took someone's car for a spin, she noticed */
-      ['xiaoman', () => G(() => XQuest.state.flags.q_car1, false) ? '第一单就送到了？我还看见你开着别人的车满校园跑了……行吧，会开就好。' : '第一单就送到了？可以啊，比我当年强多了。'],
-      ['xiaoman', '喏，这是一辆 Myvi 的钥匙，学长毕业留下的，旧是旧了点，跑得动。以后开自己的车。'],
-      ['xiaoman', () => K('开车：W / S 油门刹车，A / D 转向，按住空格漂移，F 下车。车就停在你旁边。', '开车：左下摇杆推着走，右下「漂移」按住甩尾，「下车」下来。车就停在你旁边。')],
-      ['xiaoman', '学校里那些发光的圈——比赛、潜入委托、宿舍搜刮、B1 游戏厅——从今天起都对你开放了，地图上都标着。'],
-      ['xiaoman', '开车去 D6 食堂找站长老周，他那儿缺人跑单，开车送比走路挣得多。我回南门了，有事来找我！']
+      ['xiaoman', '第一单就送到了？可以啊，比我当年强多了。'],
+      ['xiaoman', '学校里那些发光的圈都能玩：比赛、潜入、游戏厅。想去哪儿就开过去。'],
+      ['xiaoman', 'D6 食堂的老周正缺人跑单，你去找他。我回南门了，有事来找我！']
     ],
-    reward:{rm:200, car:'myvi', note:'一辆 Myvi，从此能开车'},
+    reward:{rm:200, note:'第一笔工资'},
     steps:[
-      {id:'c1_a3', calmNear:true, text:'跟着指南针走到 A3 大台阶', rm:20, at:[105, 120], r:7, isNew:true,
-        done:Q => Q.near(105, 120, 9),
-        hint:{pc:'<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 走路，按住 <kbd>Shift</kbd> 跑，跟着屏幕上方的指南针', touch:'左下摇杆走路，推到底就是跑，跟着指南针', flash:'#joy'},
-        tip:'A3 是学校正中间那栋最高的楼，台阶很宽，顺着中轴线一直往北走就到了。', guide:'keys',
-        nudge:'找不到 A3？出南门往回走，沿着中轴线一直往北，最高那栋就是。'},
-      /* 小满跟在你身边：到了 A3 她自己开口（下面的 D.watch），不用回南门 */
-      {id:'c1_xm', text:'听小满学姐讲怎么接外卖', rm:10, isNew:true, at:() => npcAt0('xiaoman'), r:0,
-        talkTo:'xiaoman', talkFlag:'q_c1xm', done:Q => Q.flag('q_c1xm'),
-        lines:[
-          ['xiaoman', '这就是 A3，学校正中间。以后迷路了，就往这儿走。'],
-          ['xiaoman', '接下来教你挣钱：D6 食堂、LY3 食堂、B1 餐厅门口都有橙色的光圈，走进去会弹一张单子，挑一单就接。'],
-          ['xiaoman', () => K('接单开关在指南针旁边，按 J 也能开关，我先帮你打开了。这个月只派校园里的单，时间多给一半，走路来得及。', '接单开关在指南针旁边，点一下就能开关，我先帮你打开了。这个月只派校园里的单，时间多给一半，走路来得及。')],
-          ['xiaoman', '最近的是 LY3 食堂，就在北边。送完一单，我就把车钥匙给你。'],
-          ['xiaoman', '对了，台阶边那只橘猫叫小橘。有空慢慢走过去喂喂它，跑过去它就溜了。']
-        ],
-        onTalk:() => { if (typeof offerToggle === 'function' && typeof OFFER !== 'undefined' && !OFFER.on) offerToggle(true); },
-        hint:{pc:'小满学姐就在你旁边，按 <kbd>F</kbd> 跟她说话', touch:'小满学姐就在你旁边，点「说话」', flash:'#act-f'},
-        tip:'小满一路跟着你，到了 A3 她会自己开口。'},
-      {id:'c1_deliv1', text:'送出第一单外卖', rm:30,
+      {id:'c1_drive', text:'坐上你的 Myvi', rm:0, isNew:true, r:0, at:() => { const c = G0(() => myCar, null); return c ? [c.x, c.z] : null; },
+        done:Q => Q.flag('q_car1'),
+        hint:{pc:'走到车旁按 <kbd>F</kbd> 上车', touch:'走到车旁点「上车」', flash:'#act-f'}},
+      {id:'c1_deliv1', text:'接一单外卖，送到', rm:30,
+        /* the nearest campus pick-up ring; with an order on board the compass belongs to the delivery */
+        at:() => G0(() => mission.on, false) ? null : G0(() => { const [x, z] = driving ? [driving.x, driving.z] : [nw.x, nw.z]; let b = null, bd = 1e9; for (const p of PICKUPS) if (!p.out){ const d = Math.hypot(p.x - x, p.z - z); if (d < bd){ bd = d; b = p; } } return b ? [b.x, b.z] : null; }, null), r:0,
         done:Q => Q.ach('deliv1'),
-        hint:{pc:'走进橙色光圈，按 <kbd>F</kbd> 或 <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 接单', touch:'走进橙色光圈，点卡片上的单子接单', flash:'#mini'},
-        tip:'这一章的外卖只派校园里的单，时间也多给一半，走路跑步都来得及；会开车的话开车也行。', guide:'earn',
-        nudge:'LY3 食堂就在 A3 北边，门口有橙色圈圈，从那儿接单最近。'},
+        /* with the order on board the hint says where to take it (js/89-quest-ui.js reads hintOn) */
+        hintOn:{pc:'跟着箭头开到绿色光圈就送到了', touch:'跟着红箭头开到绿色光圈就送到了'},
+        hint:{pc:'<kbd>W</kbd><kbd>S</kbd> 油门刹车，<kbd>A</kbd><kbd>D</kbd> 转向，跟着箭头开进橙色光圈接单', touch:'推摇杆开车，跟着红箭头开进橙色光圈，挑一单', flash:'#joy'},
+        tip:'这一章只派校园里的单，时间多给一半，慢慢开也来得及。', guide:'earn',
+        nudge:'跟着红箭头开，食堂门口的橙色光圈就是取餐点，停进去就能挑单。'},
+      {id:'c1_a3', opt:true, text:'去 A3 大台阶认认路', rm:20, at:[105, 120], r:0, isNew:true,
+        done:Q => Q.near(105, 124, 14),
+        hint:{pc:'A3 是学校正中间那栋最高的楼', touch:'A3 是学校正中间那栋最高的楼'},
+        tip:'A3 是学校正中间那栋最高的楼，从南门沿着中轴线一直往北就到了。', guide:'keys'},
       {id:'c1_run', opt:true, text:'跑起来（连续跑 3 秒）', rm:10, isNew:true,
         done:Q => Q.flag('run3'),
         hint:{pc:'走路时按住 <kbd>Shift</kbd> 就是跑', touch:'把摇杆推到最边上就是跑', flash:'#joy'},
-        tip:'跑步比走路快一倍，送外卖赶时间全靠它。', guide:'keys'}
+        tip:'跑步比走路快一倍，下车找人的时候用得上。', guide:'keys'}
     ]});
   /* 小满第 1 章跟着你走（新玩家）；到了 A3、送完第一单，她自己开口，不用找她按 F */
   D.npcs.xiaoman.follow = () => !!(window.XQuest && XQuest.ch === 1 && G(() => XQuest.state.born === 'new', false) && (XQuest.ph === 'steps' || XQuest.ph === 'report'));
   { let wait = 0, told = false;
     D.watch.push((Q, flag, dt) => {
-      if (!window.XQuest || XQuest.ch !== 1 || XQuest.talking || G(() => XCine.busy, true) || G(() => gx.paused, true) || G(() => mission.on, false)) { wait = 0; return; }
-      const xmTalk = XQuest.ph === 'steps' && G(() => XQuest.step().id === 'c1_xm', false) && Q.near(105, 120, 16);
-      const keys = XQuest.ph === 'report';
-      if ((xmTalk || keys) && Q.driving() && !told){ told = true; G(() => toast('停下来聊两句', '小满学姐有话跟你说，下车就行', 2800)); }
-      if (!(xmTalk || keys) || !Q.withMe('xiaoman') || Q.driving()){ wait = 0; return; }
+      if (!window.XQuest || XQuest.ch !== 1 || XQuest.ph !== 'report' || XQuest.talking || G(() => XCine.busy, true) || G(() => gx.paused, true) || G(() => mission.on, false)) { wait = 0; return; }
+      if (!Q.withMe('xiaoman')){ wait = 0; return; }
+      /* in the car she waits until you have stopped */
+      const v = Q.driving() ? G(() => Math.hypot(driving.vx, driving.vz), 99) : 0;
+      if (v > 2){ wait = 0; if (!told){ told = true; G(() => toast('送到了！', '停下车，小满学姐有话跟你说', 2600)); } return; }
       wait += dt || .5; if (wait >= 1) { wait = 0; XQuest.talk('xiaoman'); }
     }); }
-  D.diary.c1_start = '小满学姐在南门接我，说陪我走一段，先去 A3 认认路。';
+  D.diary.c1_start = '小满学姐在南门接我，把一辆旧 Myvi 的钥匙塞给我。我有车了！';
+  D.diary.c1_drive = '方向盘有点旧，坐进去有股淡淡的柠檬香味。小满坐在副驾，说「走吧」。';
   D.diary.c1_a3 = 'A3 的台阶好宽，站在上面能看到整条中轴线。';
   D.diary.c1_deliv1 = '送出了第一单外卖，手心全是汗。';
   D.diary.c1_late = '送第一单外卖的时候差点迟到，跑得腿都软了。';
   D.diary.c1_swing = '在音乐岛旁边荡秋千，荡到最高的时候好像能飞起来。';
   D.diary.c1_cat = '学校里有一只橘猫，喂了它两块小鱼干，拍了张照发给妈妈。妈妈说它比我可爱。';
   D.diary.c1_cat_keep = '学校里有一只橘猫，喂了它两块小鱼干。照片没发，自己留着看。';
-  D.diary.c1_end = '学姐把一辆 Myvi 的钥匙交给我。我有车了！';
+  D.diary.c1_end = '第一笔工资到手，RM 200。小满说，以后学校就交给我自己逛了。';
   D.diary.homesick = '{when}有一架黄色的飞机从头顶飞过去……我想家了。';
   D.diary.intro = '飞机落地的时候，窗外全是一排一排的油棕树。';
 
@@ -130,7 +123,7 @@ window.XQD = (() => {
 
   D.events.push(
     {id:'ev_late1', when:Q => Q.flag('lateDeliv'), diary:'c1_late'},
-    {id:'ev_drive', when:Q => Q.driving() && Q.unlocked('drive'), msg:'mom_car'},
+    {id:'ev_drive', minCh:2, when:Q => Q.driving() && Q.unlocked('drive'), msg:'mom_car'},
     {id:'ev_night', when:() => { const h = new Date().getHours(); return h >= 1 && h < 5 && performance.now() > 600000; }, msg:'mom_late'}   /* 凌晨还玩了 10 分钟以上 */
   );
 
@@ -534,7 +527,7 @@ window.XQD = (() => {
     report:'回 Salak Tinggi 站门口找小满学姐', diaryStart:'c7_start', diaryEnd:'c7_end', startMsg:'xm_ch7', endMsg:'mom_end',
     recap:'（补记）坐 ERL 去 KLIA 接了下一届新生。',
     intro:[
-      ['xiaoman', '来啦！还记得你报到那天吗？钱包里就几十块，走路送外卖。'],
+      ['xiaoman', '来啦！还记得你报到那天吗？钱包里空空的，开着那辆旧 Myvi 送外卖。'],
       ['xiaoman', '明天又有一批新生到 KLIA，迎新的人手不够……'],
       /* the train is open from the start now: if you already rode it, she knows */
       ['xiaoman', () => G(() => (prog.life.erlRides | 0) > 0, false) ? '这次换你去接。小火车你自己已经坐过了？那这次带着任务去，坐一站就到机场。' : '这次换你去接。小火车坐一站就到机场。'],

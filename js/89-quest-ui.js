@@ -117,9 +117,9 @@
   const hint = el('div', 'panel q-hint'); hint.id = 'qhint'; hint.hidden = true; document.body.appendChild(hint);
   let flashEl = null, hintId = '';
   function hintSync(force){
-    const st = XQ.step(), h = st && st.hint, busy = !box.hidden || g(() => XCine.busy, false) || mode !== 'naiwa' || quiet() || g(() => gx.paused, false) || (S().ph !== 'steps' && !(st && st.solo));
+    const st = XQ.step(), onM = !!(st && st.hintOn && g(() => mission.on, false)), h = st && (onM ? st.hintOn : st.hint), busy = !box.hidden || (TOUCH && g(() => !!OFFER.cur, false)) || g(() => XCine.busy, false) || mode !== 'naiwa' || quiet() || g(() => gx.paused, false) || (S().ph !== 'steps' && !(st && st.solo));
     const want = !busy && h && !XQ.stepDone(st.id) ? st : null;
-    const id = want ? want.id : '';
+    const id = want ? want.id + (onM ? ':on' : '') : '';
     if (id === hintId && !force) return;
     hintId = id;
     if (flashEl){ flashEl.classList.remove('q-flash'); flashEl = null; }
@@ -166,6 +166,7 @@
   });
   XQ.on('side', ({s, got, quiet:q}) => { if (!q) g(() => gx.callout('✓ 支线 · ' + s.text, got ? '+' + got : '', '#ffc21a')); });
   XQ.on('unlock', k => {
+    if (k === 'drive' && g(() => XQ.step().id === 'c1_drive', false)) return;   /* the step's own hint says 上车 */
     if (k === 'drive'){
       setTimeout(() => {
         /* no toast here: the car's own 「Myvi 到了」 toast (js/80-gta.js summon) and this hint already say it */

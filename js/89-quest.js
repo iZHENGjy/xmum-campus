@@ -191,8 +191,12 @@
     if (S.ph === 'steps' && c.steps.every(s => S.done[s.id] || s.opt)){ S.ph = 'report'; save(); emit('report', c); emit('state'); }
     else if (ticked.length) emit('state');
   }
+  /* what a chapter hands over at its start (chapter 1: the Myvi keys). Also called from poll() for a save that was in the middle of
+     chapter 1 when the keys moved from its end to its start */
+  const startReward = c => { if (c && c.startReward && S.ph !== 'meet') pay(c.id + '_start', c.startReward); };
   function beginChapter(c){
     S.ph = 'steps'; save();
+    startReward(c);
     if (c.diaryStart) diaryAdd(c.diaryStart);
     if (c.startMsg) msg(c.startMsg);
     if (c.unlock && c.unlockAt !== 'end') emit('unlock', c.unlock);
@@ -424,6 +428,7 @@
     Object.assign(gx, {
       update(dt, px, pz){
         base.update(dt, px, pz);
+        if (talking && g(() => driving, null)){ driving.vx = 0; driving.vz = 0; }   /* a talk in the car (小满 rides along in chapter 1): it stays put */
         if (!g(() => driving, null) && nw.spd > 8){ runT += dt; if (runT > 3 && !S.flags.run3) flag('run3'); } else runT = 0;
       },
       prompt(){
@@ -514,7 +519,7 @@
   }
   function playIntro(force){
     if (!force){ S.intro = true; S.intro2 = true; save(); }
-    if (window.XCine && XCine.play){ placeAtGate(); if (XCine.play('intro', {onDone:force ? null : afterIntro})) return; }
+    if (window.XCine && XCine.play){ placeAtGate(); if (XCine.play('intro', {quick:!force, onDone:force ? null : afterIntro})) return; }
     if (!force) afterIntro();
   }
   /* 仓库主人：「每个人下次第一次进游戏都安排那个飞机动画」. Returning players (and testers who already have a quest state) see the
@@ -531,7 +536,7 @@
       placeAtGate(); diaryAdd('intro', null, {c:0});
       if (S.ch === 1 && S.ph === 'meet' && !talking) setTimeout(() => { if (!talking) talk(chOf(1).npc); }, 700);
     };
-    if (window.XCine && XCine.play){ placeAtGate(); XCine.play('intro', {onDone:done}); }
+    if (window.XCine && XCine.play){ placeAtGate(); XCine.play('intro', {quick:true, onDone:done}); }
   }
   on('ready', () => setTimeout(introAgain, 60));
   /* a brand-new player who came in through the title's 小游戏 or 衣橱 button: the opening waits until they are back outside
@@ -593,6 +598,7 @@
     const today = dayKey(); if (S.days[S.days.length - 1] !== today && !S.days.includes(today)){ S.days.push(today); if (S.days.length > 400) S.days.shift(); save(); }
     if (mode === 'naiwa'){
       if (S.born === 'new' && !S.intro) introNew();
+      if (S.born === 'new' && S.ch === 1) startReward(chapter());
       if (S.ph === 'steps' || S.ph === 'report') checkSteps(false);
       if (!S.flags.q_car1 && g(() => driving, null) && unlocked('drive')){ flag('q_car1'); emit('state'); }   /* first time behind the wheel */
       checkSides(false);
@@ -633,6 +639,7 @@
       }
       for (const s of c.steps){ if (!S.done[s.id]){ S.done[s.id] = now(); add(s.id, {rm:s.rm, parts:s.parts}); } }
       S.done[c.id + '_report'] = now(); add(c.id, Object.assign({}, c.reward, {car:c.reward && c.reward.car && !g(() => owned.has(c.reward.car), false) ? c.reward.car : null}));
+      if (c.startReward) add(c.id + '_start', Object.assign({}, c.startReward, {car:c.startReward.car && !g(() => owned.has(c.startReward.car), false) ? c.startReward.car : null}));
       diaryAdd(c.id + '_recap', null, {c:c.n, recap:true, text:c.recap || ('（补记）' + c.title + '。')});
       fillDiary(c);
       chs.push(c.n); S.ch = c.n + 1; S.ph = chOf(S.ch) ? 'meet' : 'done';
