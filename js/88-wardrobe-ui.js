@@ -7,7 +7,7 @@
 /* the pill tab rows (.wd-tabs: 衣橱, 改装车间 …) scroll sideways with the scrollbar hidden. Fingers can swipe them, a mouse could not:
    drag them with the mouse, turn the wheel to move them sideways, and fade the edge that has more tabs behind it */
 (function wdTabScroll(){
-  const ROWS = '.wd-tabs, .tn-inv';   /* the tab rows, and the 改装车间 parts bar (配 毂 漆 … 核 钛), which runs off the right edge too */
+  const ROWS = '.wd-tabs';   /* the tab rows, and the 改装车间 parts bar (配 毂 漆 … 核 钛), which runs off the right edge too */
   const edge = el => { const m = el.scrollWidth - el.clientWidth > 2, l = m && el.scrollLeft > 2, r = m && el.scrollLeft < el.scrollWidth - el.clientWidth - 2;
     el.classList.toggle('more-l', l); el.classList.toggle('more-r', r);
     const w = el.parentElement; if (w && w.classList.contains('sx-wrap')){ w.classList.toggle('sx-l', l); w.classList.toggle('sx-r', r); } };

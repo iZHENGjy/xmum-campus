@@ -413,7 +413,7 @@
   function tuneMark(){
     if (typeof tn === 'undefined' || !tn.on || typeof myCar === 'undefined' || !myCar) return;
     const kind = myCar.kind, fit = g(() => tnCar(kind).fit, {});
-    const can = it => g(() => tnItemOk(kind, it) && tnBpOk(it) && !tnShort(it.need).length && money >= it.rm && !tnOwns(kind, it.key) && fit[it.slot] !== it.id && !tnJobOf(kind, it.key), false);
+    const can = it => g(() => tnItemOk(kind, it) && money >= tnPrice(it).pay && !tnOwns(kind, it.key) && fit[it.slot] !== it.id, false);
     const items = [...document.querySelectorAll('#tune .tn-it[data-k]')];
     items.forEach(b => { const it = TN.byKey[b.dataset.k]; b.classList.toggle('q-can', !!it && can(it)); });
     { const sel = items.find(b => b.classList.contains('sel') && b.classList.contains('q-can'));
@@ -439,9 +439,9 @@
         '<b>改装车间</b>、<b>喷漆店</b>：就是下面这排按钮。改装只给你自己的车：换轮毂、尾翼、涡轮……车会变快、变样子。',
         '<b>水枪工坊</b>：往下翻到底，花钱升级水枪的水量和射程，打保安、赶猴子都用得上。']},
     tune:{sel:'#tune', after:'.shop-h', title:'改装车间怎么用',
-      lines:['<b>① 道具</b>：最上面一排是你的改装道具（轮毂坯件、赛车漆料、碳纤维板……）。送外卖、挑战拿牌、每天打卡都会掉。',
-        '<b>② 下单施工</b>：下面选一个部位（轮毂、车身、尾翼……）、挑一个零件，点「下单施工」：花一点钱，用掉道具，零件进施工位。普通改装几十秒完工，越好的越久。',
-        '<b>③ 提车</b>：完工后回到这里点「提车」，零件就装到车上了。可以先下单，去送几单外卖再回来提车。']}
+      lines:['<b>① 挑零件</b>：选一个部位（性能、轮毂、车身、尾翼……），点一个零件，车上马上看到效果，预览不要钱。',
+        '<b>② 买下装上</b>：付钱马上装好，不用等。以后随时能换回来，买过的不用再买。',
+        '<b>③ 零件抵钱</b>：送外卖、挑战拿牌、每天打卡会掉零件，买改装时自动抵掉一部分钱。']}
   };
   function introShow(k){
     const I = INTRO[k], st = S(); if (!I || st.flags['intro_' + k]) return;

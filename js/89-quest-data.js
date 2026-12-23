@@ -249,11 +249,11 @@ window.XQD = (() => {
         done:Q => Q.ownedAny(['p911', 'mase', 'moto', 'lambo', 'gwag', 'rr']),
         hint:{pc:'攒够 RM 500，按 <kbd>G</kbd> 打开车行买一辆保时洁 911 或更好的', touch:'攒够 RM 500，点右上角「车行」买一辆保时洁 911 或更好的', flash:'#garageBtn'},
         tip:'保时洁 911 只要 RM 500，过弯比 Myvi 灵多了。买车送一包零件。', guide:'earn'},
-      {id:'c2_tune1', text:'提到第一件改装（轻改）', rm:50, at:SHOWROOM_AT(), r:0,
+      {id:'c2_tune1', text:'给车装上第一件改装', rm:50, at:SHOWROOM_AT(), r:0,
         done:Q => Q.ach('tune1'),
-        hint:{pc:'车行里点「改装车间」，挑一件轻改开工，做好了点「提车」', touch:'点「车行」里的「改装车间」，挑一件轻改开工，做好了点「提车」', flash:'#garageBtn'},
+        hint:{pc:'车行里点「改装车间」，挑一个零件，点「买下装上」', touch:'点「车行」里的「改装车间」，挑一个零件，点「买下装上」', flash:'#garageBtn'},
         tip:'第一件改装 30 秒就完工，零件包里的东西够用。', guide:'tune',
-        nudge:'改装车间在车行面板顶上，第一单 30 秒完工，记得回来点「提车」。'},
+        nudge:'改装车间在车行面板顶上，付了钱马上装好。最便宜的二三十块。'},
       /* 第 1 章挪过来的可选小事（id 还叫 c1_…，存档记的是 id）：不挡进度，做了照样给钱 */
       /* 遇到校园里的小猫（js/89-kitty.js）：慢慢走过去，按 F 喂小鱼干，拍张照发给妈妈 */
       {id:'c1_cat', opt:true, calmNear:true, text:'喂喂校园里的小猫，拍张照发给妈妈', rm:20, isNew:true, kitty:true, at:() => window.XKitty ? XKitty.nearestAt() : null, r:0,
@@ -285,7 +285,7 @@ window.XQD = (() => {
   D.diary.c2_tea = '在蜜雪冰橙摇了一下午奶茶，手腕好酸，可是好好玩。';
   D.diary.c2_repaint = '被保安追得心都快跳出来，冲进喷漆车间那一刻，卷帘门落下，世界安静了。';
   D.diary.c2_car = '我买了第一辆自己挣钱买的车。坐进去的时候，手在方向盘上摸了好久。';
-  D.diary.c2_tune1 = '第一次改车，提车的时候看着新轮毂傻笑了半天。';
+  D.diary.c2_tune1 = '第一次改车，看着自己的车傻笑了半天。';
   D.diary.c2_end = '老周说「比我想的快一点点」，我决定把这句话当成表扬。';
 
   /* ================= 第 3 章 期末周 ================= */
@@ -424,11 +424,11 @@ window.XQD = (() => {
     ],
     reward:{rm:600, parts:{ti:1, bp_swan:1}, note:'一件航空钛锭 + 鹅颈尾翼配方'},
     steps:[
-      {id:'c5_midtune', text:'提到一件中改（稀有）', rm:60, at:SHOWROOM_AT(), r:0, isNew:true,
+      {id:'c5_midtune', text:'装上一件稀有改装', rm:60, at:SHOWROOM_AT(), r:0, isNew:true,
         done:() => tunedRare(),
-        hint:{pc:'改装车间里挑一件标「中改」的零件开工，做好了点「提车」', touch:'「车行」里的「改装车间」挑一件「中改」开工，做好了点「提车」', flash:'#garageBtn'},
+        hint:{pc:'改装车间里挑一件标「稀有」的零件，点「买下装上」', touch:'「车行」里的「改装车间」挑一件标「稀有」的零件，点「买下装上」', flash:'#garageBtn'},
         tip:'中改要稀有零件（碳纤维板、涡轮……），挑战赛金牌、抓小偷都会掉。', guide:'tune',
-        nudge:'中改要几十分钟才完工，可以先开工再去跑大跳台，回来提车。'},
+        nudge:'标着「稀有」的零件，轮毂、尾翼、排气里都有。'},
       {id:'c5_bigjump', text:'一园大跳台飞一次', rm:40, at:[-920, 200], r:0,
         done:Q => Q.best('bigjump'),
         hint:{pc:'从入口拱门下往北全速冲上红白跳台', touch:'从入口拱门下往北全速冲上红白跳台'},
@@ -458,7 +458,7 @@ window.XQD = (() => {
         tip:'影线是别人跑过的最快一圈，跟紧它学走线。', guide:'tune'}
     ]});
   D.diary.c5_start = 'Ben 师傅说车价是给别人看的，圈速才是给自己看的。我记在本子第一页了。';
-  D.diary.c5_midtune = '提了第一件中改，Ben 师傅瞄了一眼，说「嗯」。这是他最高的评价吧。';
+  D.diary.c5_midtune = '装了第一件稀有改装，Ben 师傅瞄了一眼，说「嗯」。这是他最高的评价吧。';
   D.diary.c5_bigjump = '从大跳台飞出去的那几秒，什么都听不见，只看见天。';
   D.diary.c5_parklap = '8 字赛道的交叉口，每次都觉得要撞上，每次都擦过去了。';
   D.diary.c5_seplap = window.XKart ? '在卡丁车场跑完一整圈，屁股离地面就一拳，弯道甩得我直叫，可是想再跑一圈。' : '跑完一整圈雪邦赛道，手心全是汗，可是想再跑一圈。';
@@ -969,7 +969,7 @@ window.XQD = (() => {
     {id:'adi_ice', npc:'adi', after:'c5', text:'一箱冰水送去汽车游乐园给 Ben 师傅', rm:100, errand:'ice', done:erDone('ice')}
   );
   /* ---------- 按钮指引：这一步要点哪些按钮，从「已经点到最里面」往外排；屏幕上能看到的第一个会发光，旁边写「点这里」（js/89-quest-ui.js） ---------- */
-  { const tune = [['#tuneGo', '点这里下单施工；完工后也是点这里提车'], ['#tune .tn-it.q-pick:not(.sel)', '挑这个零件：道具和钱都够'], ['#tuneTabs .q-cantab', '换到这一栏，有现在就能做的零件'], ['#shop .tn-entry', '点「改装车间」'], ['#garageBtn', '点「车行」']];
+  { const tune = [['#tuneGo', '点这里，付钱马上装上'], ['#tune .tn-it.q-pick:not(.sel)', '挑这个零件：钱够了'], ['#tuneTabs .q-cantab', '换到这一栏，有现在就买得起的零件'], ['#shop .tn-entry', '点「改装车间」'], ['#garageBtn', '点「车行」']];
     const PRESS = {
       c1_badge:[['#ward [data-id="badge"]', '点迎新工作牌戴上'], ['#wardTabs [data-tab="neck"]', '点「颈部」'], ['#wardBtn', '点「奶娃衣橱」']],
       c1_guide:[['#gxPauseBtn', '点「暂停」，再点「指南」', 'touch']],
