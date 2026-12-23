@@ -572,15 +572,14 @@ function tnMoto(fit){
   }
   if (fit.fair === 'naked'){
     /* the cowl is gone (hidden in tnApply): a round lamp and a short fly screen on the forks */
-    put('head', geoAt(new THREE.CylinderGeometry(.09, .09, .06, 16), 0, .9, .78, Math.PI / 2));
-    put('black', geoAt(new THREE.CylinderGeometry(.11, .11, .1, 16, 1, true), 0, .9, .74, Math.PI / 2));
+    put('head', geoAt(new THREE.CylinderGeometry(.13, .13, .07, 20), 0, .86, .905, Math.PI / 2));
+    put('black', geoAt(new THREE.CylinderGeometry(.145, .08, .22, 20), 0, .86, .81, Math.PI / 2)); rbx('black', .2, .03, .06, .01, 0, .86, .68);
   } else if (fit.fair === 'wing'){
-    for (const s of [-1, 1]) for (const k of [0, 1]) rbx('aero', .16, .015, .12, .006, s * (.23 + k * .02), .74 + k * .08, .62 - k * .05, 0, 0, s * .18);
+    for (const s of [-1, 1]) for (const k of [0, 1]) rbx('aero', .16, .015, .12, .006, s * (.295 - k * .005), .78 + k * .09, .6 - k * .06, 0, 0, s * .18);
   } else if (fit.fair === 'race'){
-    rbx('glass', .34, .3, .025, .01, 0, 1.17, .74, -1.05);                 /* tall bubble screen */
-    for (const s of [-1, 1]) rbx('aero', .05, .4, .7, .02, s * .21, .62, .32, 0, s * .05);
-    rbx('aero', .32, .12, .62, .04, 0, .33, .18);                           /* carbon belly pan */
-    rbx('aero', .24, .1, .3, .03, 0, 1.06, -.78, .35);                       /* seat cowl hump */
+    put('glass', motoScreen(.09)); put('aero', motoCowl(1.02));                 /* the whole cowl in carbon (the painted one is hidden in tnApply) and a tall bubble screen */
+    rbx('aero', .26, .1, .5, .04, 0, .33, .1);                           /* carbon belly pan */
+    rbx('aero', .2, .09, .3, .04, 0, 1.08, -.68, .42);                       /* seat cowl hump */
     for (const s of [-1, 1]) rbx('aero', .14, .014, .1, .006, s * .25, .78, .6, 0, 0, s * .2);
   }
   const sc = p => p.map(v => v * MOTO_S), out = {tips:(TN_MOTO_TIPS[fit.mexh] || TN_MOTO_TIPS.stock).map(sc), tail:[sc([0, .98, -.86])]};
@@ -606,7 +605,7 @@ function tnApply(c, fit){
     /* motorbike: wheels stay on the centre line, the cowl can come off, its own exhausts and fairings */
     const mr = it('mrim'), wg = tnWheelGeo(T.r, mr.style || 'stock', mr.col || it('rimc').col, .66, 0);
     for (const w of c.wheels) w.geometry = wg;
-    for (const m of c.body.children) if (m.userData.fair) m.visible = fit.fair !== 'naked';
+    for (const m of c.body.children) if (m.userData.fair) m.visible = fit.fair !== 'naked' && fit.fair !== 'race';
     const B = tnMoto(fit);
     if (B.aero) add(c.body, B.aero, TN_MAT.carbon, false);
     if (B.black) add(c.body, B.black, TN_MAT.black);

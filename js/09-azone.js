@@ -140,7 +140,9 @@ function azBuild(){
     const v = k => {
       if (map[k] >= 0) return map[k];
       const i = k % nx, j = (k - i) / nx, x = x0 + i * C, z = z0 + j * C;
-      map[k] = pos.length / 3; pos.push(x, Y[k] + .03, z);
+      /* under a flight of steps the slope lies a little lower: it used to touch every inner corner and showed as a strip of grass on each step */
+      const stair = FLIGHTS.some(f => { const u = (x - f.x) * f.tx + (z - f.z) * f.tz, s = (x - f.x) * f.nx + (z - f.z) * f.nz; return Math.abs(u) < f.W / 2 + .45 && s > -.1 && s < SD + .1; });
+      map[k] = pos.length / 3; pos.push(x, Y[k] + (stair ? -.09 : .03), z);
       if (T[k]) c.copy(cPave).lerp(cPave2, hash2(i * 3 + 1, j * 7 + 2) * .8); else c.copy(cGrass).lerp(cGrass2, vnoise(x / 9, z / 9));
       col.push(c.r, c.g, c.b); return map[k];
     };
