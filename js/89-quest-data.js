@@ -711,7 +711,7 @@ window.XQD = (() => {
     chat:['拉茶要拉三尺高，泡泡才香。', '二十四小时开，半夜饿了就来。', 'Roti 要趁热吃，冷了就硬了。']};
   /* 麦当当旁边的加油站，便利店门口 */
   D.npcs.adi = {name:'阿弟', short:'阿弟', color:'#1f86c8', place:'KIP 那边的加油站', appear:5, at:[-694, 1136, Math.PI],
-    look:{skin:'blue', head:'policecap', outfit:'redvest'}, shape:'slim',
+    look:{skin:'xmumblue', head:'policecap', outfit:'redvest'}, shape:'slim',
     chat:['不能加油哦，泵是坏的，便利店可以。', '冰水要不要？天气这么热。', '晚上这条路很多人飙车，你小心。']};
   /* 第 8 章的新生：平时站在南门小满旁边，第 8 章做任务时跟着你走（js/89-quest.js 的 follow） */
   D.npcs.adou = {name:'新生阿豆', short:'阿豆', color:'#f08a3c', place:'南门', appear:8, at:[97.5, 240.5, 0],
