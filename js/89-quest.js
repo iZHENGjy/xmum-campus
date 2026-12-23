@@ -572,8 +572,11 @@
     if (!first && S.home.day === day) return;
     /* between steps: one just ticked, or the step now is "go somewhere" */
     const st = curStep(), between = performance.now() - lastTick < 90000 || !!(st && st.at);
-    if (!between) return;
-    const [px, pz] = here(); if (!g(() => XCine.planeNear(px, pz), false)) return;
+    /* the first time comes for certain: chapter 2, three orders done, the first moment you are on foot (a driver never met a plane by chance,
+       and most of chapters 1-2 is spent in the car). XCine.homesick brings the plane over by itself */
+    const due = first && S.born === 'new' && S.ch === 2 && S.ph !== 'meet' && !!S.done.c2_deliv15;
+    if (!between && !due) return;
+    const [px, pz] = here(); if (!due && !g(() => XCine.planeNear(px, pz), false)) return;
     const night = Q.night(), H = D.homesick, more = H.more || [];
     const line = night && !first ? H.night : first ? H.first : more[(S.home.n - 1 + more.length) % more.length] || H.first;
     S.home = {day, n:(S.home.n | 0) + 1}; flag('home1');
