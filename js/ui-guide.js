@@ -94,8 +94,8 @@
   function partsHTML(){
     const P = g(() => TN_PARTS, []), B = g(() => TN_BPS, []), R = g(() => TN_RAR, {});
     if (!P.length) return '<p>这个版本还没有改装道具。</p>';
-    return '<h4>改装道具 · 不能用钱买</h4><div class="gd-parts">' + P.map(p => `<div class="gd-part"><i style="background:${p.color}">${esc(p.ch)}</i><div><b>${esc(p.name)}</b><em style="color:${(R[p.rar] || {}).c || 'inherit'}">${esc((R[p.rar] || {}).name || '')}</em><span>${esc(p.from)}</span></div></div>`).join('') + '</div>'
-      + (B.length ? '<h4>改装配方 · 拿到一次永久解锁，重复的换成改装图纸</h4><div class="gd-parts">' + B.map(b => `<div class="gd-part"><i class="bp">${esc(b.ch)}</i><div><b>${esc(b.name)}</b><em>解锁 ${esc(b.for)}</em><span>${esc(b.from)}</span></div></div>`).join('') + '</div>' : '');
+    return '<h4>改装道具 · 买改装时自动抵钱</h4><div class="gd-parts">' + P.map(p => `<div class="gd-part"><i style="background:${p.color}">${esc(p.ch)}</i><div><b>${esc(p.name)}</b><em style="color:${(R[p.rar] || {}).c || 'inherit'}">${esc((R[p.rar] || {}).name || '')}</em><span>${esc(p.from)}</span></div></div>`).join('') + '</div>'
+      + (B.length ? '<h4>改装配方 · 对应的改装打八折，重复的换成改装图纸</h4><div class="gd-parts">' + B.map(b => `<div class="gd-part"><i class="bp">${esc(b.ch)}</i><div><b>${esc(b.name)}</b><em>${esc(b.for)}</em><span>${esc(b.from)}</span></div></div>`).join('') + '</div>' : '');
   }
   const ALL = [
     /* 仓库主人：「指南手册……太多东西了」。The manual is one page, 「我想……」: a question per row, the answer opens on a tap.
@@ -123,8 +123,8 @@
         '被抓到：罚现金的 30%，接着玩。'])}`},
     {id:'tune', row:true, ic:'🔧', q:'把车改快', t:'把车改快', body:() => `
       ${li([`在 <b>XMUM 车行</b>（${K('按 G，或', '点')}右上角「车行」）买一辆车，点「改装车间」。`,
-        '改装要钱 + <b>改装道具</b>，道具只能玩出来，顶级改装还要<b>配方</b>。车间顶上的零件栏点一下就写着去哪儿拿。',
-        '下单后按真实时间施工，车照样能开，完工回车行提车。'])}`},
+        '点零件先看效果，付钱<b>马上装好</b>，随时能换回来。',
+        '玩出来的<b>改装道具</b>买的时候自动抵钱，有<b>配方</b>的改装再打八折。没有也能买。'])}`},
     {id:'parts', row:true, ic:'🧩', q:'找改装零件和配方', t:'找改装零件和配方', body:partsHTML},
     {id:'house', row:true, ic:'🏠', q:'买房装修', t:'买房装修', body:() => `
       ${li(['出南门往南，Bell Avenue 后面挂<b>「出售」</b>牌的排屋（小地图<span class="gd-dot" style="--c:#38c6d9"></span>青色点），RM 7,400–9,600。',
@@ -209,8 +209,8 @@
     earn:{g:'赚钱', b:'最快的是送外卖：食堂门口的橙色光圈接单。', a:['📍 带我去最近的取餐点', () => goTo(nearPick(), '📍 最近的取餐点')]},
     jumps:{g:'赚钱', b:'全图藏着 20 个跳台，开车经过才升起来，快速正对着冲。'},
     rich:{g:'赚钱', b:'总资产 = 现金 + 买过的东西。被保安抓到才会少。', a:['🏆 看排行榜', () => { closeGuide(); g(() => XUI.openLeaderboard('rich')); }]},
-    tune:{g:'车和房', b:'车行买车 → 改装车间。要钱，还要玩出来的改装道具。', a:['🚗 打开车行', () => { closeGuide(); g(() => openShop()); }]},
-    parts:{g:'车和房', b:'车间顶上的零件栏点一下，就写着去哪儿拿。', a:['🔧 打开改装车间', () => { closeGuide(); g(() => XTune.open()); }]},
+    tune:{g:'车和房', b:'车行买车 → 改装车间。付钱马上装好，零件能抵钱。', a:['🚗 打开车行', () => { closeGuide(); g(() => openShop()); }]},
+    parts:{g:'车和房', b:'车间顶上的「背包」点一下，就写着去哪儿拿。', a:['🔧 打开改装车间', () => { closeGuide(); g(() => XTune.open()); }]},
     house:{g:'车和房', b:'南门外排屋挂「出售」的四户，RM 7,400 起。', a:['📍 带我去看房', () => goTo(g(() => { const h = XHouse.houses.find(x => x.id === 'h8') || XHouse.houses[0]; return [h.door.x, h.door.z]; }, [117.2, 415.1]), '📍 出售的排屋')]},
     cops:{g:'遇到事', b:'开自己的车冲进喷漆车间，警戒清零。没车就跑远、躲进楼里。', a:['📍 带我去喷漆车间', () => goTo(g(() => [XSPRAY.door.x, XSPRAY.door.z], [115, 316]), '📍 喷漆车间')]},
     save:{g:'遇到事', b:'标题页点「用 Google 登录」。微信里先「在浏览器打开」。'},
