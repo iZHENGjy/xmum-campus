@@ -1,14 +1,13 @@
-/* XMUM 校园漫游 · 改装车间：界面、施工队列、改装道具和配方背包、道具发放、存档、成就（零件目录和装车在 js/42-tuning.js）
-   买车不用等，改装要等：下单时扣金币和道具，进施工位按真实时间计时（存的是时间戳，关掉游戏也照样走），
-   完工后提示「回车行提车」，提车时自动装上。施工中的车照样能开，只是新零件还没装。
-   施工时间按档：轻改几分钟、中改几十分钟、高级几小时、顶级跨天；新玩家第一单 30 秒完工（只限轻改和中改），先尝到甜头。
-   默认 1 个施工位，第二个用 RM 800 解锁；可以花金币或改装图纸加急（越久的单每分钟越便宜）。
-   道具和配方只能玩出来：XParts.reward(game, grade) 按 js/42-tuning.js 的 TN_DROPS 发，XParts.grant(id, n, reason) 发单件，
-   接口和各玩法的掉落见 docs/tuning.md。
+/* XMUM 校园漫游 · 改装车间：界面、改装道具和配方背包、道具发放、存档、成就（零件目录和装车在 js/42-tuning.js）
+   2026-12-23 起全游戏只有这一套改装：点零件看预览，付钱马上装上，不用等施工、不用提车、不用先凑零件和配方。
+   价格 = 金币价 + 要用的道具按估值折成钱；背包里有的道具自动用掉、抵掉同样的钱；有对应的配方，金币价打八折（tnPrice）。
+   原来车行里的「改装店」（引擎 / 轮胎 / 防滚架，js/80-gta.js 的 UPG）搬到这里「性能」页最上面，对所有车都有效，买过的等级照旧。
+   老存档读进来时：施工中的零件直接完工装上，第二个施工位退 RM 800（tnMerge）。
+   道具只能玩出来：XParts.reward(game, grade) 按 js/42-tuning.js 的 TN_DROPS 发，XParts.grant(id, n, reason) 发单件；宿舍外的房子装修也用这些道具。
    存档：localStorage 'xmum-tune-v1'（Google 登录的人跟其他 xmum-* 键一起云同步）。
    对外：window.XParts、window.XTune = {open, close, on}；预览版和本地测试页另有 window.XTuneDebug（正式版没有）。 */
 'use strict';
-const TN_KEY = 'xmum-tune-v1', TN_BAY2 = 800, TN_FIRST_SEC = 30;
+const TN_KEY = 'xmum-tune-v1', TN_BAY2 = 800, TN_BP_OFF = .2;
 const TN_STARTER = {rim:3, lacq:2, cf:1, neon:1};
 const TN_SHOWCASE = {rim:'forged', rimc:'gold', size:'s2', wide:'wide', lip:'canard', skirt:'skirt', diff:'diff', hood:'vents', aero:'carbon', wing:'swan', neon:'kit', neonc:'purple', drl:'fang', exh:'quad', low:'l2', camber:'c3'};
 const tune = {inv:{}, bp:{}, cars:{}, jobs:[], bays:1, first:false, kit:false, spent:0, trailOff:false, lim:{}};
@@ -31,12 +30,20 @@ function tuneWrite(){ try { localStorage.setItem(TN_KEY, JSON.stringify(tune)); 
     if (d.lim && typeof d.lim === 'object') for (const g in TN_DROPS){ const l = d.lim[g]; if (l && typeof l.d === 'string') tune.lim[g] = {d:l.d, n:Math.max(0, l.n | 0), t:+l.t || 0}; }
   } catch(e){}
 })();
+/* saves from before the workshop became instant: jobs in the bays are done and fitted, the second bay is paid back */
+(function tnMerge(){
+  if (!tune.jobs.length && tune.bays < 2) return;
+  for (const j of tune.jobs){
+    const it = TN.byKey[j.k], c = tune.cars[j.kind] || (tune.cars[j.kind] = {own:[], fit:tnFit(null)});
+    if (!c.own.includes(j.k)) c.own.push(j.k); c.fit[it.slot] = it.id;
+  }
+  tune.jobs = [];
+  if (tune.bays > 1){ tune.bays = 1; tune.spent = Math.max(0, tune.spent - TN_BAY2); money += TN_BAY2; moneyChanged(); }
+  tuneWrite();
+})();
 const tnCar = kind => tune.cars[kind] || (tune.cars[kind] = {own:[], fit:tnFit(null)});
 const tnIsStock = it => it.id === TN.stock[it.slot];
 const tnOwns = (kind, key) => { const it = TN.byKey[key]; return !!it && (tnIsStock(it) || tnCar(kind).own.includes(key)); };
-const tnJobOf = (kind, key) => tune.jobs.find(j => j.kind === kind && j.k === key);
-const tnLeft = j => Math.max(0, j.t1 - Date.now());
-const tnReady = j => tnLeft(j) <= 0;
 const tnMods = fit => TN_SLOTS.filter(s => fit[s.id] !== TN.stock[s.id]).length;
 const tnThing = id => TN_PART[id] || TN_BP[id];
 
@@ -105,8 +112,14 @@ function tnLim(game){
   let l = tune.lim[game]; if (!l || l.d !== today) l = tune.lim[game] = {d:today, n:0, t:l ? l.t : 0};
   return l;
 }
-const tnHas = need => Object.keys(need).every(p => (tune.inv[p] || 0) >= need[p]);
-const tnShort = need => Object.keys(need).filter(p => (tune.inv[p] || 0) < need[p]);
+/* what a part costs right now: {full: the whole price, off: covered by parts in the backpack, cut: 配方 discount, pay, use: {part: n}} */
+function tnPrice(it){
+  let off = 0; const use = {};
+  for (const p in it.need){ const n = Math.min(tune.inv[p] || 0, it.need[p]); if (n){ use[p] = n; off += n * TN_PART[p].rm; } }
+  const full = tnWorth(it), cut = it.bp && tune.bp[it.bp] ? Math.round(it.rm * TN_BP_OFF) : 0;
+  return {full, off, cut, pay:full - off - cut, use};
+}
+const tnUseText = use => Object.keys(use).map(p => `${TN_PART[p].name} ×${use[p]}`).join('、');
 
 /* small chips under the HUD: "+1 轮毂坯件 · 送外卖" */
 const tnGainEl = document.createElement('div'); tnGainEl.id = 'tnGain'; tnGainEl.setAttribute('aria-live', 'polite'); document.body.appendChild(tnGainEl);
@@ -152,8 +165,8 @@ if (typeof mgFinish === 'function'){
     return r;
   };
 }
-achAdd([['tune1', '改装入门', '第一次提到改装好的车', 20], ['tunewide', '宽体怪兽', '一辆车同时装上宽体和尾翼', 60], ['tunefull', '全副武装', '一辆车有 10 项以上改装', 120],
-  ['tunebp', '配方收藏家', '集齐 5 张改装配方', 80], ['tunetop', '顶级改装', '提到一件顶级改装', 150]]);
+achAdd([['tune1', '改装入门', '第一次给车装上改装件', 20], ['tunewide', '宽体怪兽', '一辆车同时装上宽体和尾翼', 60], ['tunefull', '全副武装', '一辆车有 10 项以上改装', 120],
+  ['tunebp', '配方收藏家', '集齐 5 张改装配方', 80], ['tunetop', '顶级改装', '装上一件顶级改装', 150]]);
 
 /* ---------- on the cars ---------- */
 function tnApplyMine(fit){
@@ -194,73 +207,30 @@ if (window.XWard){
   };
 }
 
-/* ---------- ordering, the bays, picking up ---------- */
-const tnFmt = ms => { const t = Math.ceil(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60, p = v => String(v).padStart(2, '0'); return h ? `${h}:${p(m)}:${p(s)}` : `${m}:${p(s)}`; };
-const tnMinFmt = m => m < 60 ? `${m} 分钟` : m % 60 ? `${Math.floor(m / 60)} 小时 ${m % 60} 分` : `${m / 60} 小时`;
-/* 新手首单 30 秒只给轻改和中改（开张礼包够做的那些）；高级和顶级照常等，首单优惠留给下一件轻改或中改 */
-const tnQuick = it => !tune.first && (it.tier === 'n' || it.tier === 'r');
-const tnMinTxt = it => tnQuick(it) ? `${TN_FIRST_SEC} 秒（新手首单）` : tnMinFmt(it.min) + (it.min >= 1200 ? '，明天再来提车' : '') + (!tune.first ? '（新手首单 30 秒只限轻改和中改）' : '');
-const tnBpOk = it => !it.bp || !!tune.bp[it.bp];
-function tnOrder(key){
-  const it = TN.byKey[key], kind = myCar && myCar.kind; if (!it || !kind || !tnItemOk(kind, it)) return false;
-  if (tnOwns(kind, key) || tnJobOf(kind, key) || tune.jobs.length >= tune.bays || money < it.rm || !tnHas(it.need) || !tnBpOk(it)) return false;
-  money -= it.rm; tune.spent += it.rm; for (const p in it.need) tune.inv[p] -= it.need[p];
-  const now = Date.now(), quick = tnQuick(it), sec = quick ? TN_FIRST_SEC : it.min * 60; if (quick) tune.first = true;
-  tune.jobs.push({k:key, kind, t0:now, t1:now + sec * 1000, told:false});
-  moneyChanged(); tuneWrite();
-  tone('square', 220, 180, .12, .05); tone('square', 330, 300, .1, .04, .12);
-  return true;
-}
-/* 加急: RM 12 a minute for the first half hour, then cheaper the longer the job (a 22-hour engine is about RM 3,000);
-   or 改装图纸: one for 20 minutes, growing with the square root (22 hours = 9 张) */
-const tnRushRM = j => { const m = Math.ceil(tnLeft(j) / 60000); return Math.max(10, Math.round(12 * Math.min(30, m) + 6 * Math.pow(Math.max(0, m - 30), .85))); };
-const tnRushPlan = j => Math.max(1, Math.ceil(Math.sqrt(tnLeft(j) / (20 * 60000))));
-function tnRush(i, plan){
-  const j = tune.jobs[i]; if (!j || tnReady(j)) return;
-  if (plan){ const n = tnRushPlan(j); if (tune.inv.plan < n) return; tune.inv.plan -= n; }
-  else { const c = tnRushRM(j); if (money < c) return; money -= c; moneyChanged(); }
-  j.t1 = Date.now(); j.told = true; tuneWrite(); sfx.ding();
-  tnRender(); tnDone('加急完工：' + TN.byKey[j.k].name, '点「提车」装上');
-}
-function tnPickup(i){
-  const j = tune.jobs[i]; if (!j || !tnReady(j)) return;
-  tune.jobs.splice(i, 1);
-  const it = TN.byKey[j.k], c = tnCar(j.kind);
-  if (!c.own.includes(j.k)) c.own.push(j.k);
-  c.fit[it.slot] = it.id; tuneWrite();
-  const mine = myCar && myCar.kind === j.kind;
-  if (mine){ tn.try[it.slot] = it.id; tnApplyMine(tn.on ? tn.try : null); if (tn.on) myCar.T = tunedT(myCar.kind); tnSparkle(); }
-  const name = (SHOP.find(s => s.kind === j.kind) || {}).name || CAR_T[j.kind].name;
-  tnDone('提车：' + it.name, mine ? `已经装在你的${name}上了，开出去给大家看看` : `装在你的${name}上了，叫它出来就能看到`);
+/* ---------- buying: pay and it is on the car ---------- */
+function tnBuy(key){
+  const it = TN.byKey[key], kind = myCar && myCar.kind; if (!it || !kind || !tnItemOk(kind, it) || tnOwns(kind, key)) return false;
+  const P = tnPrice(it), c = tnCar(kind); if (money < P.pay) return false;
+  money -= P.pay; tune.spent += P.pay; for (const p in P.use) tune.inv[p] -= P.use[p];
+  tune.first = true; c.own.push(key); c.fit[it.slot] = it.id; tuneWrite(); moneyChanged();
+  tn.try[it.slot] = it.id; tnApplyMine(tn.on ? tn.try : null); myCar.T = tunedT(kind); tnSparkle();
   unlock('tune1');
   if (it.tier === 'x') unlock('tunetop');
+  tnFitAch(c);
+  return true;
+}
+function tnFitAch(c){
   if (c.fit.wide !== 'stock' && c.fit.wing !== 'none') unlock('tunewide');
   if (tnMods(c.fit) >= 10) unlock('tunefull');
-  tnBadge(); if (tn.on) tnRender();
 }
-function tnBay(){
-  if (tune.bays >= 2 || money < TN_BAY2) return;
-  money -= TN_BAY2; tune.spent += TN_BAY2; tune.bays = 2; moneyChanged(); tuneWrite(); sfx.sparkle();
-  tnRender(); tnDone('第二个施工位开好了', '现在可以同时改两样');
+/* 所有车通用的三项（原来车行里的「改装店」）：引擎、轮胎、防滚架，各 3 级，存在 prog.up */
+function tnUpgrade(k){
+  const u = UPG.find(x => x.k === k), lv = prog.up[k] || 0; if (!u || lv >= u.cost.length || money < u.cost[lv]) return;
+  money -= u.cost[lv]; prog.up[k] = lv + 1; if (myCar) myCar.T = tunedT(myCar.kind); moneyChanged();
+  if (prog.up[k] >= u.cost.length) unlock('tuned');
+  tnSparkle(); tnRender(); tnDone(`${u.name}升到 ${lv + 1} 级`, '你所有的车都换上了');
 }
-/* finished while you were away / while you play: tell once, then the 车行 button shows a badge until you pick it up */
-function tnTick(){
-  let fresh = null;
-  for (const j of tune.jobs) if (!j.told && tnReady(j)){ j.told = true; fresh = j; }
-  if (fresh){
-    tuneWrite(); const it = TN.byKey[fresh.k];
-    if (!tn.on){ toast('改装完工：' + it.name, '回车行提车：「XMUM 车行」→「改装车间」', 4200); tone('triangle', 784, 784, .14, .12); tone('triangle', 1175, 1175, .3, .12, .14); }
-  }
-  if (Object.keys(tune.bp).length >= 5) unlock('tunebp');
-  tnBadge();
-  if (tn.on){ tnRenderQ(); if (fresh) tnRender(); else if (tnSel() && tnJobOf(myCar.kind, tn.sel)) tnFoot(); }
-}
-function tnBadge(){
-  const n = tune.jobs.filter(tnReady).length, b = $('#garageBtn'); if (!b) return;
-  b.classList.toggle('tn-ready', n > 0); b.dataset.tn = n ? String(n) : '';
-  b.setAttribute('aria-label', n ? `XMUM 车行，有 ${n} 辆改装车可以提` : 'XMUM 车行');
-}
-setInterval(tnTick, 1000);
+setInterval(() => { if (Object.keys(tune.bp).length >= 5) unlock('tunebp'); }, 1000);
 
 /* ---------- panel ---------- */
 const TN_ICON = {
@@ -308,8 +278,7 @@ const tnEl = document.createElement('div');
 tnEl.className = 'panel'; tnEl.id = 'tune'; tnEl.hidden = true; tnEl.setAttribute('role', 'dialog'); tnEl.setAttribute('aria-labelledby', 'tuneT');
 tnEl.innerHTML = `<button class="x" id="tunex" aria-label="关闭">×</button>
   <div class="shop-h"><h2 id="tuneT">改装车间</h2><span id="tuneMoney">RM 0.00</span></div>
-  <div class="tn-inv" id="tuneInv" role="group" aria-label="改装道具和配方"></div>
-  <div class="tn-q" id="tuneQ"></div>
+  <div class="tn-inv" id="tuneInv" role="group" aria-label="背包里的改装道具"></div>
   <div class="tn-stats" id="tuneStats" aria-live="polite"></div>
   <div class="wd-tabs" id="tuneTabs" role="tablist"></div>
   <div class="tn-list" id="tuneList"></div>
@@ -335,20 +304,19 @@ function tnRender(){
   if (!tn.on) return;
   $('#tuneMoney').textContent = fmtRM(money);
   $('#tuneT').textContent = '改装车间 · ' + (myCar ? myCar.T.name : '');
-  const nbp = Object.keys(tune.bp).length;
-  $('#tuneInv').innerHTML = `<button type="button" class="tn-p tn-bpb${tn.sel === 'p:bp' ? ' sel' : ''}" data-p="bp" aria-label="改装配方 ${nbp} / ${TN_BPS.length} 张"><i>配</i><b>${nbp}/${TN_BPS.length}</b></button>`
-    + TN_PARTS.map(p => `<button type="button" class="tn-p r-${p.rar}${tn.sel === 'p:' + p.id ? ' sel' : ''}${tune.inv[p.id] ? '' : ' zero'}" data-p="${p.id}" style="--c:${p.color}" aria-label="${p.name}（${TN_RAR[p.rar].name}）${tune.inv[p.id] || 0} 个"><i>${p.ch}</i><b>${tune.inv[p.id] || 0}</b></button>`).join('');
-  tnRenderQ(); tnRenderStats();
+  const bag = TN_PARTS.reduce((s, p) => s + (tune.inv[p.id] || 0) * p.rm, 0);
+  $('#tuneInv').innerHTML = `<button type="button" class="tn-bag${tn.sel === 'p:bag' ? ' sel' : ''}" data-p="bag" aria-pressed="${tn.sel === 'p:bag'}"><span>背包里的零件能抵</span><b>${fmtRM(bag)}</b><em>${tn.sel === 'p:bag' ? '收起' : '看看'}</em></button>`;
+  tnRenderStats();
   const kind = myCar.kind, fit = tnCar(kind).fit, tabs = tnTabsFor(kind);
   if (!tabs.some(([t]) => t === tn.tab)) tn.tab = tabs[0][0];
   $('#tuneTabs').innerHTML = tabs.map(([t, n]) => `<button type="button" role="tab" data-tab="${t}" aria-selected="${t === tn.tab}">${n}</button>`).join('');
-  if (tn.sel === 'p:bp'){ tnRenderBps(); tnFoot(); return; }
+  if (tn.sel === 'p:bag'){ tnRenderBag(); tnFoot(); return; }
   const slots = TN_SLOTS.filter(s => s.tab === tn.tab && tnSlotOk(kind, s));
   let h = tn.tab === 'trail' ? `<button type="button" class="tn-tog" id="tuneTrailTog" aria-pressed="${!tune.trailOff}">尾焰特效：${tune.trailOff ? '关' : '开'}<small>${typeof XQ !== 'undefined' && XQ.level === 'low' ? '流畅画质下画简化版' : '只是看的，关掉不影响零件'}</small></button>` : '';
+  if (tn.tab === 'perf') h += tnUpHTML();
   h += slots.map(s => `<h4>${s.name}</h4><div class="wd-grid" role="listbox" aria-label="${s.name}">` + TN.bySlot[s.id].filter(it => tnItemOk(kind, it) || tnOwns(kind, it.key)).map(it => {
-    const own = tnOwns(kind, it.key), on = fit[s.id] === it.id, job = tnJobOf(kind, it.key), sel = tn.sel === it.key, tr = tn.try[s.id] === it.id;
-    const tag = on ? '<em class="on">在用</em>' : own ? '<em>已有</em>' : job ? (tnReady(job) ? '<em class="on">待提车</em>' : '<em class="b">施工中</em>')
-      : !tnBpOk(it) ? '<em class="lk">缺配方</em>' : `<em class="p">RM ${it.rm.toLocaleString()}</em>`;
+    const own = tnOwns(kind, it.key), on = fit[s.id] === it.id, pay = own ? 0 : tnPrice(it).pay, sel = tn.sel === it.key, tr = tn.try[s.id] === it.id;
+    const tag = on ? '<em class="on">在用</em>' : own ? '<em>已有</em>' : `<em class="p${money < pay ? ' lk' : ''}">RM ${pay.toLocaleString()}</em>`;
     const tier = it.tier !== 'n' ? `<i class="t-${it.tier}">${TN_TIERC[it.tier]}</i>` : '';
     const col = it.col ? ` style="background:${it.col}${s.id === 'neonc' || s.id === 'trailc' ? ';box-shadow:0 0 10px ' + it.col : ''}"` : '';
     return `<button type="button" role="option" class="wd-it tn-it${sel ? ' sel' : ''}${tr && !sel && !on ? ' tr' : ''} tier-${it.tier}" aria-selected="${sel}" data-k="${it.key}">
@@ -357,45 +325,34 @@ function tnRender(){
   $('#tuneList').innerHTML = h;
   tnFoot();
 }
-/* the recipe book: which top-tier parts each one unlocks and where it drops */
-function tnRenderBps(){
-  $('#tuneList').innerHTML = '<h4>改装配方 · 拿到一次永久解锁</h4><div class="tn-bps">' + TN_BPS.map(b => `<div class="tn-bp${tune.bp[b.id] ? ' got' : ''}">
-    <i>${b.ch}</i><b>${b.name}</b><span>解锁：${b.for}</span><small>${tune.bp[b.id] ? '已拥有' : '去哪儿拿：' + b.from}</small></div>`).join('') + '</div>';
+/* the three upgrades every car shares, on top of the 性能 tab */
+function tnUpHTML(){
+  return '<h4>基础升级 · 你所有的车都有效</h4><div class="tn-ups">' + UPG.map(u => {
+    const lv = prog.up[u.k] || 0, max = lv >= u.cost.length, rm = max ? 0 : u.cost[lv];
+    return `<div class="tn-up"><b>${u.name}</b><div class="gx-pips" role="img" aria-label="${lv} / ${u.cost.length} 级">${u.cost.map((_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div><span>${u.desc}</span>`
+      + (max ? '<button type="button" class="btn" disabled>已满级</button>' : `<button type="button" class="btn${money >= rm ? ' buy' : ''}" data-tup="${u.k}"${money < rm ? ' disabled' : ''}>RM ${rm}</button>`) + '</div>';
+  }).join('') + '</div>';
 }
-function tnRenderQ(){
-  const q = $('#tuneQ'); let h = '';
-  /* nothing in the bays: one short line, so the parts list keeps its room on a phone */
-  if (!tune.jobs.length) h += `<div class="tn-bay idle"><b>施工位${tune.bays > 1 ? ' ×2' : ''}</b><span>空着 · 选好零件点「下单施工」</span></div>`;
-  else for (let i = 0; i < tune.bays; i++){
-    const j = tune.jobs[i];
-    if (!j){ h += `<div class="tn-bay idle"><b>施工位 ${i + 1}</b><span>空着 · 选好零件点「下单施工」</span></div>`; continue; }
-    const it = TN.byKey[j.k], car = (SHOP.find(s => s.kind === j.kind) || {}).name || '', left = tnLeft(j), k = Math.min(1, 1 - left / Math.max(1, j.t1 - j.t0));
-    h += `<div class="tn-bay${left ? '' : ' ready'}" style="--k:${k.toFixed(3)}"><b>${it.name}</b><span>${myCar && j.kind !== myCar.kind ? car + ' · ' : ''}${left ? '还剩 ' + tnFmt(left) : '完工了'}</span>`
-      + (left ? `<button type="button" class="btn" data-rush="${i}"${money < tnRushRM(j) ? ' disabled' : ''}>加急 ${fmtRM(tnRushRM(j))}</button><button type="button" class="btn" data-rushp="${i}"${tune.inv.plan < tnRushPlan(j) ? ' disabled' : ''} aria-label="用 ${tnRushPlan(j)} 张改装图纸加急">图纸 ×${tnRushPlan(j)}</button>`
-        : `<button type="button" class="btn buy" data-pick="${i}">提车</button>`) + '</div>';
-  }
-  if (tune.bays < 2) h += `<button type="button" class="tn-bay2" data-bay${money < TN_BAY2 ? ' disabled' : ''}>＋ 开第二个施工位 · ${fmtRM(TN_BAY2)}</button>`;
-  q.innerHTML = h;
+/* the backpack: every part with its count, its worth and where it drops; then the recipes */
+function tnRenderBag(){
+  $('#tuneList').innerHTML = '<h4>零件 · 买改装时自动抵钱</h4><div class="tn-bps">' + TN_PARTS.map(p => `<div class="tn-bp${tune.inv[p.id] ? ' got' : ''}">
+    <i style="background:${p.color}">${p.ch}</i><b>${p.name} ×${tune.inv[p.id] || 0}</b><span>每个抵 RM ${p.rm}</span><small>${p.from}</small></div>`).join('')
+    + '</div><h4>配方 · 有了以后，对应的改装金币价打八折</h4><div class="tn-bps">' + TN_BPS.map(b => `<div class="tn-bp${tune.bp[b.id] ? ' got' : ''}">
+    <i>${b.ch}</i><b>${b.name}</b><span>${b.for}</span><small>${tune.bp[b.id] ? '已拥有' : b.from}</small></div>`).join('') + '</div>';
 }
 function tnFoot(){
   const go = $('#tuneGo'), cost = $('#tuneCost'), name = $('#tuneName'), desc = $('#tuneDesc');
   go.hidden = false; go.disabled = false; go.className = 'btn buy'; cost.innerHTML = '';
-  const where = $('#tuneWhere'); where.hidden = true; where.innerHTML = '';
-  if (tn.sel === 'p:bp'){
-    name.textContent = `改装配方 ${Object.keys(tune.bp).length} / ${TN_BPS.length}`; desc.textContent = '顶级改装要「配方 + 稀有零件」。宿舍撤离、教学楼潜入最容易出配方；重复的配方换成改装图纸。'; go.hidden = true; return;
-  }
-  if (tn.sel && tn.sel.startsWith('p:')){
-    const p = TN_PART[tn.sel.slice(2)];
-    name.textContent = `${p.name} × ${tune.inv[p.id] || 0} · ${TN_RAR[p.rar].name}`; desc.textContent = '去哪儿拿：' + p.from + '。不能用钱买。'; go.hidden = true; return;
+  $('#tuneWhere').hidden = true;
+  if (tn.sel === 'p:bag'){
+    name.textContent = '背包'; desc.textContent = '零件是玩出来的，没有的部分用钱补。装修房子也用得到'; go.hidden = true; return;
   }
   const it = tnSel();
   if (!it){
-    name.textContent = '点一个零件预览';
-    desc.textContent = !tune.first ? '预览免费，上面的数值会显示改前和改后。新手首单 30 秒完工（只限轻改和中改），之后越高级的改装要等越久，车照样能开'
-      : '预览免费，上面的数值会显示改前和改后。轻改几分钟、中改几十分钟、高级几小时、顶级要等一天';
+    name.textContent = '点一个零件预览'; desc.textContent = '预览不要钱，买下马上装好，随时能换回来';
     go.hidden = true; return;
   }
-  const kind = myCar.kind, fit = tnCar(kind).fit, job = tnJobOf(kind, it.key), slot = TN_SLOTS.find(s => s.id === it.slot);
+  const kind = myCar.kind, fit = tnCar(kind).fit, slot = TN_SLOTS.find(s => s.id === it.slot);
   name.textContent = it.name + (it.tier !== 'n' ? ' · ' + TN_TIERC[it.tier] : '');
   desc.textContent = (it.desc || slot.name) + ((it.slot === 'neonc' && fit.neon === 'none' && fit.rim !== 'glow') ? '（要先装底盘霓虹或发光轮毂才看得见）'
     : it.slot === 'trailc' && fit.trail === 'none' ? '（要先装尾焰才看得见）' : '');
@@ -404,27 +361,12 @@ function tnFoot(){
     else go.textContent = tnIsStock(it) ? '换回原厂' : '装上';
     return;
   }
-  if (job){
-    if (tnReady(job)) go.textContent = '提车';
-    else { go.textContent = '施工中 · ' + tnFmt(tnLeft(job)); go.disabled = true; go.className = 'btn'; }
-    return;
-  }
-  const bp = it.bp && TN_BP[it.bp];
-  cost.innerHTML = `<span class="${money >= it.rm ? '' : 'no'}">${fmtRM(it.rm)}</span>`
-    + (bp ? `<span class="pt bp${tune.bp[bp.id] ? '' : ' no'}" style="--c:${bp.color}"><i>${bp.ch}</i>${bp.name}${tune.bp[bp.id] ? ' ✓' : ''}</span>` : '')
-    + Object.keys(it.need).map(p => {
-      const P = TN_PART[p], have = tune.inv[p] || 0; return `<span class="pt r-${P.rar}${have >= it.need[p] ? '' : ' no'}" style="--c:${P.color}"><i>${P.ch}</i>${P.name} ${have}/${it.need[p]}</span>`;
-    }).join('') + `<span class="tm">${TN_TIER[it.tier]}施工 ${tnMinTxt(it)}</span>`;
-  const short = tnShort(it.need);
-  /* what is missing and where it drops, right here (before, you had to find its chip in the parts bar, which on a PC ran off the edge) */
-  const miss = (bp && !tune.bp[bp.id] ? [bp] : []).concat(short.map(p => TN_PART[p]));
-  if (miss.length && tnItemOk(kind, it)){ where.innerHTML = '<em>缺的去哪儿拿</em>' + miss.map(m => `<div><b>${m.name}</b>：${m.from}</div>`).join(''); where.hidden = false; }
-  if (!tnItemOk(kind, it)){ go.textContent = '这辆车装不了'; go.disabled = true; go.className = 'btn'; }
-  else if (tune.jobs.length >= tune.bays){ go.textContent = '施工位满了'; go.disabled = true; go.className = 'btn'; }
-  else if (!tnBpOk(it)){ go.textContent = '缺配方：' + bp.name; go.disabled = true; go.className = 'btn'; }
-  else if (short.length){ go.textContent = '缺 ' + short.map(p => TN_PART[p].name).join('、'); go.disabled = true; go.className = 'btn'; }
-  else if (money < it.rm){ go.textContent = '还差 ' + fmtRM(Math.ceil(it.rm - money)); go.disabled = true; go.className = 'btn'; }
-  else go.textContent = '下单施工';
+  if (!tnItemOk(kind, it)){ go.textContent = '这辆车装不了'; go.disabled = true; go.className = 'btn'; return; }
+  const P = tnPrice(it), sale = P.off + P.cut > 0;
+  cost.innerHTML = `<span class="${money >= P.pay ? '' : 'no'}">${fmtRM(P.pay)}</span>` + (sale ? `<s>${fmtRM(P.full)}</s>` : '')
+    + (P.off ? `<span class="tm">零件抵 RM ${P.off}（${tnUseText(P.use)}）</span>` : '') + (P.cut ? `<span class="tm">配方省 RM ${P.cut}</span>` : '');
+  if (money < P.pay){ go.textContent = '还差 ' + fmtRM(Math.ceil(P.pay - money)); go.disabled = true; go.className = 'btn'; }
+  else go.textContent = '买下装上';
 }
 function tnDone(title, sub){
   const el = $('#tuneDone'); el.innerHTML = '<b></b><span></span>'; el.querySelector('b').textContent = title; el.querySelector('span').textContent = sub || '';
@@ -439,18 +381,14 @@ function tnPick(key){
 }
 function tnGo(){
   const it = tnSel(); if (!it || !myCar) return;
-  const kind = myCar.kind, c = tnCar(kind), job = tnJobOf(kind, it.key);
+  const kind = myCar.kind, c = tnCar(kind);
   if (tnOwns(kind, it.key)){
     c.fit[it.slot] = it.id; tuneWrite(); tnApplyMine(tn.try); myCar.T = tunedT(kind); sfx.ding(); tnRender(); tnDone((tnIsStock(it) ? '换回了：' : '装上了：') + it.name, '已存档，下次叫车也是这样');
-    if (c.fit.wide !== 'stock' && c.fit.wing !== 'none') unlock('tunewide');
-    if (tnMods(c.fit) >= 10) unlock('tunefull');
-    return;
+    tnFitAch(c); return;
   }
-  if (job){ if (tnReady(job)) tnPickup(tune.jobs.indexOf(job)); return; }
-  const quick = tnQuick(it);
-  if (!tnOrder(it.key)) return;
-  tnRender();
-  tnDone('下单了：' + it.name, quick ? '新手首单，30 秒就好，先在这儿看着它完工' : `${TN_TIER[it.tier]}要 ${tnMinTxt(it)}。车照样能开，完工后会提醒你回车行提车`);
+  const P = tnPrice(it);
+  if (!tnBuy(it.key)) return;
+  tnRender(); tnDone('装上了：' + it.name, `花了 ${fmtRM(P.pay)}${P.off ? `，零件抵掉 RM ${P.off}` : ''}，开出去试试`);
 }
 /* a shower of sparks round the car when a part goes on */
 function tnSparkle(){
@@ -460,18 +398,12 @@ function tnSparkle(){
   sfx.sparkle(); tone('square', 1400, 1900, .06, .04); tone('square', 1700, 2300, .06, .04, .08);
 }
 $('#tuneList').addEventListener('click', e => {
+  const up = e.target.closest('[data-tup]'); if (up){ if (!up.disabled){ ac(); tnUpgrade(up.dataset.tup); } return; }
   if (e.target.closest('#tuneTrailTog')){ ac(); tune.trailOff = !tune.trailOff; tuneWrite(); tnRender(); return; }
   const b = e.target.closest('[data-k]'); if (b){ ac(); tnPick(b.dataset.k); }
 });
 $('#tuneInv').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b){ ac(); tnPick('p:' + b.dataset.p); } });
-$('#tuneQ').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b || b.disabled) return; ac();
-  if (b.dataset.pick != null) tnPickup(+b.dataset.pick);
-  else if (b.dataset.rush != null) tnRush(+b.dataset.rush, false);
-  else if (b.dataset.rushp != null) tnRush(+b.dataset.rushp, true);
-  else if (b.dataset.bay != null) tnBay();
-});
-$('#tuneTabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; ac(); tn.tab = b.dataset.tab; if (tn.sel === 'p:bp') tn.sel = null; tnRender(); tnAim(); });
+$('#tuneTabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; ac(); tn.tab = b.dataset.tab; if (tn.sel === 'p:bag') tn.sel = null; tnRender(); tnAim(); });
 $('#tuneTabs').addEventListener('keydown', e => {
   const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!d) return; e.preventDefault();
   const tabs = tnTabsFor(myCar.kind), i = tabs.findIndex(x => x[0] === tn.tab); tn.tab = tabs[(i + d + tabs.length) % tabs.length][0]; tnRender(); tnAim();
@@ -494,7 +426,7 @@ function tnOpen(){
   if (!tune.kit){
     tune.kit = true; const old = Math.floor(Object.keys(prog.ach).length / 4);
     for (const p in TN_STARTER) tune.inv[p] += TN_STARTER[p]; if (old) tune.inv.plan += old; tuneWrite(); tnRender(); sfx.sparkle();
-    tnDone('开张礼包', `送你 轮毂坯件 ×3、赛车漆料 ×2、碳纤维板 ×1、霓虹灯管 ×1${old ? `，还有老玩家的改装图纸 ×${old}（每 4 个成就一张）` : ''}。先试试轮毂，第一单 30 秒完工`);
+    tnDone('开张礼包', `送你 轮毂坯件 ×3、赛车漆料 ×2、碳纤维板 ×1、霓虹灯管 ×1${old ? `，还有老玩家的改装图纸 ×${old}（每 4 个成就一张）` : ''}。买改装的时候会自动抵钱`);
   }
   const f = $('#tuneTabs [aria-selected="true"]'); if (f) f.focus({preventScroll:true});
   requestAnimationFrame(tnFrame);
@@ -505,7 +437,7 @@ function tnClose(){
   tn.on = false; tnEl.hidden = true; document.body.classList.remove('tn-open'); $('#tuneDone').hidden = true;
   if (typeof ward === 'undefined' || !ward.on) document.body.classList.remove('wd-open');
   tnApplyMine();
-  if (tried) toast('刚才只是预览，车还是原来的样子', '选好后点「下单施工」，完工回车行提车才装上', 3000);
+  if (tried) toast('刚才只是预览，车还是原来的样子', '选好后点「买下装上」才算数', 3000);
   gx.paused = tn.wasPaused; camera.clearViewOffset(); tn.view = ''; camera.near = .3; camera.updateProjectionMatrix();
   canvas.focus({preventScroll:true});
 }
@@ -591,31 +523,29 @@ function tnFxUpdate(dt){
   const go = $('#gxpShop'); if (go){ const b = document.createElement('button'); b.className = 'btn'; b.id = 'gxpTune'; b.textContent = '改装';
     b.addEventListener('click', () => { ac(); tnOpen(); }); go.parentNode.insertBefore(b, go); }
 }
-tnBadge();
 
 window.XTune = {open:tnOpen, close:tnClose, get on(){ return tn.on; }};
 
 /* ---------- test switch: preview build and local test pages only, never on the live game ----------
-   XTuneDebug.ff(分钟) 施工快进（不填就全部完工）· give('cf', 5) 发道具 · kit(10) 每样道具都发 · bp() 配方全给 ·
+   XTuneDebug.give('cf', 5) 发道具 · kit(10) 每样道具都发 · bp() 配方全给 ·
    all() 道具 + 配方 + 钱都给够 · car('moto') 送一辆车并叫出来 · drop('race', 0) 按掉落表发一次（有冷却的玩法也照样发）·
-   lim() 看每个玩法今天掉了几次、还要冷却几秒 · unlim() 清掉冷却和每日次数 · top('lambo') 全部顶配的金币、改装价值和施工时间 · reset() 清空改装存档 */
+   lim() 看每个玩法今天掉了几次、还要冷却几秒 · unlim() 清掉冷却和每日次数 · top('lambo') 全部顶配的金币和改装价值 · reset() 清空改装存档 */
 const TN_DEV = !/(^|\.)github\.io$/i.test(location.hostname) || /\/preview\//.test(location.pathname);
 if (TN_DEV) window.XTuneDebug = {
-  ff(min){ for (const j of tune.jobs){ j.t1 = min == null ? Date.now() : j.t1 - min * 60000; j.t0 = Math.min(j.t0, j.t1 - 1000); } tuneWrite(); tnTick(); if (tn.on) tnRender(); return tune.jobs.map(j => j.k + ' ' + tnFmt(tnLeft(j))); },
   give(id, n){ return XParts.grant(id, n == null ? 5 : n, '调试'); },
   kit(n){ for (const p of TN_PARTS) tune.inv[p.id] += n == null ? 10 : n; tuneWrite(); if (tn.on) tnRender(); return Object.assign({}, tune.inv); },
   bp(){ for (const b of TN_BPS) tune.bp[b.id] = 1; tuneWrite(); if (tn.on) tnRender(); return Object.keys(tune.bp); },
-  all(){ this.kit(30); this.bp(); money += 50000; tune.first = true; tune.bays = 2; moneyChanged(); tuneWrite(); if (tn.on) tnRender(); return 'ok'; },
+  all(){ this.kit(30); this.bp(); money += 50000; tune.first = true; moneyChanged(); tuneWrite(); if (tn.on) tnRender(); return 'ok'; },
   car(kind){ if (!CAR_T[kind] || !SHOP.some(s => s.kind === kind)) return 'no such car'; owned.add(kind); saveGame(); summon(kind); return kind; },
   drop(game, grade){ const l = tune.lim[game]; delete tune.lim[game]; const r = XParts.reward(game, grade == null ? 0 : grade, '调试'); if (l && !r.length) tune.lim[game] = l; return r; },
   lim(){ const o = {}; for (const g in TN_DROPS){ const D = TN_DROPS[g]; if (!D.cd && !D.day) continue; const l = tnLim(g);
     o[g] = `今天 ${l.n} / ${D.day || '∞'}` + (D.cd ? ` · 冷却 ${Math.max(0, Math.ceil(D.cd - (Date.now() - l.t) / 1000))} 秒` : ''); } return o; },
   unlim(){ tune.lim = {}; tuneWrite(); return 'ok'; },
-  /* the most expensive item in every slot this car can fit: coins, 改装价值 (coins + parts) and build minutes */
-  top(kind){ kind = kind || (myCar && myCar.kind) || 'lambo'; let rm = 0, val = 0, min = 0;
-    for (const sl of TN_SLOTS){ if (!tnSlotOk(kind, sl)) continue; const it = TN.bySlot[sl.id].filter(x => tnItemOk(kind, x)).sort((x, y) => y.rm - x.rm)[0]; if (!it || !it.rm) continue; rm += it.rm; val += tnWorth(it); min += it.min; }
+  /* the most expensive item in every slot this car can fit: coins, 改装价值 (coins + parts) */
+  top(kind){ kind = kind || (myCar && myCar.kind) || 'lambo'; let rm = 0, val = 0;
+    for (const sl of TN_SLOTS){ if (!tnSlotOk(kind, sl)) continue; const it = TN.bySlot[sl.id].filter(x => tnItemOk(kind, x)).sort((x, y) => y.rm - x.rm)[0]; if (!it || !it.rm) continue; rm += it.rm; val += tnWorth(it); }
     const car = (SHOP.find(s => s.kind === kind) || {}).price || 0;
-    return {kind, car, coins:rm, value:val, x:+(val / Math.max(1, car)).toFixed(2), hours:+(min / 60).toFixed(1)}; },
+    return {kind, car, coins:rm, value:val, x:+(val / Math.max(1, car)).toFixed(2)}; },
   /* build and fit everything at once on the current car: XTuneDebug.fit({nos:'n3', trail:'plasma'}) */
   fit(f){ if (!myCar) return 'no car'; const c = tnCar(myCar.kind); for (const s in f){ const k = s + '.' + f[s]; if (TN.byKey[k]){ if (!c.own.includes(k)) c.own.push(k); c.fit[s] = f[s]; } } tuneWrite(); tnApplyMine(); return c.fit; },
   reset(){ try { localStorage.removeItem(TN_KEY); } catch(e){} location.reload(); },
