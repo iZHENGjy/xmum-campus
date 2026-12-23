@@ -123,13 +123,14 @@
   font-size:13px;line-height:1.5;box-shadow:0 8px 24px rgba(0,0,0,.3);display:flex;gap:10px;align-items:flex-start}
 #gPickTip[hidden]{display:none}
 #gPickTip::before{content:'';position:absolute;left:var(--ax,24px);top:-6px;width:12px;height:12px;background:#1f2a36;transform:rotate(45deg)}
+#gPickTip.up::before{top:auto;bottom:-6px}
 #gPickTip b{color:#ffd24a}
 #gPickTip button{all:unset;flex:none;cursor:pointer;padding:2px 10px;border-radius:999px;background:rgba(255,255,255,.16);font-weight:700;font-size:12.5px;margin-top:1px}
 #gPickTip button:focus-visible{outline:2px solid #ffd24a}`;
   document.head.appendChild(tipSt);
   function tipHide(){ if (tipEl) tipEl.hidden = true; clearTimeout(tipT); }
   function tipShow(){
-    if (tipN >= TIP_MAX || !comp || comp.hidden || !btn.offsetParent || g(() => XCh1End.hold(), false)) return false;
+    if (tipN >= TIP_MAX || !comp || comp.hidden || !btn.offsetParent || g(() => XCh1End.first(), false) || g(() => XCh1End.hold(), false) || g(() => XQuest.talking, false)) return false;
     if (!tipEl){
       tipEl = document.createElement('div'); tipEl.id = 'gPickTip'; tipEl.setAttribute('role', 'status');
       tipEl.innerHTML = '<span>🎯 点指南针左边的 <b>🎯</b> 可以换它指什么：主线、某条支线、外卖、每日目标，或者关掉。</span><button type="button">知道了</button>';
@@ -138,7 +139,7 @@
     }
     tipEl.hidden = false;
     const r = btn.getBoundingClientRect(), w = tipEl.offsetWidth, x = Math.max(12, Math.min(innerWidth - w - 12, r.left - 12));
-    tipEl.style.left = x + 'px'; tipEl.style.top = (r.bottom + 10) + 'px'; tipEl.style.setProperty('--ax', Math.max(10, r.left + r.width / 2 - x - 6) + 'px');
+    tipEl.style.left = x + 'px'; const up = r.top > innerHeight / 2; tipEl.style.top = (up ? r.top - tipEl.offsetHeight - 10 : r.bottom + 10) + 'px'; tipEl.classList.toggle('up', up);   /* on a phone the compass sits right above the joystick: open upwards */ tipEl.style.setProperty('--ax', Math.max(10, r.left + r.width / 2 - x - 6) + 'px');
     tipN++; g(() => localStorage.setItem(TIP_KEY, String(tipN)));
     clearTimeout(tipT); tipT = setTimeout(tipHide, 8000);
     return true;
@@ -154,12 +155,13 @@
     return out;
   };
   setInterval(() => {
+    if (tipEl && !tipEl.hidden && (g(() => XQuest.talking, false) || g(() => XCine.busy, false))) tipHide();   /* never over somebody's words */
     if (tipN >= TIP_MAX) return;
     if (!comp || comp.hidden) return;   /* the compass only shows while playing 奶娃 (`mode` in here is the picker's own) */
     const now = tasks();
     if (last){
       let fresh = false; for (const k of now) if (!last.has(k)){ fresh = true; break; }
-      const calm = !g(() => XQuest.talking, false) && !g(() => XCine.busy, false) && !g(() => gx.paused, false) && !g(() => XCh1End.hold(), false);
+      const calm = !g(() => XQuest.talking, false) && !g(() => XCine.busy, false) && !g(() => gx.paused, false) && !g(() => XCh1End.hold(), false) && !g(() => XCh1End.first(), false);
       if (fresh && calm) setTimeout(tipShow, 1200);
       else if (fresh) { last = null; return; }   /* in a talk or a film: try again once it is over */
     }

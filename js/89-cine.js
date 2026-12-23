@@ -599,6 +599,18 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
         } }
     ];
   }
+  /* the opening a new player gets (about 15 s, 2026-12-23): the cabin, the landing, the gate. Half the players leave within 2.3 minutes and the
+     whole film took one of them, before they could touch anything. 「重看开场」 in the diary still plays all six shots (playIntro(true)) */
+  function introQuick(){
+    const [cabin, , land, , , gate] = introShots();
+    /* the same shot, from second `from` on, played in `dur` seconds */
+    const quick = (s, dur, from, cues) => { const k = (s.dur - from) / dur; return Object.assign({}, s, {dur, cues, step:(t, dt) => s.step(from + t * k, dt * k)}); };
+    return [
+      quick(cabin, 4.6, 0, [[.4, () => cap('奶娃航空 XM 2026 · 飞往吉隆坡\nNAIWA AIR · KUL', 1900)], [2, () => think('第一次一个人出远门……', 2400)]]),
+      quick(land, 4.6, 4.3, [[1.7, () => cap('吉隆坡国际机场 KLIA\n当地时间 15:40 · 32°C', 2100)]]),
+      Object.assign({}, gate, {enter(){ freeSet('fly'); gate.enter(); }, dur:5.4, cues:[[.8, () => cap('XMUM · 南门\n厦门大学马来西亚分校', 3000)]], step:(t, dt) => gate.step(t * gate.dur / 5.4, dt)})
+    ];
+  }
   function giveFlagOnce(A){ if (!A.flag) giveFlag(A); }
   function dropFlag(A){ if (A && A.flag){ free(A.flag.parent); A.flag = null; } }
 
@@ -1203,7 +1215,7 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
     if (typeof mode !== 'undefined' && mode !== 'naiwa') return false;
     if (g(() => titleOpen, false) || !K() || typeof makeNaiwa !== 'function') return false;
     begin('film'); C.id = id; C.onDone = typeof o.onDone === 'function' ? o.onDone : null;
-    C.shots = id === 'intro' ? introShots() : id === 'ending' ? endingShots() : id === 'year1' ? yearShots() : id === 'f1' ? f1Shots() : id === 'library' ? libraryShots() : birthdayShots();
+    C.shots = id === 'intro' ? (o.quick ? introQuick() : introShots()) : id === 'ending' ? endingShots() : id === 'year1' ? yearShots() : id === 'f1' ? f1Shots() : id === 'library' ? libraryShots() : birthdayShots();
     /* straight to black (no fade from the game), then the first shot fades in */
     NW.root.visible = false; fadeEl.style.transition = 'none'; fade(1); void fadeEl.offsetWidth; fadeEl.style.transition = '';
     C.i = -1; C.next = 0; C.ph = 'out'; C.ft = 0;

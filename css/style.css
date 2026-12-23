@@ -1880,3 +1880,32 @@ body.fit-3.naiwa #mini{position:fixed}   /* js/ui-fit.js 把它放到钱包面�
 .gb-grp:first-child .gb-g{margin-top:0}
 @media (min-width:640px){ .gb-grps{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px} .gb-grp:nth-child(2) .gb-g{margin-top:0} }
 @media (max-height:520px){ .gb-t{min-height:58px} .gb-t i{font-size:20px} }
+
+/* ---------- 标题页：三个玩法以外的按钮收进「更多」 ---------- */
+#title:not(.more) .t-more{display:none}
+.t-moretog{align-self:flex-start;gap:9px;max-width:100%}
+.t-moretog b{font-weight:700}
+.t-moretog span{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.t-moretog i{font-style:normal;transition:transform .2s}
+#title.more .t-moretog i{transform:rotate(180deg)}
+@media (max-width:560px){ .t-moretog{flex:none;align-self:stretch;height:44px;justify-content:center} }
+@media (max-height:520px) and (min-width:561px){
+  .t-moretog{grid-column:2;grid-row:3;align-self:start}
+  .t-more{grid-row:4}
+  #title.more .t-wrap{grid-template-rows:auto auto auto 1fr}
+}
+
+/* ---------- 手机上的数值用到才出现（js/ui-calm.js） ---------- */
+@media (pointer:coarse) and (max-width:560px), (pointer:coarse) and (max-height:520px){
+  body.calm-hud.naiwa:not(.dm-in):not(.st-star) #gstat .grow:nth-child(3),
+  body.calm-hud.naiwa:not(.dm-in):not(.st-hurt) #gstat .grow:nth-child(5),
+  body.calm-hud.naiwa:not(.dm-in):not(.st-wet) #gstat .grow:nth-child(6){display:none}
+  body.calm-hud.ch1-new #act-w,body.calm-hud.ch1-new #garageBtn,body.calm-hud.ch1-new #act-q{display:none}
+}
+@media (pointer:coarse) and (max-width:560px){
+  /* money, speed, 车行 and 暂停 share the first line; whatever comes up goes on the line below */
+  body.calm-hud.naiwa:not(.dm-in) #gstat .gbtn{grid-row:1}
+  body.calm-hud.naiwa:not(.dm-in) #gstat .mission{grid-column:1 / -1}
+}
+/* upright phones: the car radio's strip hangs where the order card opens */
+@media (max-width:560px){ body:has(#offer:not([hidden]):not(.mini)) #radio{visibility:hidden} }

@@ -959,12 +959,21 @@ const CPS = CPW.map(([name, x, z]) => ({name, x, z}));
 const coinGeo = new THREE.CylinderGeometry(1.5, 1.5, .32, 36); coinGeo.rotateX(Math.PI / 2);
 const coinIn = new THREE.TorusGeometry(1, .13, 8, 36);
 const coinMat = M('#e0b23c', {metalness:.65, roughness:.3, emissive:'#7a5208', emissiveIntensity:.5});
+/* light columns and ground rings (check-in coins, order rings, activity starts, the story's ring) fade out within a few metres of the camera:
+   standing in one used to wash the whole screen white, and the story sends you into them all the time. Same material, one more line of shader */
+function glowNear(mat){
+  mat.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vNear;').replace('#include <project_vertex>', '#include <project_vertex>\nvNear = -mvPosition.z;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vNear;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= smoothstep(5.0, 20.0, vNear);');
+  };
+  mat.customProgramCacheKey = () => 'glowNear'; return mat;
+}
 const beamGeo = new THREE.CylinderGeometry(.8, .8, 80, 14, 1, true); beamGeo.translate(0, 40, 0);
 const chipsEl = $('#chips');
 CPS.forEach(cp => {
   const g = new THREE.Group(); g.position.set(cp.x, 2.4, cp.z);
   const coin = new THREE.Mesh(coinGeo, coinMat); coin.castShadow = true; coin.add(new THREE.Mesh(coinIn, coinMat));
-  const bm = new THREE.MeshBasicMaterial({color:'#ffd56a', transparent:true, opacity:.24, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide});
+  const bm = glowNear(new THREE.MeshBasicMaterial({color:'#ffd56a', transparent:true, opacity:.24, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide}));
   const beam = new THREE.Mesh(beamGeo, bm); beam.position.y = -2.4;
   g.add(coin, beam); scene.add(g);
   Object.assign(cp, {g, coin, bm, done:false, fade:1, phase:rnd() * 6});

@@ -32,7 +32,7 @@
 
   /* ---------- the story: chapter 1 keeps the screen calm; while it has a step on, the quest bar is the next goal ---------- */
   const XQ = () => window.XQuest;
-  const calm = () => g(() => !!(XQ() && (XQ().calm() || !XQ().unlocked('drive'))), false);
+  const calm = () => g(() => !!(XQ() && (XQ().calm() || !XQ().unlocked('drive'))), false) || g(() => XCh1End.first(), false);
   const storyOn = () => g(() => { const q = XQ(); return !!(q && q.ready && q.chapter() && q.ph !== 'done'); }, false);
   const unl = k => g(() => !XQ() || XQ().unlocked(k), true);
   const ach = id => !!(prog.ach && prog.ach[id]);
