@@ -4,6 +4,7 @@
    夜里的发光都是自发光材质和贴片，没有真实光源；js/18-gfx.js 每帧调 gateNight(lamp)。 */
 'use strict';
 lateColsSwap();   /* the scenery is placed: buildings that were turned or opened up get their real colliders now (js/00-core.js) */
+lakeSwap();   /* and the lake its real outline (js/09-lakeside.js) */
 const gateGlassMat = new THREE.MeshStandardMaterial({color:'#dbe6ec', emissive:'#f2f7ff', emissiveIntensity:0, roughness:.25});   /* booth windows, porch down-lights: white light after dark */
 const gateLampMat = new THREE.MeshStandardMaterial({color:'#fff3da', emissive:'#ffd08a', emissiveIntensity:0});                    /* lawn bollards, stair lanterns */
 function gateNight(lamp){
@@ -199,6 +200,10 @@ function gateClearRun(){
   if (typeof cats !== 'undefined') for (const k of cats) for (const c of LATE_REAL){
     const dx = k.hx - c.cx, dz = k.hz - c.cz, lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c;
     if (Math.abs(lx) < c.hx + .5 && Math.abs(lz) < c.hz + .5){ const sx = lx * c.c + (c.hz + 7) * c.s, sz = -lx * c.s + (c.hz + 7) * c.c; k.hx = k.x = k.tx = c.cx + sx; k.hz = k.z = k.tz = c.cz + sz; }
+  }
+  /* and one that ended up against a new pier or in the lake's new outline goes to the nearest free spot */
+  if (typeof cats !== 'undefined') for (const k of cats) if (blocked(k.hx, k.hz)){
+    find: for (let r = 2; r < 40; r += 2) for (let a = 0; a < 12; a++){ const x = k.hx + Math.cos(a * Math.PI / 6) * r, z = k.hz + Math.sin(a * Math.PI / 6) * r; if (!blocked(x, z) && !bridgeY(x, z)){ k.hx = k.x = k.tx = x; k.hz = k.z = k.tz = z; break find; } }
   }
   for (const set of knockSets) set.spots.forEach((o, i) => {
     if (o.hidden || o.keep) return;

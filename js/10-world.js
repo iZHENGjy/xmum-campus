@@ -27,7 +27,7 @@ const gateLawnMat = regWet(flatMat('#4f7436', 3), .55);
 GATE_LAWNS.forEach(L => flatPoly(L, gateLawnMat, .035, true));
 
 /* ---------- roads ---------- */
-const asphalt = regWet(flatMat('#605e5a', 4), .28), paving = regWet(flatMat('#b9b4a9', 5), .32), pathMat = regWet(flatMat('#92886f', 6), .35), ringRoadMat = regWet(flatMat('#a8664f', 5), .3);
+const asphalt = regWet(flatMat('#605e5a', 4), .28), paving = regWet(flatMat('#b9b4a9', 5), .32), pathMat = regWet(flatMat('#92886f', 6), .35), ringRoadMat = regWet(flatMat('#965d4d', 5), .3);
 /* the A zone (js/09-azone.js): the promenade now runs along the foot of the stairs, the old back road bends down to the new lake ring road */
 const ROADS = [
   {w:12, m:asphalt, p:[[300,855],[120,815],[45,690],[40,320],[95,140],[240,40],[560,22],[1000,25],[1500,28],[1830,35],[1905,110],[1905,855],[300,855]]},
@@ -47,20 +47,28 @@ const ROADS = [
   {w:16, m:paving,  p:[[AXIS_PX,800],AZ_PX.axisEnd], hide:true,   /* drawn as two narrow paths with grass between them (js/09-azone.js) */
     was:[[AXIS_WAS_PX,800],PX((AXIS_WAS_PX - CX) * SC, AZ.promWasZ((AXIS_WAS_PX - CX) * SC) + 2.5)]},
   {w:9,  m:paving,  p:[[AXIS_PX - 36,855],[AXIS_PX - 36,800]], was:[[1140,855],[1140,800]]}, {w:9, m:paving, p:[[AXIS_PX + 36,855],[AXIS_PX + 36,800]], was:[[1220,855],[1220,800]]},
-  {w:6,  m:pathMat, p:[AZ_PX.bridge,[1165,372],[1230,346],[1310,322],[1330,290],[1300,262]]},
+  {w:5.4, m:ringRoadMat, lake:true, p:[AZ_PX.bridge,PX(112,-41),PX(133,-46),PX(153,-54),PX(169.5,-58)], was:[AZ_PX.bridge,[1165,372],[1230,346],[1310,322],[1330,290],[1300,262]]},
+  {w:5.4, m:ringRoadMat, lake:true, p:[PX(FUR.ax + FUR.dx * FUR.L, FUR.az + FUR.dz * FUR.L),PX(214,-97),PX(215,-109)], was:[PX(215,-109)]},
+  {w:5.4, m:ringRoadMat, lake:true, hide:true, p:[PX(169.5,-58),PX(FUR.ax + FUR.dx * FUR.L, FUR.az + FUR.dz * FUR.L)], was:[PX(215,-109)]},   /* the bridge itself: part of the network, drawn by bridgeBuild() */
   {w:7,  m:ringRoadMat, p:AZ_PX.ring},
   {w:7,  m:asphalt, p:AZ_PX.side, was:AZ_PX.sideWas}, {w:7, m:asphalt, p:AZ_PX.garage},
   {w:4.6, m:pathMat, p:AZ_PX.corr},
-  {w:6,  m:pathMat, p:[[960,265],[972,305],[1010,335],[1100,352],[1150,368]]},
+  {w:6,  m:pathMat, hide:true, p:[PX(-14,-110),PX(-14,-92),PX(-8,-72),PX(10,-58),PX(35,-52)], was:[[960,265],[972,305],[1010,335],[1100,352],[1150,368]]},   /* it ran where the amphitheatre is: folded into the ring path */
+  /* the brick paths of the park west of the lake and along its east shore, from the map (they join roadSegs on the first frame) */
+  ...[[[109,-41],[88,-41],[71,-37],[56,-33],[44,-23],[41,-18],[15,5],[2,-3],[-19,-12],[-51,-29],[-64,-44],[-72,-59],[-81,-91]], [[44,-23],[63,-16],[89,-12],[99,-14]], [[15,5],[28,18]], [[89,-12],[79,-2],[77,13]],
+      [[-9,-75],[-36,-63],[-56,-48],[-64,-44]], [[214.5,-103],[228,-103],[241,-97],[262,-92.5],[283,-87.5],[299,-81],[308,-69],[311,-54],[324,-43],[336,-35],[340,-24],[342.5,-12],[343,-1],[344.5,12],[343,28],[336,39]]]
+    .map(l => ({w:3.6, m:ringRoadMat, lake:true, p:l.map(q => PX(...q)), was:[PX(...l[0])]})),
   {w:6,  m:pathMat, p:[[780,150],[1560,145]]},
   {w:6,  m:pathMat, p:[[1520,295],[1600,250],[1700,258]]},
   {w:6,  m:pathMat, p:[[1450,500],[1560,520]]}
 ];
-const ROADS_W = ROADS.map(r => ({w:r.w, m:r.m, hide:r.hide, arc:r.arc, p:pxPts(r.p), was:r.was && pxPts(r.was)}));
+const ROADS_W = ROADS.map(r => ({w:r.w, m:r.m, lake:r.lake, hide:r.hide, arc:r.arc, p:pxPts(r.p), was:r.was && pxPts(r.was)}));
 const ROAD_LATE = [];   /* segments that only join on the first frame (a rerouted line with more points than it had) */
 const ROAD_SWAP = [];   /* [segment, a, b]: road segments that sit at their old place until the first frame (js/42-gate.js gateClearRun) */
 const kerbMat = regWet(flatMat('#a39a8b', 3), .4);
-const KERBS = ROADS_W.filter(r => r.m === asphalt).map(r => ({w:r.w + 2.6, m:kerbMat, p:r.p}));
+const brickKerbMat = regWet(flatMat('#bdb6a8', 4), .4);
+const KERBS = ROADS_W.filter(r => r.m === asphalt || (r.m === ringRoadMat && !r.hide)).map(r => ({w:r.w + (r.m === asphalt ? 2.6 : .7), m:r.m === asphalt ? kerbMat : brickKerbMat, deco:r.m !== asphalt, p:r.p}));
+for (const r of ROADS_W) LK.paths.push({p:r.p, w:r.w, lake:r.lake || r.m === ringRoadMat, bowl:!r.hide, near:(x, z) => { let d = 1e9; for (let i = 0; i < r.p.length - 1; i++) d = Math.min(d, segDist(x, z, r.p[i], r.p[i + 1])); return d - r.w / 2; }});   /* where the roads and paths really run (js/09-lakeside.js) */
 (function buildRoads(){
   const byMat = new Map();
   /* pieces that touch the A zone are cut into 3 m lengths so they follow its slopes (every vertex takes the ground height; black-hole mode swaps in a flat copy) */
@@ -75,6 +83,7 @@ const KERBS = ROADS_W.filter(r => r.m === asphalt).map(r => ({w:r.w + 2.6, m:ker
         const ax = x0 + dx * k / n, az = z0 + dz * k / n, bx = x0 + dx * (k + 1) / n, bz = z0 + dz * (k + 1) / n;
         pos.push(ax + nx, 0, az + nz, bx - nx, 0, bz - nz, ax - nx, 0, az - nz, ax + nx, 0, az + nz, bx + nx, 0, bz + nz, bx - nx, 0, bz - nz);
       }
+      if (r.deco) continue;   /* a kerb under a brick path: only drawn */
       if (r.was && i < r.was.length - 1){ const sg = {a:r.was[i], b:r.was[i + 1], h}; roadSegs.push(sg); ROAD_SWAP.push([sg, r.p[i], r.p[i + 1]]); }
       else if (r.was) ROAD_LATE.push({a:r.p[i], b:r.p[i + 1], h}); else roadSegs.push({a:r.p[i], b:r.p[i + 1], h});
     }
@@ -116,19 +125,13 @@ const onRoad = (x, z, pad) => roadSegs.some(s => segDist(x, z, s.a, s.b) < s.h +
 /* ---------- lakes ---------- */
 const waterMat = M('#4f877a', {roughness:.18, metalness:.15, polygonOffset:true, polygonOffsetFactor:-9, polygonOffsetUnits:-36, side:THREE.DoubleSide});
 const rimMat = flatMat('#b3a791', 7);
-const lakeInfo = {name:'中心湖', tag:'景观', desc:'两片相连的湖，北边是 LY 宿舍区，南边是教学楼。西边那片的尽头是音乐岛。', spawn:[228, 37, 0]};
+const lakeInfo = {name:'中心湖', tag:'景观', desc:'就是芙蓉湖：两片水连在一起，中间横着一座木桥。北边是 LY 宿舍区，南边是教学楼，西头是音乐岛。', spawn:[228, 37, 0]};
 const LAKE_PX = [
   [[1030,270],[1100,250],[1200,255],[1280,275],[1300,305],[1250,328],[1150,342],[1060,335],[1035,305]],
   [[1180,388],[1262,350],[1350,328],[1440,322],[1500,352],[1530,410],[1540,468],[1480,490],[1380,472],[1290,482],[1200,452],[1172,418]]
 ];
 const lakeRims = [];
-LAKE_PX.forEach(px => {
-  const cx = px.reduce((s, p) => s + p[0], 0) / px.length, cy = px.reduce((s, p) => s + p[1], 0) / px.length;
-  const exp = px.map(([x, y]) => { const dx = x - cx, dy = y - cy, l = Math.hypot(dx, dy); return [x + dx / l * 12, y + dy / l * 12]; });
-  lakeRims.push(flatPoly(pxPts(exp), rimMat, .05, true).poly);
-  const w = flatPoly(pxPts(px), waterMat, .1, true);
-  w.mesh.userData.info = lakeInfo; pickables.push(w.mesh); lakes.push(w.poly);
-});
+lakeBuild();   /* js/09-lakeside.js: the real outline to look at; LAKE_PX only stands in until lakeSwap() */
 addLabel('中心湖', ...(() => { const p = P(1380, 410); return [p[0], 6, p[1]]; })(), true);
 
 /* low-poly helpers for curved stonework and stepped lawns (all end up in one vertex-coloured mesh per feature) */
@@ -142,122 +145,12 @@ function arcStep(list, cx, cz, r0, r1, a0, a1, y0, y1, top, riser, seg){
   }
 }
 
-/* 芙蓉桥: an arched footbridge (cars fit too) where the strip of land between the two lakes used to be, as in the photographs: a pale deck that rises
-   3 m in the middle, red lattice balustrades on both sides and nothing overhead, red fascia beams, stone abutments.
-   The strip is now water (two more polygons in `lakes`, so walking, driving, spawning and the minimap all treat it as lake), and the bridge carries the old path across.
-   People and cars cross it: bridgeY() gives the deck height to groundAt (js/40-vehicles.js) and to the students (js/60-details.js), and the balustrades are colliders.
-   The deck is a sine-squared arch: level where it meets the bank, 13 % at the steepest, so a car rolls over without leaving the ground. */
-const FUR = (() => {
-  const A = P(1188, 363), B = P(1302, 324.5), L = Math.hypot(B[0] - A[0], B[1] - A[1]), dx = (B[0] - A[0]) / L, dz = (B[1] - A[1]) / L;
-  return {ax:A[0], az:A[1], dx, dz, nx:-dz, nz:dx, L, hw:3.3, rise:3, ry:Math.atan2(-dz, dx)};   /* (nx, nz): across the deck, toward the south lake */
-})();
-const furDeck = t => .14 + FUR.rise * Math.pow(Math.sin(Math.PI * t), 2);
-const furLampMat = new THREE.MeshStandardMaterial({color:'#fff3da', emissive:'#ffcf8f', emissiveIntensity:0});   /* lanterns on the end posts, lit with the street lamps (applyTime) */
-/* deck height at a world position, or 0 when it is not on the bridge */
-function bridgeY(x, z){
-  const px = x - FUR.ax, pz = z - FUR.az, u = px * FUR.dx + pz * FUR.dz, v = px * FUR.nx + pz * FUR.nz;
-  return u < 0 || u > FUR.L || Math.abs(v) > FUR.hw + .25 ? 0 : furDeck(u / FUR.L);
-}
-(function(){
-  const {ax, az, dx, dz, nx, nz, L, hw, ry} = FUR, S2 = hw / SC;   /* S2: half the deck width in map pixels */
-  const info = {name:'芙蓉桥', tag:'景观', desc:'芙蓉湖中间的拱桥：浅色桥面，两边是红色格子栏杆，上面不封顶。人和车都能过，桥中间拱起三米。', spawn:[ax - dx * 9, az - dz * 9, Math.atan2(dx, dz)]};
-  /* ---- the strip between the lakes becomes water: one sheet to look at, two polygons (north and south of the deck) that count as lake ---- */
-  const An = [1188 - nx * S2, 363 - nz * S2], As = [1188 + nx * S2, 363 + nz * S2], Bn = [1302 - nx * S2, 324.5 - nz * S2], Bs = [1302 + nx * S2, 324.5 + nz * S2];
-  const north = [An, [1165, 332], [1200, 322], [1270, 300], [1297, 306], Bn], south = [As, Bs, [1330, 345], [1262, 364], [1200, 398], [1186, 385]];
-  const sheet = flatPoly(pxPts([An, [1165, 332], [1200, 322], [1270, 300], [1297, 306], Bn, Bs, [1330, 345], [1262, 364], [1200, 398], [1186, 385], As]), waterMat, .1, false);
-  sheet.mesh.userData.info = lakeInfo; pickables.push(sheet.mesh);
-  lakes.push(pxPts(north), pxPts(south));
-  /* ---- the bridge, in its own frame: u along it, y up, v across; everything but the lattice goes into one vertex-coloured mesh ---- */
-  const W3 = (u, y, v) => [ax + dx * u + nx * v, y, az + dz * u + nz * v], dk = u => furDeck(u / L), parts = [], rr = mkRng(5251);
-  const RED = '#b0281f', RED2 = '#8f2019', DECK = ['#d8ccb3', '#cfc2a7', '#d3c6ac', '#c8bb9f'], DARK = '#5a5249';
-  const quad = (a, b2, c, e, col) => parts.push(quadGeo(a, b2, c, e, col));
-  const rod = (r, a, b2, col) => parts.push(geoTint(rodGeo(r, r, a, b2, 6).toNonIndexed(), col));
-  const boxAt = (w, h, d, u, y, v, col) => { const p = W3(u, y, v); parts.push(geoTint(geoAt(new THREE.BoxGeometry(w, h, d), p[0], p[1], p[2], 0, ry, 0), col)); };
-  /* pale planks across the deck, each its own shade; a dark underside */
-  for (let u = 0; u < L; u += .56){ const u1 = Math.min(L, u + .5), y0 = dk(u), y1 = dk(u1); quad(W3(u, y0, -hw), W3(u, y0, hw), W3(u1, y1, hw), W3(u1, y1, -hw), DECK[(rr() * DECK.length) | 0]); }
-  const NS = 48, lat = [];
-  for (let i = 0; i < NS; i++){
-    const u0 = L * i / NS, u1 = L * (i + 1) / NS, y0 = dk(u0), y1 = dk(u1);
-    quad(W3(u0, y0 - .06, -hw), W3(u0, y0 - .06, hw), W3(u1, y1 - .06, hw), W3(u1, y1 - .06, -hw), DARK);
-    quad(W3(u0, y0 - .7, hw), W3(u0, y0 - .7, -hw), W3(u1, y1 - .7, -hw), W3(u1, y1 - .7, hw), DARK);
-    for (const s of [-1, 1]){
-      /* red fascia beam along the edge: outer face and top; then the lattice panel and its handrail */
-      const vo = s * (hw + .3), vi = s * hw, g0 = [W3(u0, y0 - .7, vo), W3(u0, y0 + .1, vo), W3(u1, y1 + .1, vo), W3(u1, y1 - .7, vo)];
-      if (s > 0) quad(g0[3], g0[2], g0[1], g0[0], RED2); else quad(g0[0], g0[1], g0[2], g0[3], RED2);
-      if (s > 0) quad(W3(u0, y0 + .1, vi), W3(u0, y0 + .1, vo), W3(u1, y1 + .1, vo), W3(u1, y1 + .1, vi), RED); else quad(W3(u0, y0 + .1, vo), W3(u0, y0 + .1, vi), W3(u1, y1 + .1, vi), W3(u1, y1 + .1, vo), RED);
-      const v = s * (hw + .15), a0 = W3(u0, y0 + .1, v), a1 = W3(u1, y1 + .1, v), b0 = W3(u0, y0 + 1.2, v), b1 = W3(u1, y1 + 1.2, v);
-      lat.push(a0[0], a0[1], a0[2], a1[0], a1[1], a1[2], b1[0], b1[1], b1[2], a0[0], a0[1], a0[2], b1[0], b1[1], b1[2], b0[0], b0[1], b0[2]);
-      rod(.07, W3(u0, y0 + 1.22, v), W3(u1, y1 + 1.22, v), RED);
-    }
-  }
-  /* lattice: one strip per side, a square red grid with a heavier frame, repeating every 1.2 m along the deck */
-  { const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d');
-    g.fillStyle = '#b0281f'; g.fillRect(0, 0, 128, 10); g.fillRect(0, 118, 128, 10); g.fillRect(0, 0, 8, 128);
-    for (let k = 1; k < 6; k++){ g.fillRect(k * 128 / 6 - 2, 0, 4, 128); g.fillRect(0, 10 + k * 108 / 6 - 2, 128, 4); }
-    const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.anisotropy = ANISO;
-    const uv = [], per = 1.2;
-    for (let i = 0; i < NS; i++) for (let s = 0; s < 2; s++){ const u0 = L * i / NS / per, u1 = L * (i + 1) / NS / per; uv.push(u0, 0, u1, 0, u1, 1, u0, 0, u1, 1, u0, 1); }
-    const gl = new THREE.BufferGeometry(); gl.setAttribute('position', new THREE.Float32BufferAttribute(lat, 3)); gl.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gl.computeVertexNormals();
-    const lm = new THREE.Mesh(gl, new THREE.MeshStandardMaterial({map:t, alphaTest:.5, side:THREE.DoubleSide, roughness:.55})); lm.castShadow = true; lm.userData.info = info; pickables.push(lm); scene.add(lm); }
-  /* posts every 2.4 m, taller ones with lanterns at the four ends */
-  const lamps = [], np = Math.round((L - .5) / 2.4);
-  for (let k = 0; k <= np; k++){
-    const u = .25 + (L - .5) * k / np, y = dk(u), end = k === 0 || k === np;
-    for (const s of [-1, 1]){
-      boxAt(end ? .34 : .16, end ? 1.9 : 1.34, end ? .34 : .16, u, y + (end ? .95 : .67), s * (hw + .15), end ? RED2 : RED);
-      if (end){ const p = W3(u, y + 2.1, s * (hw + .15)); lamps.push(new THREE.BoxGeometry(.36, .34, .36).translate(p[0], p[1], p[2])); boxAt(.5, .08, .5, u, y + 2.32, s * (hw + .15), RED2); }
-      else boxAt(.24, .07, .24, u, y + 1.36, s * (hw + .15), RED2);
-    }
-  }
-  /* piers under the deck, stone abutments at both ends */
-  for (const t of [.2, .4, .6, .8]){ const u = L * t, h = dk(u) + .4; for (const s of [-1, 1]){ const p = W3(u, 0, s * (hw - .9)); parts.push(geoTint(new THREE.BoxGeometry(.8, h, .8).translate(p[0], h / 2 - .9, p[2]), '#a39b8e')); } boxAt(.6, .5, hw * 2 - 1, u, dk(u) - .75, 0, '#a39b8e'); }
-  /* a granite landing at each end, flush with the deck and ramping down to the path, a little wider than the deck (it used to be a slab standing proud of both) */
-  for (const [u0, e] of [[0, -1], [L, 1]]){
-    const u1 = u0 + e * 2.8, y0 = dk(u0) + .005, y1 = .12, w0 = hw + .32, w1 = hw + .7;
-    const both = (a, b, c, d2, col) => { quad(a, b, c, d2, col); quad(d2, c, b, a, col); };   /* a few quads: both windings rather than working out which way each one faces */
-    both(W3(u0, y0, -w0), W3(u0, y0, w0), W3(u1, y1, w1), W3(u1, y1, -w1), '#c2b9a8');
-    for (const v of [-1, 1]) both(W3(u0, -.4, v * w0), W3(u1, -.4, v * w1), W3(u1, y1, v * w1), W3(u0, y0, v * w0), '#9a9284');
-    both(W3(u1, -.4, -w1), W3(u1, -.4, w1), W3(u1, y1, w1), W3(u1, y1, -w1), '#9a9284');
-  }
-  const m = new THREE.Mesh(geoMerge(parts), decoMat); m.castShadow = m.receiveShadow = true; m.userData.info = info; pickables.push(m); scene.add(m);
-  scene.add(new THREE.Mesh(geoMerge(lamps), furLampMat));
-  /* the balustrades stop people and cars from going over the side */
-  for (const s of [-1, 1]) addBox(ax + dx * L / 2 + nx * s * (hw + .2), az + dz * L / 2 + nz * s * (hw + .2), L / 2, .22, ry);
-  addLabel('芙蓉桥', ax + dx * L / 2, 10, az + dz * L / 2, true);
-})();
+/* the strip between the two old lakes counted as water too */
+{ const {nx, nz} = {nx:.3199, nz:.9474}, S2 = 3.3 / SC, An = [1188 - nx * S2, 363 - nz * S2], As = [1188 + nx * S2, 363 + nz * S2], Bn = [1302 - nx * S2, 324.5 - nz * S2], Bs = [1302 + nx * S2, 324.5 + nz * S2];
+  lakes.push(pxPts([An, [1165, 332], [1200, 322], [1270, 300], [1297, 306], Bn]), pxPts([As, Bs, [1330, 345], [1262, 364], [1200, 398], [1186, 385]])); }
+bridgeBuild();
 
-/* Musical Island: a ribbed red-and-white shell, with a fan of grass steps beside it */
-structBlock(function(){
-  const [x, z] = P(1015, 295);
-  const info = {name:'音乐岛', tag:'景观', desc:'湖西端红白相间的贝壳形穹顶，平面图上叫 Musical Island，旁边是一圈草坪台阶。从高处看像一枚扣在湖边的贝壳。', spawn:[-3, -66, 0.4]};
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(15, 16, .8, 40), granite); base.position.set(x, .4, z); base.receiveShadow = true; scene.add(base);
-  const shellGeo = new THREE.SphereGeometry(1, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2);
-  const p = shellGeo.attributes.position;
-  for (let i = 0; i < p.count; i++){ const vx = p.getX(i), vz = p.getZ(i), a = Math.atan2(vz, vx), f = 1 + .06 * Math.cos(a * 14); p.setX(i, vx * f); p.setZ(i, vz * f); }
-  shellGeo.computeVertexNormals();
-  /* white panels between red ribs (the ribs sit on the scallop ridges) and red hoops; the dark arch is the open mouth toward the lake */
-  const scv = document.createElement('canvas'); scv.width = 512; scv.height = 256; const sg = scv.getContext('2d');
-  sg.fillStyle = '#f6f1e8'; sg.fillRect(0, 0, 512, 256);
-  sg.fillStyle = '#3b2824'; sg.beginPath(); sg.ellipse(256, 256, 44, 150, 0, 0, 7); sg.fill();
-  sg.fillStyle = '#c9382d'; for (let k = 0; k <= 14; k++){ sg.fillRect(k * 512 / 14 - 5, 0, 10, 256); sg.fillRect((k + .5) * 512 / 14 - 1.5, 0, 3, 256); }
-  for (let j = 1; j < 7; j++) sg.fillRect(0, 256 * j / 7 - 1.5, 512, 3);
-  sg.fillRect(0, 248, 512, 8);
-  const stex = new THREE.CanvasTexture(scv); stex.anisotropy = ANISO;
-  const shell = new THREE.Mesh(shellGeo, new THREE.MeshStandardMaterial({map:stex, roughness:.45})); shell.scale.set(11, 7.5, 11); shell.position.set(x, .8, z);
-  shell.castShadow = shell.receiveShadow = true; scene.add(shell);
-  /* grass steps fanning out on the landward side */
-  const steps = [];
-  for (let k = 0; k < 3; k++) arcStep(steps, x, z, 16.4 + k * 2.3, 18.7 + k * 2.3, Math.PI * .62, Math.PI * 1.42, k * .32, (k + 1) * .32, k % 2 ? '#476a32' : '#527838', '#cfc9bb', 14);
-  /* the platform was a plain white disc: a darker coping round its rim, a band of red paving round the shell and radial joints between the slabs */
-  steps.push(geoTint(new THREE.TorusGeometry(15.05, .2, 4, 64).rotateX(Math.PI / 2).scale(1, .6, 1).translate(x, .8, z), '#9f998e'),
-    geoTint(new THREE.RingGeometry(11.2, 12.6, 56, 1).rotateX(-Math.PI / 2).translate(x, .815, z), '#a85a45'),
-    geoTint(new THREE.RingGeometry(14.2, 14.9, 64, 1).rotateX(-Math.PI / 2).translate(x, .815, z), '#a59f93'));
-  for (let k = 0; k < 28; k++){ const a = k / 28 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); steps.push(quadGeo([x + c * 12.6 - s * .05, .816, z + s * 12.6 + c * .05], [x + c * 14.2 - s * .05, .816, z + s * 14.2 + c * .05], [x + c * 14.2 + s * .05, .816, z + s * 14.2 - c * .05], [x + c * 12.6 + s * .05, .816, z + s * 12.6 - c * .05], '#b3ada1')); }
-  const stepMesh = new THREE.Mesh(geoMerge(steps), decoMat); stepMesh.receiveShadow = true; scene.add(stepMesh);
-  [base, shell, stepMesh].forEach(m => { m.userData.info = info; pickables.push(m); });
-  addCircle(x, z, 15.5); addFp({t:1, x, z, r:15});
-  addLabel('音乐岛', x, 14, z, true);
-})();
+structBlock(islandBuild);
 
 /* ---------- 一主四从: A1–A5 ---------- */
 const sideDesc = '"一主四从"里的"从"楼之一：讲堂、课室、电脑室和实验室都在这几栋。';
@@ -297,27 +190,9 @@ const p2 = {name:'研究生研究中心（二期）', tag:'二期', desc:'平面
 /* LY dorm towers + LY3 dining */
 const lyDesc = '校内宿舍楼。十字形平面的高层塔楼，房间带独立卫浴。';
 [['LY6',820,95],['LY7',945,95],['LY8',1200,90],['LY9',1340,90],['LY2',975,190],['LY4',1200,175],['LY5',1320,178]].forEach(([n, px, py]) =>
-  crossB({name:n, tag:'宿舍', desc:lyDesc, px, py, ap:64, tp:22, bp:64, floors:16, variant:2, roof:'#c24d2a', minor:true, brick:4, crown:true, digit:+n.slice(2)}));
-crossB({name:'LY1', tag:'LY 区', desc:'LY 区的一栋。官网的住宿页没有列出它的用途。', px:870, py:205, ap:64, tp:22, bp:64, floors:16, variant:2, roof:'#c24d2a', minor:true, brick:4, crown:true, digit:1});
-building({arcade:true, name:'LY3 食堂', tag:'食堂', desc:'LY 宿舍区的食堂（一楼）。南面的半圆形草坪上立着 XMUM 字样。', px:1075, py:115, wp:105, dp:115, floors:3, roofH:11, over:3.6, terraces:2, plaque:{text:'LY3 食堂', w:6, y:7.6}});
-(function(){
-  const [x, z] = P(1075, 215);
-  const semi = new THREE.Mesh(new THREE.CircleGeometry(22, 32, 0, Math.PI), flatMat('#4f7436', 8));
-  semi.rotation.x = -Math.PI / 2; semi.position.set(x, .06, z - 14); scene.add(semi);
-  /* XMUM spelled in clipped shrubs on a paved bed, readable from the lake side (south) */
-  const bed = new THREE.Mesh(new THREE.PlaneGeometry(40, 11), flatMat('#8f877a', 9)); bed.rotation.x = -Math.PI / 2; bed.position.set(x, .07, z - 7); bed.receiveShadow = true; scene.add(bed);
-  const hedge = [], hr = mkRng(888), GREENS = ['#3f7d36', '#4a8a3c', '#37702f'];
-  /* a stroke from (u0, v0) to (u1, v1) in letter space: u to the east, v to the north */
-  const stroke = (cu, u0, v0, u1, v1) => {
-    const ax = x + cu + u0, az = z - 7 - v0, bx = x + cu + u1, bz = z - 7 - v1, len = Math.hypot(bx - ax, bz - az);
-    hedge.push(geoTint(geoAt(roundBox(len + 1, .95, 1.15, .28, 1), (ax + bx) / 2, .5, (az + bz) / 2, 0, Math.atan2(-(bz - az), bx - ax), 0), GREENS[(hr() * 3) | 0]));
-  };
-  const LET = {X:[[-2.4, -3.4, 2.4, 3.4], [-2.4, 3.4, 2.4, -3.4]], M:[[-2.6, -3.4, -2.6, 3.4], [2.6, -3.4, 2.6, 3.4], [-2.6, 3.4, 0, -.6], [2.6, 3.4, 0, -.6]], U:[[-2.4, 3.4, -2.4, -3.4], [2.4, 3.4, 2.4, -3.4], [-2.4, -3.4, 2.4, -3.4]]};
-  'XMUM'.split('').forEach((ch, i) => LET[ch].forEach(s => stroke(-13.5 + i * 9, ...s)));
-  /* a low granite kerb round the paved bed */
-  for (const s of [-1, 1]){ tbox(hedge, 40.6, .16, .3, x, .08, z - 7 + s * 5.65, '#b7b0a4'); tbox(hedge, .3, .16, 11, x + s * 20.15, .08, z - 7, '#b7b0a4'); }
-  const word = new THREE.Mesh(geoMerge(hedge), decoMat); word.castShadow = word.receiveShadow = true; scene.add(word);
-})();
+  crossB({name:n, tag:'宿舍', desc:lyDesc, px, py, rot:{LY5:45, LY9:45}[n] || 38, placeRot:0, ap:64, tp:22, bp:64, floors:16, variant:2, roof:'#c24d2a', minor:true, brick:4, crown:true, digit:+n.slice(2)}));
+crossB({name:'LY1', tag:'LY 区', desc:'LY 区的一栋。官网的住宿页没有列出它的用途。', px:870, py:205, rot:24, placeRot:0, ap:64, tp:22, bp:64, floors:16, variant:2, roof:'#c24d2a', minor:true, brick:4, crown:true, digit:1});
+ly3Build(); xmumBuild();   /* js/09-lakeside.js */
 
 /* D dorms around D6 dining */
 const dDesc = '校内宿舍楼，围着圆形的 D6 食堂，离东门最近。';
@@ -979,7 +854,7 @@ let collected = 0, walkStart = 0, finished = false;
 /* ---------- time of day ---------- */
 const P3 = {
   /* bg = horizon and fog colour, top = zenith colour, glow = strength of the halo round the sun or moon */
-  day:  {bg:'#a8d8f0', top:'#3f8fe0', glow:.9,  hs:'#e2f0ff', hg:'#5a7040', hi:.68, sc:'#fff3dc', si:1.08, d:[.35,.9,.28],  win:0,   lamp:0,   stars:0,  moon:0, cloud:.95, cc:'#ffffff', water:'#4f877a', fn:900, ff:2600},
+  day:  {bg:'#a8d8f0', top:'#3f8fe0', glow:.9,  hs:'#e2f0ff', hg:'#5a7040', hi:.68, sc:'#fff3dc', si:1.08, d:[.35,.9,.28],  win:0,   lamp:0,   stars:0,  moon:0, cloud:.95, cc:'#ffffff', water:'#5c7450', fn:900, ff:2600},
   dusk: {bg:'#f2a878', top:'#4f5f9e', glow:1.5, hs:'#ffcfa6', hg:'#4a3d38', hi:.5,  sc:'#ffa860', si:1.02, d:[-.9,.26,.25], win:.8,  lamp:.9,  stars:.1, moon:0, cloud:.8,  cc:'#ffcdb6', water:'#7b6f90', fn:700, ff:2200},
   night:{bg:'#142548', top:'#050b1d', glow:.35, hs:'#3a5385', hg:'#0e1218', hi:.42, sc:'#a9bdf5', si:.34, d:[-.35,.85,-.4],win:1.2, lamp:1.5, stars:1,  moon:1, cloud:.14, cc:'#3a4560', water:'#16263f', fn:550, ff:1900}
 };
@@ -1001,7 +876,7 @@ function applyTime(k){
   for (const m of wallMats) m.emissiveIntensity = cur.win;
   eaveMat.emissiveIntensity = Math.min(1.6, cur.lamp * 1.3);
   bulbMat.emissiveIntensity = cur.lamp;
-  furLampMat.emissiveIntensity = cur.lamp;
+  furLampMat.emissiveIntensity = cur.lamp; LY3_GLASS.emissiveIntensity = cur.lamp * .55;
   starMat.opacity = cur.stars; stars.visible = cur.stars > .01;
   moonMat.opacity = cur.moon; moon.visible = cur.moon > .01; moon.position.copy(cur.d).multiplyScalar(3600);
   cloudMat.opacity = cur.cloud; cloudMat.color.copy(cur.cc);
@@ -1016,7 +891,7 @@ function applyTime(k){
     hemi.intensity = cur.hi * (1 - .12 * r); sun.intensity = cur.si * (1 - .7 * r);
     cloudMat.opacity = cur.cloud + (1 - cur.cloud) * r; _rainC.copy(cur.cc).multiplyScalar(.62); cloudMat.color.lerp(_rainC, r);
     waterMat.color.lerp(_rainC.setRGB(l * .55, l * .62, l * .7), r * .6);
-    bulbMat.emissiveIntensity = Math.max(cur.lamp, r * .9); furLampMat.emissiveIntensity = bulbMat.emissiveIntensity;
+    bulbMat.emissiveIntensity = Math.max(cur.lamp, r * .9); furLampMat.emissiveIntensity = bulbMat.emissiveIntensity; LY3_GLASS.emissiveIntensity = bulbMat.emissiveIntensity * .55;
   }
   if (Math.abs(wx.wet - lastWet) > .002 || (wx.wet === 0 && lastWet !== 0)){
     lastWet = wx.wet;
