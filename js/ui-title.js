@@ -28,6 +28,11 @@ uiNameIn.addEventListener('blur', uiSaveName);
 uiNameIn.addEventListener('keydown', e => { if (e.key === 'Enter'){ uiSaveName(); uiNameIn.blur(); } });
 $('#tDice').addEventListener('click', () => { uiNameIn.value = uiRandomName(uiName); uiSaveName(); });
 
+/* ---------- 更多: the title keeps the three ways to play; mini-games, boards, wardrobe, sound, language, graphics… open under one button ---------- */
+{ const b = $('#tMore'), t = $('#title');
+  const set = on => { t.classList.toggle('more', on); b.setAttribute('aria-expanded', String(on)); };
+  b.addEventListener('click', () => { const on = !t.classList.contains('more'); set(on); if (on) $('#tMoreBox').scrollIntoView({block:'nearest', behavior:'smooth'}); }); }
+
 /* ---------- sound toggle (soundOn / ac() live in 20-fx.js) ---------- */
 const uiSoundBtn = $('#tSound');
 function uiSyncSound(){ uiSoundBtn.setAttribute('aria-pressed', String(soundOn)); uiSoundBtn.querySelector('span').textContent = soundOn ? '声音开' : '声音关'; }

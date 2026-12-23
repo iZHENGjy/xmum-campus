@@ -77,7 +77,7 @@
     /* 横过来玩过一次就算知道了 */
     if (inGame && !tall.matches){ stop(); return; }
     const busy = b.contains('wd-open') || b.contains('arc-in') || b.contains('sp-run') || D.querySelector('dialog[open]');
-    const want = inGame && tall.matches && !busy;
+    const want = inGame && tall.matches && !busy && !(window.XCh1End && XCh1End.first());   /* not on top of a new player's first minutes */
     if (want && tip.hidden && shownAt !== -1){ tip.hidden = false; if (!shownAt) shownAt = Date.now(); }
     else if (!want && !tip.hidden) tip.hidden = true;
     if (!tip.hidden){

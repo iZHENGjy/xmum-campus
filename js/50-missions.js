@@ -3,7 +3,7 @@
 /* ---------- delivery missions ---------- */
 const ringGeo = new THREE.CylinderGeometry(4.5, 4.5, 3, 40, 1, true); ringGeo.translate(0, 1.5, 0);
 const PICKUPS = [['D6 食堂', ...P(1550, 200)], ['LY3 食堂', ...P(1075, 240)], ['B1 餐厅', ...P(1590, 400)]].map(([name, x, z]) => {
-  const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({color:'#ff8a3d', transparent:true, opacity:.45, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending}));
+  const m = new THREE.Mesh(ringGeo, glowNear(new THREE.MeshBasicMaterial({color:'#ff8a3d', transparent:true, opacity:.45, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending})));
   m.position.set(x, .1, z); scene.add(m); const lbl = addLabel('外卖取餐 · ' + name, x, 6.5, z, true);
   return {name, x, z, m, lbl};
 });
@@ -17,8 +17,8 @@ function refreshHot(){
   for (const pk of PICKUPS){ const hot = pk === hotPk && !done; pk.m.material.color.set(hot ? '#ffc93c' : '#ff8a3d'); pk.lbl.el.textContent = (hot ? '今日加急 ×2 · ' : '外卖取餐 · ') + pk.name; pk.cool = pk === hotPk && done; }
 }
 const destMark = new THREE.Group();
-{ const r = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({color:'#4fd18b', transparent:true, opacity:.5, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending}));
-  const b = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({color:'#4fd18b', transparent:true, opacity:.25, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide}));
+{ const r = new THREE.Mesh(ringGeo, glowNear(new THREE.MeshBasicMaterial({color:'#4fd18b', transparent:true, opacity:.5, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending})));
+  const b = new THREE.Mesh(beamGeo, glowNear(new THREE.MeshBasicMaterial({color:'#4fd18b', transparent:true, opacity:.25, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide})));
   destMark.add(r, b); destMark.visible = false; scene.add(destMark); }
 function frontPoint(i){
   if (i.spawn) return [i.spawn[0], i.spawn[1]];
@@ -71,7 +71,7 @@ function startMission(pk, o){
   const {to, hot, cross} = o;
   Object.assign(mission, {on:true, from:pk, to, limit:o.limit, grace:o.grace || 0, t:0, hot, cross, mult:o.mult, fee:o.fee, rush:o.rush, stolen:false, recovered:false}); mission.t = mission.limit;
   destMark.position.set(to.x, .1, to.z); destMark.visible = true;
-  sfx.ding(); toast((hot ? '今日加急：' : o.rush ? '加急单：' : '接单：') + pk.name + ' → ' + to.name, `限时 ${mission.limit} 秒` + (hot ? ' · 今天第一单报酬翻倍' : o.rush ? ' · 时间紧，报酬 ×1.5' : cross ? ` · 跨区远单报酬 ×${cross.mult}` : '，找辆车会快很多'), 3000);
+  sfx.ding(); toast((hot ? '今日加急：' : o.rush ? '加急单：' : '接单：') + pk.name + ' → ' + to.name, `限时 ${mission.limit} 秒` + (hot ? ' · 今天第一单报酬翻倍' : o.rush ? ' · 时间紧，报酬 ×1.5' : cross ? ` · 跨区远单报酬 ×${cross.mult}` : driving ? '' : '，找辆车会快很多'), 3000);
 }
 /* the card at a pick-up ring (js/89-offers.js): pick one of the orders, or skip */
 function offerMission(pk){
@@ -153,9 +153,10 @@ function updateCompass(px, pz){
   }
   compassTgt = {x:tx, z:tz, label};
   camera.getWorldDirection(_fw);
-  const vx = tx - px, vz = tz - pz, a = Math.atan2(vx, vz) - Math.atan2(_fw.x, _fw.z);
+  const way = window.XRoadArrow ? XRoadArrow.next(px, pz, tx, tz) : null;   /* chapter 1, in the car: along the road (js/ui-road-arrow.js) */
+  const vx = (way ? way.x : tx) - px, vz = (way ? way.z : tz) - pz, a = Math.atan2(vx, vz) - Math.atan2(_fw.x, _fw.z);
   compassSvg.style.transform = `rotate(${-a}rad)`; compassSvg.style.visibility = '';
-  { const t = `${label} · ${Math.round(Math.hypot(vx, vz))} 米`; if (cdist.textContent !== t) cdist.textContent = t; }
+  { const t = `${label} · ${Math.round(way ? way.left : Math.hypot(vx, vz))} 米`; if (cdist.textContent !== t) cdist.textContent = t; }
 }
 
 /* ---------- checkpoints ----------
