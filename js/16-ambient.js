@@ -2,14 +2,37 @@
 'use strict';
 const ambRng = mkRng(97531);   /* own random stream: the shared rnd() sequence stays untouched */
 
-/* ---------- rain drops: line streaks in a box that follows the camera ---------- */
-const RAIN_N = TOUCH ? 1100 : 2200, RAIN_R = 42, RAIN_H = 44;
-const rainPos = new Float32Array(RAIN_N * 6), rainXYZ = new Float32Array(RAIN_N * 3);
-const rainGeo = new THREE.BufferGeometry(); rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3).setUsage(THREE.DynamicDrawUsage));
-const rainMat = new THREE.LineBasicMaterial({color:'#c8d4df', transparent:true, opacity:0, depthWrite:false});
-const rainLines = new THREE.LineSegments(rainGeo, rainMat); rainLines.frustumCulled = false; rainLines.visible = false; scene.add(rainLines);
-for (let i = 0; i < RAIN_N; i++){ rainXYZ[i * 3] = (ambRng() - .5) * 2 * RAIN_R; rainXYZ[i * 3 + 1] = ambRng() * RAIN_H; rainXYZ[i * 3 + 2] = (ambRng() - .5) * 2 * RAIN_R; }
-const _rc = new THREE.Vector3();
+/* ---------- rain drops: thin quads in three boxes that follow the camera (near, middle, far) ----------
+   Everything about a drop is worked out in the vertex shader, so the CPU only sets a few numbers a frame. Near drops are few, long and faint (motion blur);
+   far ones are short and many, and read as a grey veil. A drop is never thinner than about a pixel, it just gets fainter, so nothing flickers */
+const RAIN_N = TOUCH ? 1500 : 3200;
+for (let i = (TOUCH ? 1100 : 2200) * 3; i--;) ambRng();   /* the old drops drew this many numbers: skip them so the birds and cats stay where they were */
+const rainGeo = (() => {
+  const rr = mkRng(4242), g = new THREE.BufferGeometry(), p = new Float32Array(RAIN_N * 12), c = new Float32Array(RAIN_N * 12), ix = [];
+  for (let i = 0; i < RAIN_N; i++){
+    const x = rr(), y = rr(), z = rr(), l = i % 10, lay = l < 1 ? 0 : l < 5 ? 1 : 2, sp = rr();   /* the first part of the list has the same mix, so drawing fewer keeps the depth */
+    for (let k = 0; k < 4; k++){ p.set([x, y, z], (i * 4 + k) * 3); c.set([k & 1 ? 1 : -1, k >> 1, lay + sp * .9], (i * 4 + k) * 3); }
+    const o = i * 4; ix.push(o, o + 1, o + 2, o + 2, o + 1, o + 3);
+  }
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('drop', new THREE.BufferAttribute(c, 3)); g.setIndex(ix); return g;
+})();
+const rainU = {cam:{value:new THREE.Vector3()}, off:{value:new THREE.Vector3()}, slant:{value:new THREE.Vector2()}, len:{value:1}, px:{value:.001}, k:{value:0}, col:{value:new THREE.Color()}};
+const rainMat = new THREE.ShaderMaterial({uniforms:rainU, transparent:true, depthWrite:false, side:THREE.DoubleSide,
+  vertexShader:`attribute vec3 drop; uniform vec3 cam, off; uniform vec2 slant; uniform float len, px, k; varying vec2 vA;
+    void main(){
+      float lay = floor(drop.z), sp = fract(drop.z) * 1.1; vec3 R = lay < 0.5 ? vec3(9.0, 12.0, 9.0) : lay < 1.5 ? vec3(26.0, 26.0, 26.0) : vec3(62.0, 44.0, 62.0);
+      vec3 q = position * R * 2.0; q.y -= off.y * (0.82 + 0.36 * sp); q.xz += off.xz;
+      q = mod(q - cam + R, R * 2.0) - R;                                                         /* wrapped round the camera */
+      vec3 ax = normalize(vec3(-slant.x, 1.0, -slant.y)), toCam = -q; float dist = max(length(q), 0.4);
+      vec3 side = normalize(cross(ax, toCam) + 1e-5);
+      float w = (lay < 0.5 ? 0.0055 : lay < 1.5 ? 0.010 : 0.022), wp = max(w, px * dist * 0.75), L = len * (lay < 0.5 ? 0.75 : lay < 1.5 ? 1.0 : 1.9) * (0.7 + 0.6 * sp);
+      vec3 wpos = cam + q + ax * drop.y * L + side * drop.x * wp;
+      vec3 e = abs(q) / R; float edge = 1.0 - smoothstep(0.75, 1.0, max(e.x, max(e.y, e.z)));
+      vA = vec2(drop.y, k * edge * (w / wp) * (lay < 0.5 ? 0.34 : lay < 1.5 ? 0.90 : 0.95) * smoothstep(180.0, 520.0, dist / w));
+      gl_Position = projectionMatrix * viewMatrix * vec4(wpos, 1.0);
+    }`,
+  fragmentShader:`uniform vec3 col; varying vec2 vA; void main(){ gl_FragColor = vec4(col, vA.y * smoothstep(0.0, 0.25, vA.x) * (1.0 - vA.x * 0.75)); }`});
+const rainLines = new THREE.Mesh(rainGeo, rainMat); rainLines.frustumCulled = false; rainLines.visible = false; rainLines.renderOrder = 6; scene.add(rainLines);
 
 /* ---------- puddles on roads and paths: sky-tinted gloss that fades in as the ground gets wet ---------- */
 const puddleMat = new THREE.MeshBasicMaterial({color:'#8a96a3', transparent:true, opacity:0, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-10, polygonOffsetUnits:-40});
@@ -176,21 +199,13 @@ function updateWeather(dt, T){
   /* streaks */
   rainLines.visible = wx.rain > .01 && !(typeof indoorNow === 'function' && indoorNow());   /* no rain falling inside the house, dorm or classroom */
   if (rainLines.visible){
-    rainMat.opacity = .42 * wx.rain * (1 + .45 * wx.storm);   /* a thunderstorm (js/17-weather.js) pours: denser, faster, slanting in the wind */
-    camera.getWorldDirection(_rc); _rc.y = 0; _rc.normalize().multiplyScalar(RAIN_R * .55);
-    const cx = camera.position.x + _rc.x, cz = camera.position.z + _rc.z, base = Math.max(0, camera.position.y - RAIN_H * .55);
-    const fall = (REDUCED ? 0 : 30 + 16 * wx.storm) * dt, wxd = 2.4 + 6 * wx.storm, len = 1.3 + .7 * wx.storm;
-    for (let i = 0; i < RAIN_N; i++){
-      let x = rainXYZ[i * 3], y = rainXYZ[i * 3 + 1] - fall, z = rainXYZ[i * 3 + 2];
-      if (y < 0) y += RAIN_H;
-      rainXYZ[i * 3 + 1] = y;
-      /* drops live in a box of fixed world-size that wraps round the view centre */
-      const wxp = ((x + T * wxd - cx + RAIN_R) % (2 * RAIN_R) + 2 * RAIN_R) % (2 * RAIN_R) + cx - RAIN_R;
-      const wzp = ((z - cz + RAIN_R) % (2 * RAIN_R) + 2 * RAIN_R) % (2 * RAIN_R) + cz - RAIN_R;
-      const o = i * 6, wy = base + y;
-      rainPos[o] = wxp; rainPos[o + 1] = wy; rainPos[o + 2] = wzp; rainPos[o + 3] = wxp - wxd * len / 30 * 3; rainPos[o + 4] = wy + len; rainPos[o + 5] = wzp;
-    }
-    rainGeo.attributes.position.needsUpdate = true;
+    /* a thunderstorm (js/17-weather.js) pours: denser, faster, slanting in the wind; 减少动态 gets a thin, slow drizzle */
+    const st = wx.storm; rainU.k.value = wx.rain * (REDUCED ? .4 : 1.15 + .75 * st); rainU.len.value = .85 + .75 * st;
+    const v = (REDUCED ? 6 : 21 + 9 * st) * dt, o = rainU.off.value;
+    const g = REDUCED ? 0 : .5 + .5 * Math.sin(T * .37) * Math.sin(T * .23 + 1); rainU.slant.value.set(.08 + st * (.2 + .12 * g), .03 + .05 * st);
+    o.y = (o.y + v) % 20000; o.x += v * rainU.slant.value.x; o.z += v * rainU.slant.value.y;
+    rainU.cam.value.copy(camera.position); rainU.px.value = Math.tan(camera.fov * Math.PI / 360) / Math.max(1, canvas.clientHeight || innerHeight);
+    const l = scene.background; rainU.col.value.setRGB(l.r * .45 + .5, l.g * .45 + .52, l.b * .45 + .56).multiplyScalar(.55 + .45 * Math.min(1, hemi.intensity * 1.4) + wx.flash * .5);
   }
   /* puddles mirror the (grey) sky */
   puddles.visible = wx.wet > .01;

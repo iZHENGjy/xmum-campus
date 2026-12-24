@@ -16,14 +16,29 @@ const LOOK = window.LOOK = (() => {
   const BOX = {x0:-615, z0:-285, w:1230, h:615};
   /* one target for good: every material holds a reference to this texture object, so a re-bake draws into it instead of making a new one */
   const mapRT = new THREE.WebGLRenderTarget(4, 2, {minFilter:THREE.LinearFilter, magFilter:THREE.LinearFilter, format:THREE.RGBAFormat, generateMipmaps:false});
+  const hgtRT = new THREE.WebGLRenderTarget(4, 2, {minFilter:THREE.LinearFilter, magFilter:THREE.LinearFilter, format:THREE.RGBAFormat, generateMipmaps:false});   /* R: buildings, G: trees; height above the ground / 90 */
   const U = {
+    lookHgt:{value:share(hgtRT.texture)}, lookNoise:{value:null}, lookTime:{value:v4()}, lookHor:{value:v4()}, lookTop:{value:v4()}, lookLit:{value:v4()},
     lookMap:{value:share(mapRT.texture)},
     lookBox:{value:v4(BOX.x0, BOX.z0, 1 / BOX.w, 1 / BOX.h)},
     lookK:{value:v4()},                         /* x: 夜里灯光的强度  y: 接触阴影的强度  z: 太阳方向的暖雾  w: 地面湿的程度 */
     lookFlood:{value:v4(1, .8, .56, 1)}, lookLamp:{value:v4(1, .74, .42, 1)}
   };
-  Object.assign(THREE.ShaderLib.physical.uniforms, U);
   const k = {ao:.7, lamp:.95, flood:1.05, haze:.55};
+
+  /* tiling soft noise: high thin cloud, the lid of an overcast sky, puddles */
+  const noisePic = (() => {
+    const N = 128, a = new Float32Array(N * N), rr = mkRng(2202);
+    for (const [f, amp] of [[4, .5], [8, .26], [16, .15], [32, .09]]){
+      const g = Float32Array.from({length:f * f}, () => rr()), s = t => t * t * (3 - 2 * t);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++){ const u = x / N * f, v = y / N * f, i = u | 0, j = v | 0, p = s(u - i), q = s(v - j), G = (m, n) => g[(n % f) * f + m % f];
+        a[y * N + x] += amp * ((G(i, j) * (1 - p) + G(i + 1, j) * p) * (1 - q) + (G(i, j + 1) * (1 - p) + G(i + 1, j + 1) * p) * q); }
+    }
+    const d = new Uint8Array(N * N * 4); for (let i = 0; i < N * N; i++){ d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = Math.min(255, a[i] * 255); d[i * 4 + 3] = 255; }
+    const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+  })();
+  U.lookNoise.value = share(noisePic);
+  Object.assign(THREE.ShaderLib.physical.uniforms, U);
 
   /* ---------- shader chunks ---------- */
   const C = THREE.ShaderChunk;
@@ -33,7 +48,33 @@ const LOOK = window.LOOK = (() => {
       #define LOOK_MAP
       uniform sampler2D lookMap; uniform vec4 lookBox, lookK, lookFlood, lookLamp;
       vec3 lookWorld( vec3 vp ) { return cameraPosition - vp * mat3( viewMatrix ); }
-    #endif`;
+      #ifdef LOOK_WATER
+        #define LOOK_STEPS 10
+        #define LOOK_GROW 1.5
+      #else
+        #define LOOK_STEPS 5
+        #define LOOK_GROW 2.1
+      #endif
+      #if defined( LOOK_HARD ) || defined( LOOK_WATER )
+        uniform sampler2D lookHgt, lookNoise; uniform vec4 lookTime, lookHor, lookTop, lookLit;
+        /* what a level mirror at W sees along r: the sky, or the rough outline of whatever building or tree stands that way (from the height picture) */
+        vec3 lookMirror( vec3 W, vec3 r ) {
+          float up = max( r.y, 0.0 ), q = 1.0 - up; vec3 c = mix( lookHor.rgb, lookTop.rgb, 1.0 - q * q * sqrt( q ) );
+          float t = 5.0;
+          for ( int i = 0; i < LOOK_STEPS; i ++ ) {
+            vec2 uv = ( W.xz + r.xz * t - lookBox.xy ) * lookBox.zw; vec4 h = texture2D( lookHgt, uv ); float y = up * t, b = h.r * 90.0, g = h.g * 90.0;
+            float hb = smoothstep( y - 1.5, y + 1.5, b ) * step( 0.02, h.r ), hg = smoothstep( y - 1.5, y + 1.5, g ) * step( 0.02, h.g );
+            if ( hb + hg > 0.02 ) {
+              vec3 wall = vec3( 0.80, 0.77, 0.72 ) * lookLit.rgb + lookFlood.rgb * ( 0.5 * lookK.x ), leaf = vec3( 0.20, 0.29, 0.12 ) * lookLit.rgb;
+              c = mix( c, mix( hg > hb ? leaf : wall, lookHor.rgb, 1.0 - exp( - t * lookLit.w ) ), max( hb, hg ) ); break;
+            }
+            t *= LOOK_GROW;
+          }
+          return c;
+        }
+      #endif
+    #endif
+`;
   C.lights_fragment_end += `
     #ifdef LOOK_MAP
       #ifdef LOOK_GROUND
@@ -62,6 +103,48 @@ const LOOK = window.LOOK = (() => {
   /* 流畅 pays for the map lookup with work nobody can see there: the highlight on rough ground and walls */
   C.lights_physical_pars_fragment = C.lights_physical_pars_fragment.replace(/#ifdef USE_SHEEN\s+reflectedLight\.directSpecular/, m => m.replace('#ifdef USE_SHEEN', `#if !defined( TONE_MAPPING ) && ( defined( LOOK_GROUND ) || defined( LOOK_WALL ) )
     #elif defined( USE_SHEEN )`));
+  /* wet hard ground: a thin film that catches the sky, and puddles in the low spots with rings where drops land */
+  C.tonemapping_fragment = `
+    #if defined( LOOK_MAP ) && defined( LOOK_HARD )
+      if ( lookK.w > 0.02 ) {
+        vec3 lwW = lookWorld( vViewPosition ), lwV = lwW - cameraPosition; float lwD = length( lwV ); lwV /= lwD;
+        vec3 lwN = inverseTransformDirection( normal, viewMatrix );
+        if ( lwN.y > 0.9 ) {
+          #ifdef TONE_MAPPING
+            float lwn = texture2D( lookNoise, lwW.xz * 0.031 ).r * 0.55 + texture2D( lookNoise, lwW.zx * 0.083 + 0.3 ).r * 0.45;
+          #else
+            float lwn = texture2D( lookNoise, lwW.xz * 0.043 ).r;
+          #endif
+          float lwe = mix( 0.80, 0.485, lookK.w );
+          float lwp = smoothstep( lwe, lwe + 0.045, lwn ) * smoothstep( 0.985, 0.997, lwN.y );
+          vec2 lwr = vec2( 0.0 );
+          #ifdef TONE_MAPPING
+            lwr = ( texture2D( lookNoise, lwW.xz * 0.35 + lookTime.x * 0.05 ).rg - 0.5 ) * 0.05 * ( 1.0 - lwp * 0.6 );
+            if ( lookTime.y > 0.02 && lwD < 28.0 ) {
+              for ( int i = 0; i < 2; i ++ ) {
+                vec2 g = lwW.xz * ( i == 0 ? 1.9 : 2.7 ) + float( i ) * 7.3, c = floor( g ); vec2 s = fract( sin( vec2( dot( c, vec2( 12.99, 78.23 ) ), dot( c, vec2( 39.35, 11.14 ) ) ) ) * 4375.5 );
+                float t = fract( lookTime.x * 1.25 + s.x ); vec2 o = fract( g ) - 0.5 - ( s.yx - 0.5 ) * 0.5; float d = length( o ), w = ( d - t * 0.42 ) * 26.0;
+                lwr += o / ( d + 0.02 ) * sin( clamp( w, - 3.14, 3.14 ) ) * ( 1.0 - t ) * 0.22 * lookTime.y * step( abs( w ), 3.14 ) * ( 1.0 - lwD / 28.0 );
+              }
+            }
+          #endif
+          #ifdef TONE_MAPPING
+            vec3 lwm = normalize( vec3( lwr.x, 1.0, lwr.y ) ), lwR = reflect( lwV, lwm ); lwR.y = abs( lwR.y ); float lwf = 1.0 - max( - dot( lwV, lwm ), 0.0 );
+          #else
+            vec3 lwR = vec3( lwV.x, abs( lwV.y ), lwV.z ); float lwf = 1.0 - lwR.y;
+          #endif
+          lwf = mix( 0.05, 0.26, lwp ) + 0.62 * lwf * lwf * lwf;
+          #ifdef TONE_MAPPING
+            vec3 lwc = lwp > 0.01 ? lookMirror( lwW, lwR ) : mix( lookHor.rgb, lookTop.rgb, lwR.y );
+            if ( lookK.x > 0.01 ) lwc += lookLamp.rgb * ( texture2D( lookMap, ( lwW.xz + lwR.xz * 1.5 - lookBox.xy ) * lookBox.zw ).g * 0.9 * lookK.x );
+          #else
+            vec3 lwc = mix( lookHor.rgb, lookTop.rgb, lwR.y );
+          #endif
+          gl_FragColor.rgb = mix( gl_FragColor.rgb * ( 1.0 - 0.42 * lwp ), lwc, lwf * ( lwp + 0.42 * ( 1.0 - lwp ) * lookK.w ) );
+        }
+      }
+    #endif
+    ` + C.tonemapping_fragment;
   /* fog: a thin haze that starts near, warm toward the sun; run through the same tone curve as the sky so the two meet at the horizon */
   C.fog_fragment = `
     #ifdef USE_FOG
@@ -119,17 +202,6 @@ const LOOK = window.LOOK = (() => {
       d[i * 4] = 128 + gx / l * 127; d[i * 4 + 1] = 128 + gy / l * 127; d[i * 4 + 2] = base[i] * 255; d[i * 4 + 3] = edge * edge * (3 - 2 * edge) * top * 255;
     }
     const t = new THREE.DataTexture(d, CW, CH, THREE.RGBAFormat); t.wrapS = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
-  })();
-  /* tiling soft noise for high thin cloud and for the lid of an overcast sky */
-  const noisePic = (() => {
-    const N = 128, a = new Float32Array(N * N), rr = mkRng(2202);
-    for (const [f, amp] of [[4, .5], [8, .26], [16, .15], [32, .09]]){
-      const g = Float32Array.from({length:f * f}, () => rr()), s = t => t * t * (3 - 2 * t);
-      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++){ const u = x / N * f, v = y / N * f, i = u | 0, j = v | 0, p = s(u - i), q = s(v - j), G = (m, n) => g[(n % f) * f + m % f];
-        a[y * N + x] += amp * ((G(i, j) * (1 - p) + G(i + 1, j) * p) * (1 - q) + (G(i, j + 1) * (1 - p) + G(i + 1, j + 1) * p) * q); }
-    }
-    const d = new Uint8Array(N * N * 4); for (let i = 0; i < N * N; i++){ d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = Math.min(255, a[i] * 255); d[i * 4 + 3] = 255; }
-    const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
   })();
 
   /* ---------- the sky ---------- */
@@ -220,11 +292,20 @@ const LOOK = window.LOOK = (() => {
       fragmentShader:`varying vec3 vW; varying float vG;
         void main(){ float h = vW.y - vG; if (h < 0.22 || h > 9.0) discard; gl_FragColor = vec4(mix(1.0, 0.30, smoothstep(0.8, 4.5, h)), 0.0, 0.0, 1.0); }`});
     const sc = new THREE.Scene(); sc.autoUpdate = false;
-    const add = (geo, mw, im) => { const g = shareGeo(geo, geo.boundingSphere); const m = im ? new THREE.InstancedMesh(g, solid, im.count) : new THREE.Mesh(g, solid); if (im) m.instanceMatrix = im.matrix; m.matrixAutoUpdate = false; m.matrixWorld.copy(mw); m.frustumCulled = false; sc.add(m); };
+    const add = (geo, mw, im, plant) => { const g = shareGeo(geo, geo.boundingSphere); const m = im ? new THREE.InstancedMesh(g, solid, im.count) : new THREE.Mesh(g, solid); if (im) m.instanceMatrix = im.matrix; m.matrixAutoUpdate = false; m.matrixWorld.copy(mw); m.frustumCulled = false; m.userData.plant = plant; sc.add(m); };
     const skip = new Set([sky, stars, moon, rainLines, NW && NW.root]); try { for (const c of cars) skip.add(c.root); for (const n of [npcBodyIm, npcLegIm, npcHeadIm, npcGearIm, npcSleeveIm, npcForeIm, npcSkirtIm, npcHairIm, npcUmbIm, catIm, catTailIm, swanIm, birdIm]) skip.add(n); for (const c of CPS) skip.add(c.g); for (const p of PICKUPS) skip.add(p.m); skip.add(destMark); } catch(e){}
+    /* heights for the rough mirror: seen from straight above, tallest wins; plants in green, the rest in red */
+    const hm = ch => new THREE.ShaderMaterial({side:THREE.DoubleSide, uniforms:{box, ht}, depthTest:false, depthWrite:false, blending:THREE.CustomBlending, blendEquation:THREE.MaxEquation, blendSrc:THREE.OneFactor, blendDst:THREE.OneFactor,
+      vertexShader:FLAT + `uniform sampler2D ht; varying float vH;
+        void main(){ mat4 mm = modelMatrix;
+          #ifdef USE_INSTANCING
+            mm = mm * instanceMatrix;
+          #endif
+          vec4 w = mm * vec4(position, 1.0); vH = w.y - texture2D(ht, (w.xz - box.xy) * box.zw).r * 63.75; gl_Position = flatPos(w.xyz, 0.0); }`,
+      fragmentShader:`varying float vH; void main(){ if (vH < 1.6) discard; gl_FragColor = vec4(${ch}) * vH / 90.0; }`}), hB = hm('1.0, 0.0, 0.0, 0.0'), hP = hm('0.0, 1.0, 0.0, 0.0');
     const chunk = new Set(); for (const s of lodSets){ chunk.add(s.all); for (const c of s.chunks) chunk.add(c.im); }
     const bb = new THREE.Box3(), I = new THREE.Matrix4();
-    for (const s of lodSets) if (s._vis){ const a = new THREE.InstancedBufferAttribute(s.m, 16); add(s.far || s.all.geometry, I, {count:s.count, matrix:a}); }
+    for (const s of lodSets) if (s._vis){ const a = new THREE.InstancedBufferAttribute(s.m, 16); add(s.far || s.all.geometry, I, {count:s.count, matrix:a}, true); }
     const walk = o => {
       if (!o.visible || skip.has(o) || (o.userData && (o.userData.xp || o.userData.xpKid))) return;
       if (o.isMesh && !chunk.has(o)){
@@ -243,6 +324,8 @@ const LOOK = window.LOOK = (() => {
     const A = mk(W, H), B = mk(W, H); const shU = renderer.shadowMap.needsUpdate; renderer.shadowMap.needsUpdate = false;
     renderer.setRenderTarget(A); solid.uniforms.sh.value.set(.42, .16); renderer.render(sc, cam); renderer.autoClear = false; solid.uniforms.sh.value.set(-.42, -.16); renderer.clearDepth(); solid.blending = THREE.CustomBlending; solid.blendEquation = THREE.MaxEquation; solid.blendSrc = solid.blendDst = THREE.OneFactor; renderer.render(sc, cam);
     solid.uniforms.sh.value.set(-.16, .42); renderer.clearDepth(); renderer.render(sc, cam); renderer.autoClear = true;
+    for (const m of sc.children) m.material = m.userData.plant ? hP : hB;
+    hgtRT.setSize(W / 2, H / 2); renderer.setRenderTarget(hgtRT); renderer.render(sc, cam); hB.dispose(); hP.dispose();
     /* pass 2: soften: a tight dark line where things touch the ground plus a wide faint one */
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), null), q2 = new THREE.Scene(); quad.frustumCulled = false; q2.add(quad);
     const blur = new THREE.ShaderMaterial({depthTest:false, depthWrite:false, uniforms:{t:{value:null}, d:{value:new THREE.Vector2()}}, vertexShader:'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
@@ -277,11 +360,12 @@ const LOOK = window.LOOK = (() => {
     st.rt = out; st.ms = Math.round(performance.now() - t0); st.n++;
   }
   /* mark the materials the ground shade goes on, and the walls that get the night light on 流畅 */
+  const grassy = m => { const w = wetMats.find(w => w[0] === m), c = w ? w[1] : m.color; return m.vertexColors || (c.g > c.r * 1.08 && c.g > c.b); };   /* the same rule js/18-gfx.js uses to pick the grass texture */
   const seen = new WeakSet();   /* objects, not materials: one material can sit on a kerb first and on a tower later */
   const tall = o => { const g = o.geometry; if (!g || !g.attributes || !g.attributes.position) return false; if (!g.boundingBox) g.computeBoundingBox(); const im = o.isInstancedMesh && o.instanceMatrix.array; return (g.boundingBox.max.y - g.boundingBox.min.y) * o.matrixWorld.getMaxScaleOnAxis() * (im ? Math.hypot(im[4], im[5], im[6]) : 1) > 7; };
   function mark(){
     const def = (m, n) => { if (m.defines && m.defines[n]) return; m.defines = m.defines || {}; m.defines[n] = 1; m.needsUpdate = true; };
-    scene.traverse(o => { if (!o.material || seen.has(o)) return; seen.add(o); for (const m of [].concat(o.material)){ if (groundish(m)) def(m, 'LOOK_GROUND'); else if (m.isMeshStandardMaterial && !m.transparent && (m.color.r + m.color.g + m.color.b > 1.5 || tall(o))) def(m, 'LOOK_WALL'); } });
+    scene.traverse(o => { if (!o.material || seen.has(o)) return; seen.add(o); for (const m of [].concat(o.material)){ if (groundish(m)){ def(m, 'LOOK_GROUND'); if (!grassy(m) && m !== waterMat) def(m, 'LOOK_HARD'); } else if (m.isMeshStandardMaterial && !m.transparent && (m.color.r + m.color.g + m.color.b > 1.5 || tall(o))) def(m, 'LOOK_WALL'); } });
     for (const m of wallMats) def(m, 'LOOK_WALL');
   }
 
@@ -290,8 +374,11 @@ const LOOK = window.LOOK = (() => {
   function tick(dt, T){
     const out = XWeather.outside(), lamp = Math.min(1, bulbMat.emissiveIntensity), hole = typeof mode !== 'undefined' && mode === 'hole';
     U.lookK.value.x = out ? lamp : 0; U.lookK.value.y = k.ao * (hole ? 0 : 1); U.lookK.value.w = wx.wet;
-    const nt = st.night = Math.max(0, Math.min(1, 1 - (sun.intensity * (1 - cur.moon) - .15) / .6)), fl = k.flood * (.2 + .8 * nt); U.lookFlood.value.x = fl; U.lookFlood.value.y = fl * .76; U.lookFlood.value.z = fl * .47;   /* at dusk the sun still does the work: the floodlights only fade in */
+    const nt = st.night = Math.max(0, Math.min(1, 1 - (sun.intensity * (1 - cur.moon) - .15) / .6)), fl = k.flood * (.2 + .8 * nt) * (1 - .7 * Math.min(1, hemi.intensity * (1 - cur.moon) * Math.max(wx.rain, wx.storm, wx.cloud) * 1.6)); U.lookFlood.value.x = fl; U.lookFlood.value.y = fl * .76; U.lookFlood.value.z = fl * .47;   /* at dusk the sun still does the work: the floodlights only fade in */
     U.lookLamp.value.x = k.lamp; U.lookLamp.value.y = k.lamp * .74; U.lookLamp.value.z = k.lamp * .42;
+    const c3 = (u, c, k3) => { u.value.x = c.r * k3; u.value.y = c.g * k3; u.value.z = c.b * k3; };
+    U.lookTime.value.x = REDUCED ? 0 : T % 1000; U.lookTime.value.y = REDUCED ? 0 : wx.rain; c3(U.lookHor, skyU.hor.value, 1); c3(U.lookTop, skyU.top.value, 1);
+    const li = U.lookLit.value; li.x = hemi.color.r * hemi.intensity + sun.color.r * sun.intensity * .3; li.y = hemi.color.g * hemi.intensity + sun.color.g * sun.intensity * .3; li.z = hemi.color.b * hemi.intensity + sun.color.b * sun.intensity * .3; li.w = 1.2 / scene.fog.far;
     const oc = Math.max(wx.cloud, wx.storm, wx.rain * .7), sy = cur.d.y;
     skyU.low.value = Math.max(0, Math.min(1, (.62 - sy) / .4)) * Math.min(1, sun.intensity) * (1 - oc) * (cur.moon > .3 ? 0 : 1);
     skyU.cK.value.set(cloudMat.opacity * (1 - oc) * (1 - wx.haze * .8), out ? oc : 0, Math.max(wx.storm, wx.rain * .4), (1 - oc) * (1 - wx.haze) * Math.min(1, cur.cloud) * .5);
