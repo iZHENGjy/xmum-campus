@@ -3,8 +3,8 @@
 /* ---------- ramps ---------- */
 const rampMat = M('#e1b12c', {roughness:.6});
 /* the lake ramp stays by the lake; the others on level grass beside the car park road and the south-east lawn, and one on the west ring road (third step: give them proper places) */
-const rampPlace = (x0, z0, h0) => x0 === 350 ? [350.8, -53, -Math.PI / 2] : x0 === 360 ? [354, 115, Math.PI] : x0 === 192 ? [284, 201, -Math.PI / 2] : [-581.4, -23, -3.03];
-const RAMPS = [[350, -5, -Math.PI / 2, 11, 6, 3.2],   /* the lake ramp: on the east shore, off the east road (the lake ring road now runs where it used to be) */
+const rampPlace = (x0, z0, h0) => x0 === 350 ? [320, -80, 5.5] : x0 === 360 ? [354, 115, Math.PI] : x0 === 192 ? [284, 201, -Math.PI / 2] : [-581.4, -23, -3.03];
+const RAMPS = [[350, -5, -Math.PI / 2, 11, 6, 3.2],   /* the lake ramp: on the east shore, between the walk and the water */
   [360, 150, Math.PI, 11, 6, 3.2], [192, 190, Math.PI / 2, 12, 7, 3], [-564, 30, Math.PI, 11, 7, 3.2]].map(([x0, z0, h0, L, W, H]) => {
   const [x, z, h] = rampPlace(x0, z0, h0), r = {x, z, y:groundRaw(x, z), fx:Math.sin(h), fz:Math.cos(h), L, W, H};
   const sh = new THREE.Shape(); sh.moveTo(-L / 2, 0); sh.lineTo(L / 2, 0); sh.lineTo(L / 2, H); sh.closePath();

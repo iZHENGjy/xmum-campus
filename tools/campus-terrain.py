@@ -194,6 +194,20 @@ for r in roads:
                 if d <= half and half > 10: flat[j, i] = 1
                 if r['kind'] not in ('path', 'prom') and d <= r['w'] / 2 + (1.6 if r['kind'] != 'lake' else .7): core[j, i] = 2 if r['kind'] == 'lake' else max(core[j, i], 1)
                 if d <= half: w = (1 / (.3 + d / half)) ** 4 * (.15 if r['kind'] == 'path' else 1); acc[j, i] += w * (hy[a] + (hy[b] - hy[a]) * t); aw[j, i] += w
+# every corner of a grid cell the lake walk's middle runs through keeps the walk's height, also where it lies in the water's edge: one low corner makes a dip in the walk
+for r in roads:
+    if r['kind'] == 'lake':
+        for (xa, za), (xb, zb) in zip(r['p'], r['p'][1:]):
+            m = max(1, math.ceil(math.dist((xa, za), (xb, zb)) / .5)); nx, nz = (zb - za), -(xb - xa); l = math.hypot(nx, nz) or 1
+            for t in range(m + 1):
+                for o in (-1.2, 0, 1.2):
+                    i, j = int((xa + (xb - xa) * t / m + nx / l * o - X0) / C), int((za + (zb - za) * t / m + nz / l * o - Z0) / C); core[j:j + 2, i:i + 2] = 2
+        for a, b in zip(r['n'], r['n'][1:]):   # their height: the nearest point of the walk
+            (xa, za), (xb, zb) = nodes[a], nodes[b]; l2 = (xb - xa) ** 2 + (zb - za) ** 2 or 1
+            for j in range(int((min(za, zb) - 6 - Z0) / C), int((max(za, zb) + 6 - Z0) / C) + 2):
+                for i in range(int((min(xa, xb) - 6 - X0) / C), int((max(xa, xb) + 6 - X0) / C) + 2):
+                    x, z = X0 + i * C, Z0 + j * C; t = max(0, min(1, ((x - xa) * (xb - xa) + (z - za) * (zb - za)) / l2)); d = math.hypot(x - xa - t * (xb - xa), z - za - t * (zb - za))
+                    if core[j, i] == 2 and 4.6 < d < 6: w = (1 / (.3 + d / 4.6)) ** 4; acc[j, i] += w * (hy[a] + (hy[b] - hy[a]) * t); aw[j, i] += w
 for j, i in zip(*np.nonzero(aw)): put(j, i, acc[j, i] / aw[j, i], 6.5 if core[j, i] == 2 else 5.5 if flat[j, i] else 3)
 for q in pads:
     R = math.hypot(q[3], q[4]) / 2 + 6
@@ -207,7 +221,7 @@ def lakeDist(PX, PZ):
     for a, b in zip(L, L[1:]):
         e2 = ((b - a) ** 2).sum() or 1; t = np.clip(((PX - a[0]) * (b[0] - a[0]) + (PZ - a[1]) * (b[1] - a[1])) / e2, 0, 1); d = np.minimum(d, np.hypot(PX - a[0] - t * (b[0] - a[0]), PZ - a[1] - t * (b[1] - a[1])))
     return d
-LD = lakeDist(GX, GZ)
+LD = lakeDist(GX, GZ); print('walk corners in the water', int((inlake & (core == 2)).sum()))
 for j in range(NZ):
     for i in range(NX):
         x, z = X0 + i * C, Z0 + j * C
