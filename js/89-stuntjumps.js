@@ -49,6 +49,11 @@
   const TRAPS = [
     {id:'trap_lake', x:83, z:11, h:1.868, k:'r', trap:true, name:'湖边圈套'}
   ];
+  /* those on campus were given on the old plan: they stand on the real road nearest to their old place, the way they faced (third step: choose them again); the summit one goes with the hill */
+  for (const J of JUMPS) if (J.z < 264 && Math.abs(J.x) < 640){
+    if (J.id === 'peak'){ J.x = HILL.sx + 14; J.z = HILL.sz + 6; continue; }
+    const [x, z, h] = campusAt([J.x, J.z, J.h]), r = roadNear(x, z); J.x = r.x; J.z = r.z; J.h = Math.cos(r.h - h) < 0 ? r.h + Math.PI : r.h; }
+  { const T = TRAPS[0]; [T.x, T.z] = [176, 3]; T.h = Math.atan2(222 - T.x, -40 - T.z); }   /* the bank south of the lake */
   const ALL = JUMPS.concat(TRAPS);
   const SIZE = {r:{L:9, W:5, H:2.8}, h:{L:6, W:5, H:1.4}};
   const ST_OFF = 0, ST_RISE = 1, ST_UP = 2, ST_SINK = 3;

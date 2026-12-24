@@ -52,7 +52,7 @@ const catGeo = (() => {
 })();
 const tailGeo = geoMerge([rodGeo(.035, .03, [0, 0, 0], [0, .12, -.18], 5), rodGeo(.03, .025, [0, .12, -.18], [0, .32, -.24], 5)]);
 const CAT_COLS = ['#e39a4c', '#2a2a2c', '#f2efe9', '#8d8a86', '#c98a4a', '#3b3532', '#e8d8c0', '#d9883b'];
-const catHomes = [[57, -140], [100, -150], [365, -122], [395, -128], [92, 123], [140, 124], [160, 30], [230, 38], [30, 10], [-20, 128], [440, 6], [126, 182], [300, 100], [190, -60]];
+const catHomes = [[57, -140], [100, -150], [365, -122], [395, -128], [92, 123], [140, 124], [160, 30], [230, 38], [30, 10], [-20, 128], [440, 6], [126, 182], [300, 100], [190, -60]].map(p => campusNew(p[0], p[1]));
 const cats = [];
 catHomes.forEach(([hx, hz], i) => {
   let x = hx, z = hz;
@@ -343,10 +343,10 @@ function updateSwans(dt, T){
       s.x += Math.sin(s.h) * s.sp * dt; s.z += Math.cos(s.h) * s.sp * dt;
     }
     /* afloat it bobs a little; on the bank it sits on the sand */
-    const wet = swanWet(s.x, s.z), ty = wet ? Math.sin(T * 1.7 + s.ph) * .018 : .2;
-    s.y += (ty - s.y) * Math.min(1, dt * 4);
+    const wet = swanWet(s.x, s.z), wy = AZ.flat ? .1 : WATER_Y, ty = wet ? wy + Math.sin(T * 1.7 + s.ph) * .018 : Math.max(wy, groundAt(s.x, s.z) + .2);
+    s.y = Math.abs(ty - s.y) > 3 ? ty : s.y + (ty - s.y) * Math.min(1, dt * 4);
     _swe.set(wet ? Math.sin(T * 1.3 + s.ph) * .03 : 0, s.h, wet ? Math.sin(T * 1.1 + s.ph * 2) * .035 : 0, 'YXZ');
-    _cm.compose(_cp.set(s.x, s.y + .1, s.z), _swq.setFromEuler(_swe), _cs.setScalar(1.25)); swanIm.setMatrixAt(i, _cm);
+    _cm.compose(_cp.set(s.x, s.y, s.z), _swq.setFromEuler(_swe), _cs.setScalar(1.25)); swanIm.setMatrixAt(i, _cm);
   }
   swanIm.instanceMatrix.needsUpdate = true;
 }

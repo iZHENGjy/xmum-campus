@@ -65,10 +65,8 @@ const rcEvery = (pts, n) => pts.filter((_, i) => i % n === 0 || i === pts.length
 const RC_TRACKS = [
   /* the outer ring road; at the south-west and south-east corners it slips round the ends of the south fence (the road itself runs into it there) */
   {id:'campus', name:'校园环线', icon:'🏫', color:'#4aa3ff', laps:1, w:10, closed:true,
-    desc:'绕校园外环跑一整圈，西边路上有个黄色跳台，南边两个角要从栅栏尽头绕过去。路上停着的车开赛前会挪到路边。',
-    pts:[[192, 246.6], [-100, 246.6], [-408, 246.6], [-505, 240], [-578, 236], [-594, 214], [-586, 182]].concat(
-      [[45, 690], [40, 320], [95, 140], [240, 40], [560, 22], [1000, 25], [1500, 28], [1830, 35], [1905, 110]].map(p => P(p[0], p[1])),
-      [[555, 150], [582, 186], [595, 214], [584, 240], [550, 246.6], [400, 246.6]])},
+    desc:'沿着真实的 Jalan Sunsuria 和 Persiaran Sunsuria 绕校园外圈跑一整圈，有上坡有下坡，过西南、西北、东北三个环岛，东南角是普通弯道。路上停着的车开赛前会挪到路边。',
+    pts:CAMPUS_RING},   /* the real ring road (js/08-campus.js); third step: new records for it */
   {id:'bell', name:'Bell 街区街道赛', icon:'🏙️', color:'#ff5fa2', laps:3, w:6, closed:true,
     desc:'绕 Bell Avenue 店屋跑三圈：前巷、Bell Suites、后巷，窄路急弯，小心路边的人。',
     pts:[[104, 333], [106, 313], [118, 307], [300, 307], [512, 307], [529, 318], [531, 348], [518, 367], [430, 367], [300, 363], [118, 363], [106, 357]]},

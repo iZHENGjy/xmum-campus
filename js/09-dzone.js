@@ -60,7 +60,7 @@ const DZ_BLOCKS = [
   {n:'D3', c:[1612, 270], old:20, a:-14.6, core:[-14.5, 8, -10.5, 9], w:[[8, 39, -10, 8.4, 'E'], [-35.8, -14.5, -11, 6.8, 'W'], [-11.5, 1, 9, 29, 'S'], [-8.5, 6.5, -27.2, -10.5, 'N']], porch:[-1, 1], to:[371.61, -83.54], was:'S 翼真实从 -15.5 起，西边是送餐点'},
   {n:'D1', c:[1740, 292], old:20, a:-18.7, core:[-1.5, 16.5, -12, 10], w:[[-40.4, -1.5, -9.4, 10.2, 'W'], [16.5, 37.8, -12.1, 3.8, 'E'], [-1, 17, 10, 27, 'S'], [-1.3, 13.4, -27.1, -12, 'N']], porch:[-1, 1], to:[448.41, -70.34]}
 ];
-function dzoneBuild(){ dzPave = regWet(flatMat('#ffffff', 2, {vertexColors:true}), .4); DZ_BLOCKS.forEach(dormBlock); }
+function dzoneBuild(){ dzPave = regWet(flatMat('#ffffff', 2, {vertexColors:true}), .4); DZ_BLOCKS.forEach(B => inFrame(CF[B.n], () => dormBlock(B))); for (const B of DZ_BLOCKS){ if (B.door) B.door = CF[B.n].to(...B.door); } }
 
 function dormBlock(B){
   const [x, z] = P(...B.c), rot = -B.a * D2R, k = DZ.K, YT = DZ.Y0 + DZ.N * DZ.FH, o = {name:B.n, tag:'宿舍', desc:DZ_DESC, floors:DZ.N, minor:true};

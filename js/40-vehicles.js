@@ -2,12 +2,14 @@
 'use strict';
 /* ---------- ramps ---------- */
 const rampMat = M('#e1b12c', {roughness:.6});
-const RAMPS = [[350, -5, -Math.PI / 2, 11, 6, 3.2],   /* the lake ramp: on the east shore, off the east road (the lake ring road now runs where it used to be) */
-  [360, 150, Math.PI, 11, 6, 3.2], [192, 190, Math.PI / 2, 12, 7, 3], [-564, 30, Math.PI, 11, 7, 3.2]].map(([x, z, h, L, W, H]) => {
-  const r = {x, z, fx:Math.sin(h), fz:Math.cos(h), L, W, H};
+/* the lake ramp stays by the lake; the others on level grass beside the car park road and the south-east lawn, and one on the west ring road (third step: give them proper places) */
+const rampPlace = (x0, z0, h0) => x0 === 350 ? [320, -80, 5.5] : x0 === 360 ? [354, 115, Math.PI] : x0 === 192 ? [284, 201, -Math.PI / 2] : [-581.4, -23, -3.03];
+const RAMPS = [[350, -5, -Math.PI / 2, 11, 6, 3.2],   /* the lake ramp: on the east shore, between the walk and the water */
+  [360, 150, Math.PI, 11, 6, 3.2], [192, 190, Math.PI / 2, 12, 7, 3], [-564, 30, Math.PI, 11, 7, 3.2]].map(([x0, z0, h0, L, W, H]) => {
+  const [x, z, h] = rampPlace(x0, z0, h0), r = {x, z, y:groundRaw(x, z), fx:Math.sin(h), fz:Math.cos(h), L, W, H};
   const sh = new THREE.Shape(); sh.moveTo(-L / 2, 0); sh.lineTo(L / 2, 0); sh.lineTo(L / 2, H); sh.closePath();
   const g = new THREE.ExtrudeGeometry(sh, {depth:W, bevelEnabled:false}); g.translate(0, 0, -W / 2);
-  const m = new THREE.Mesh(g, rampMat); m.position.set(x, 0, z); m.rotation.y = Math.atan2(-r.fz, r.fx); m.castShadow = m.receiveShadow = true; scene.add(m);
+  const m = new THREE.Mesh(g, rampMat); m.position.set(x, r.y, z); if (r.y) AZ.lifted.push({g:m, y:r.y}); m.rotation.y = Math.atan2(-r.fz, r.fx); m.castShadow = m.receiveShadow = true; scene.add(m);
   for (const sx of [-1, 1]){ const st = box(L * .98, .08, .5, M('#222222'), 0, 0, 0); st.position.set(0, 0, 0); m.add(st); st.position.set(0, H / 2 + .05, sx * (W / 2 - .25)); st.rotation.z = Math.atan2(H, L); }
   return r;
 });
@@ -25,10 +27,9 @@ function groundAt(x, z){
   const by = bridgeY(x, z); if (by) return by;   /* on the lake bridge (js/10-world.js) */
   for (const r of RAMPS){
     const dx = x - r.x, dz = z - r.z, u = dx * r.fx + dz * r.fz, v = dx * r.fz - dz * r.fx;
-    if (Math.abs(v) < r.W / 2 && u > -r.L / 2 && u < r.L / 2) return r.H * (u + r.L / 2) / r.L;
+    if (Math.abs(v) < r.W / 2 && u > -r.L / 2 && u < r.L / 2) return r.H * (u + r.L / 2) / r.L + (AZ.flat ? 0 : r.y);
   }
-  for (const L of lakes) if (inPoly(x, z, L)) return -.9;
-  const ty = lkTierY(x, z); if (ty) return ty;   /* the grass tiers behind 音乐岛 (js/09-lakeside.js) */
+  for (const L of lakes) if (inPoly(x, z, L)) return (AZ.flat ? 0 : WATER_Y) - .9;
   return typeof terrainY === 'function' ? terrainY(x, z) : 0;   /* hills: js/12-terrain.js */
 }
 
@@ -389,14 +390,14 @@ function nwRingOn(c, shape){
   if (!c.ringM){ c.ringM = new THREE.Mesh(g, CAR_MAT.trim); c.body.add(c.ringM); }
   c.ringM.geometry = g; c.ringM.visible = true;
 }
-makeCar('sedan', '#c0392b', 104, 197, Math.PI);
-makeCar('bus', '#f4f1ea', ...P(1080, 855), Math.PI / 2);
-makeCar('sedan', '#2d5d8a', ...P(1300, 855), Math.PI / 2);
-makeCar('sedan', '#1f1f22', ...P(1000, 258), -Math.PI / 2);
-makeCar('sedan', '#f0eee8', ...P(1580, 620), Math.PI);
-makeCar('cart', '#3f8a5a', ...P(1060, 668), Math.PI / 2);
-makeCar('cart', '#f0eee8', ...P(1530, 250), 0);
-makeCar('cart', '#3f8a5a', ...P(300, 730), Math.PI / 2);
+makeCar('sedan', '#c0392b', ...kerbNear(104, 232));
+makeCar('bus', '#f4f1ea', ...kerbNear(45, 240));
+makeCar('sedan', '#2d5d8a', ...kerbNear(190, 236));
+makeCar('sedan', '#1f1f22', ...kerbNear(12, -108, 'road'));
+makeCar('sedan', '#f0eee8', ...kerbNear(360, 108, 'road'));
+makeCar('cart', '#3f8a5a', ...campusAt([48, 138, Math.PI / 2]));
+makeCar('cart', '#f0eee8', ...kerbNear(330, -112, 'road'));
+makeCar('cart', '#3f8a5a', ...kerbNear(-408, 175, 'road'));
 function carCircles(c, x, z, h){
   const n = c.kind === 'bus' ? 3 : 2, fx = Math.sin(h), fz = Math.cos(h), half = c.T.L / 2 - c.T.W / 2, out = [];
   for (let i = 0; i < n; i++){ const o = n === 1 ? 0 : -half + 2 * half * i / (n - 1); out.push([x + fx * o, z + fz * o]); }
@@ -412,7 +413,7 @@ function updateCar(c, dt, inp){
   let fx = Math.sin(c.h), fz = Math.cos(c.h), rx = fz, rz = -fx;
   let vf = c.vx * fx + c.vz * fz, vl = c.vx * rx + c.vz * rz;
   const wasWet = c.wet; c.wet = lakes.some(L => inPoly(c.x, c.z, L));
-  if (c.wet && !wasWet && Math.hypot(c.vx, c.vz) > 4){ sfx.splash(); for (let i = 0; i < 14; i++) spawnPart('dust', c.x + (rnd() - .5) * 4, .5, c.z + (rnd() - .5) * 4, 2.5, {vx:(rnd() - .5) * 8, vy:6 + rnd() * 6, vz:(rnd() - .5) * 8, g:18, life:1, op:.9, color:'#cfeaf5'}); }
+  if (c.wet && !wasWet && Math.hypot(c.vx, c.vz) > 4){ sfx.splash(); for (let i = 0; i < 14; i++) spawnPart('dust', c.x + (rnd() - .5) * 4, (AZ.flat ? 0 : WATER_Y) + .5, c.z + (rnd() - .5) * 4, 2.5, {vx:(rnd() - .5) * 8, vy:6 + rnd() * 6, vz:(rnd() - .5) * 8, g:18, life:1, op:.9, color:'#cfeaf5'}); }
   if (!c.air){
     const thr = c.wrecked ? 0 : inp.thr;
     if (thr > 0) vf += T.acc * thr * dt * (vf < -.5 ? 2.5 : 1) * (c.wet ? .35 : 1);
@@ -602,12 +603,12 @@ function shoreNear(x, z){
     const px = x + Math.cos(a / 16 * 6.283) * r, pz = z + Math.sin(a / 16 * 6.283) * r;
     if (!footBlocked(px, pz)) return [px, pz];
   }
-  return [114, 200];
+  return campusNew(114, 200);
 }
 function footAction(k){
   if (driving || nw.state === 'fly' || nw.state === 'flop') return;
   if (k === 'jump' && !nw.air && nw.state !== 'laugh' && nw.state !== 'pose'){ nw.air = true; nw.vy = 8.5; sfx.boing(); }
   if (k === 'laugh' && !nw.air){ nw.state = 'laugh'; nw.t = 0; sfx.laugh(); }
   if (k === 'pose' && !nw.air){ nw.state = 'pose'; nw.t = 0; sfx.sparkle();
-    for (const n of npcs) if (n.state === 'walk' && Math.hypot(n.x - nw.x, n.z - nw.z) < 20) spawnPart('heart', n.x, 2.5, n.z, .8, {vy:2, life:1.4, op:1, color:'#ff6fa3'}); }
+    for (const n of npcs) if (n.state === 'walk' && Math.hypot(n.x - nw.x, n.z - nw.z) < 20) spawnPart('heart', n.x, groundAt(n.x, n.z) + 2.5, n.z, .8, {vy:2, life:1.4, op:1, color:'#ff6fa3'}); }
 }

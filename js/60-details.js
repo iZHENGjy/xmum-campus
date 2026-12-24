@@ -50,12 +50,13 @@ knockSets.push({kind:'bin', spots:bins, ims:[instanced(binGeo, M('#ffffff', {rou
 /* ---------- parking lots (every car can be driven) ---------- */
 function clearArea(cx, cz, hw, hd){
   for (const set of knockSets) set.spots.forEach((o, i) => {
-    if (Math.abs(o.x - cx) < hw && Math.abs(o.z - cz) < hd){ o.down = true; o.hidden = true; o.s = 0; setKnock(set, i, false, 0, 0); }
+    const [ox, oz] = FRAME ? FRAME.from(o.x, o.z) : [o.x, o.z];   /* inside inFrame() (js/08-campus.js) the area is given in that frame */
+    if (Math.abs(ox - cx) < hw && Math.abs(oz - cz) < hd){ o.down = true; o.hidden = true; o.s = 0; setKnock(set, i, false, 0, 0); }
   });
 }
 /* a lot: asphalt, painted bays, a low kerb all round with a gap where the driveway (dx0..dx1 or dz0..dz1 on side 'n'/'s'/'e'/'w') meets it,
    concrete wheel stops at the head of each bay ([x, z, ry] in stops); the driveway itself is asphalt out to the road */
-const lotDeco = [];
+let lotDeco = [];
 function lot(cx, cz, w, d, lines, o){
   o = o || {};
   clearArea(cx, cz, w / 2 + 2, d / 2 + 2);
@@ -74,25 +75,42 @@ function lot(cx, cz, w, d, lines, o){
 }
 const PALETTE = ['#c0392b', '#2d5d8a', '#1f1f22', '#f0eee8', '#7f8c8d', '#d4a017', '#2e7d5b', '#8e44ad'];
 (function(){
-  const L1 = [];
-  for (let k = 0; k <= 16; k++){ const zz = -18 + k * 3.2; L1.push([502, zz, 6, .14], [536, zz, 6, .14]); }
-  /* east lot: the driveway leaves its east side for the ring road (it used to sit in the grass with no way in) */
-  const S1 = []; for (let k = 0; k < 16; k++){ const zz = -18 + k * 3.2 + 1.6; S1.push([499.4, zz, Math.PI / 2], [538.6, zz, Math.PI / 2]); }
-  lot(519, 8, 46, 60, L1, {side:'e', gap:[3.5, 12.5], stops:S1, drive:[541.8, 3.5, 549.6, 12.5]});
-  [[502, -10], [502, -.4], [502, 15.6], [536, -13.2], [536, 2.8], [536, 25.2]].forEach(([x, z], i) => makeCar('sedan', PALETTE[i % PALETTE.length], x, z, x < 519 ? -Math.PI / 2 : Math.PI / 2));
+  for (const r of RAMPS) if (inCampus(r.x, r.z)) for (let d = -24; d <= 48; d += 6) clearArea(r.x + r.fx * d, r.z + r.fz * d, 4.5, 4.5);   /* nothing to crash into before and after a ramp */
+  /* by the courts: the real strips of bays (OpenStreetMap) either side of the road between B1 and the courts; the north side is drawn with B1's own red-brick drive (js/09-b1.js).
+     The road falls away at its east end, so everything is laid on the ground point by point; black-hole mode flattens it with the roads (AZ.roads) */
+  const lay = (g, mat) => { const p = g.attributes.position, flat = p.array.slice(), lift = flat.slice(); for (let i = 0; i < p.count; i++) lift[i * 3 + 1] += groundRaw(lift[i * 3], lift[i * 3 + 2]); p.array.set(lift); AZ.roads.push({attr:p, flat, lift});
+    if (g.index || g.attributes.normal) g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); return m; };
+  const road = CG.roads.find(r => r.id === '496741').p, roadZ = x => { for (let i = 1; i < road.length; i++){ const [a, b] = road[i - 1], [c, d] = road[i]; if ((a - x) * (c - x) <= 0 && a !== c) return b + (d - b) * (x - a) / (c - a); } return -41; };
+  const quad = (out, x0, x1, z0, z1, y) => { const n = Math.max(1, Math.round((x1 - x0) / 4)); for (let k = 0; k < n; k++){ const a = x0 + (x1 - x0) * k / n, b = x0 + (x1 - x0) * (k + 1) / n; out.push(a, y, z0(a), a, y, z1(a), b, y, z1(b), a, y, z0(a), b, y, z1(b), b, y, z0(b)); } };
+  const geo = a => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(a), 3)); g.computeVertexNormals(); return g; };
+  const tar = [], white = [], kerb = [], parked = [];
+  for (const [x0, x1, s, cars] of [[380, 446, 1, [4, 9, 15]], [465, 511, 1, [6]]]){
+    const near = x => Math.max(roadZ(x) + 3.2, -35.85), far = x => near(x) + 5.4, lo = s < 0 ? far : near, hi = s < 0 ? near : far;
+    quad(tar, x0, x1, lo, hi, .05); clearArea((x0 + x1) / 2, (near(x0) + far(x1)) / 2, (x1 - x0) / 2 + 1.5, 5);
+    const n = Math.floor((x1 - x0) / 2.6), w = (x1 - x0) / n;
+    for (let k = 0; k <= n; k++) quad(white, x0 + k * w - .07, x0 + k * w + .07, lo, hi, .062);
+    for (let x = x0; x < x1 - .1; x += w) for (const [a, d, h, col] of [[.0, 5.55, .16, '#b9b2a6'], [w / 2, 4.7, .13, '#cfc9bd']]){ const len = a ? 1.6 : w + .05; tbox(kerb, len, h, .22, x + (a || w / 2), h / 2 + groundRaw(x + w / 2, near(x + w / 2) + d), near(x + w / 2) + d, col); }
+    for (const k of cars) parked.push([x0 + (k + .5) * w, near(x0 + (k + .5) * w) + 2.5, 0]);
+  }
+  for (let x = -193; x < -186.5; x += 1) for (const z of [192.4, 194.8]) quad(tar, x, x + 1, () => z, () => z + 2.4, .07);   /* the way into the west lot, from the loop road */
+  lay(geo(tar), flatMat('#6e6b66', 4)); lay(geo(white), flatMat('#f1ede4', 8));
+  { const m = new THREE.Mesh(geoMerge(kerb), decoMat); m.receiveShadow = true; scene.add(m); AZ.meshes.push(m); }
+  [[-51.2, 33.2], [-20.1, 33.2], [21.1, 33.2]].forEach(([x, z]) => parked.push([CF.B1.nx + x, CF.B1.nz + z, Math.PI]));
+  parked.forEach(([x, z, h], i) => makeCar('sedan', PALETTE[i % PALETTE.length], x, z, h));
   const L2 = [];
   for (let k = 0; k <= 10; k++) L2.push([-220 + k * 3.2, 200, .14, 6]);
-  /* west lot: a driveway north to the road past the auditorium */
+  /* west lot: level ground below the exchange centre, its way in on the east side off the loop road */
   const S2 = []; for (let k = 0; k < 10; k++) S2.push([-218.4 + k * 3.2, 202.6, 0]);
-  lot(-204, 200, 38, 14, L2, {side:'n', gap:[-207.5, -200.5], stops:S2.filter((p, i) => i !== 4 && i !== 5), drive:[-207.5, 174.5, -200.5, 193.2]});
-  { const k = new THREE.Mesh(geoMerge(lotDeco), decoMat); k.receiveShadow = true; k.castShadow = true; scene.add(k); }
-  [[-218.4, 200], [-212, 200], [-199.2, 200], [-192.8, 200]].forEach(([x, z], i) => makeCar('sedan', PALETTE[(i + 3) % PALETTE.length], x, z, Math.PI));
-  addLabel('停车场', 519, 5, 8, true); addLabel('停车场', -204, 5, 200, true);
+  inFrame(campusFrame(-204, 200, -211.5, 198, 0), () => {
+    lot(-204, 200, 38, 14, L2, {side:'e', gap:[194.5, 199], stops:S2, drive:[-185.4, 194.5, -184.8, 199]});
+    const k = new THREE.Mesh(geoMerge(lotDeco), decoMat); k.receiveShadow = true; k.castShadow = true; scene.add(k); });
+  [[-225.9, 198], [-219.5, 198], [-206.7, 198], [-200.3, 198]].forEach(([x, z], i) => makeCar('sedan', PALETTE[(i + 3) % PALETTE.length], x, z, Math.PI));
+  addLabel('停车场', 440, 5, -41, true); addLabel('停车场', -211.5, 5, 198, true);
 })();
 
 /* ---------- fountain in the central lake ---------- */
-const FOUNT = P(1385, 405);
-(function(){
+const FOUNT = P(1385, 405), FOUNT_Y = WATER_Y - .1;
+inFrame(CF_HERE, () => {
   const [x, z] = FOUNT;
   const ring = new THREE.Mesh(new THREE.TorusGeometry(4.6, .35, 8, 40), granite); ring.rotation.x = Math.PI / 2; ring.position.set(x, .15, z); scene.add(ring);
   const spout = new THREE.Mesh(new THREE.CylinderGeometry(.35, .6, 1.6, 12), granite); spout.position.set(x, .7, z); scene.add(spout);
@@ -105,11 +123,11 @@ const FOUNT = P(1385, 405);
   }
   const jet = new THREE.Mesh(geoMerge(W), new THREE.MeshBasicMaterial({color:'#e6f6ff', transparent:true, opacity:.45, depthWrite:false, side:THREE.DoubleSide}));
   jet.position.set(x, 0, z); scene.add(jet);
-})();
+}, FOUNT_Y);
 let fountAcc = 0;
 function updateFountain(dt){
   fountAcc += dt * 26;
-  while (fountAcc > 1){ fountAcc--; const a = rnd() * 6.283; spawnPart('dust', FOUNT[0], 7.5, FOUNT[1], .9, {vx:Math.cos(a) * 2.2, vy:3 + rnd() * 2, vz:Math.sin(a) * 2.2, g:9, life:1.3, op:.7, grow:.8, color:'#e9f7ff'}); }
+  while (fountAcc > 1){ fountAcc--; const a = rnd() * 6.283; spawnPart('dust', FOUNT[0], 7.5 + (AZ.flat ? 0 : FOUNT_Y), FOUNT[1], .9, {vx:Math.cos(a) * 2.2, vy:3 + rnd() * 2, vz:Math.sin(a) * 2.2, g:9, life:1.3, op:.7, grow:.8, color:'#e9f7ff'}); }
 }
 
 /* ---------- students walking around ---------- */
@@ -145,7 +163,10 @@ const npcForeIm = npcIm(npcForeGeo, new THREE.MeshStandardMaterial({roughness:.7
 const SHIRTS = ['#c0392b', '#2d5d8a', '#f1c40f', '#ecf0f1', '#27ae60', '#8e44ad', '#e67e22', '#34495e', '#ff8fab', '#16a085'], SKIN = ['#f1c9a5', '#d9a37c', '#a8734f', '#e8b98f'];
 const PANTS = ['#2e3a52', '#1f1f22', '#55657a', '#b5a07a', '#3c5a8a'], SKIRTS = ['#2e3a52', '#8e2b3a', '#d8c7a1', '#3d6b5a', '#1f1f22'], HAIRS = ['#1d1814', '#2a1d16', '#3b2a1e', '#1d1814'];
 const UMBS = ['#c0392b', '#2d5d8a', '#f0c419', '#2d8a6e', '#8e44ad', '#ff8fab', '#34495e', '#e67e22'];
-const npcPaths = ROADS_W.slice(1).map(r => ({p:r.p, off:r.m === asphalt ? r.w / 2 + 1.3 : r.m === paving ? r.w / 2 - 1.4 : .6}));
+const npcPaths = ROADS_W.slice(1).filter(r => r.kind && r.kind !== 'main').flatMap(r => {
+  const off = r.m === asphalt ? r.w / 2 + 1.3 : r.m === paving ? r.w / 2 - 1.4 : .6, out = []; let run = [];   /* cut where a building or a wall stands within reach of the walk */
+  r.p.filter((_, i) => i % 2 === 0 || i === r.p.length - 1).forEach(([x, z]) => { if (hitsBuilding(x, z, off + .5) || outOfMap(x, z, off + .5)){ if (run.length > 1) out.push({p:run, off}); run = []; } else run.push([x, z]); });
+  if (run.length > 1) out.push({p:run, off}); return out; }).filter(L => { let l = 0; for (let i = 1; i < L.p.length; i++) l += Math.hypot(L.p[i][0] - L.p[i - 1][0], L.p[i][1] - L.p[i - 1][1]); return l > 12; });
 const npcs = [];
 const _col = new THREE.Color();
 for (let i = 0; i < NPC_WALK; i++){
@@ -156,7 +177,7 @@ for (let i = 0; i < NPC_WALK; i++){
 /* small groups chatting on the plazas (their own random stream, so the shared sequence is unchanged) */
 const npcGroups = [];
 (function(){
-  const rr = mkRng(2468), spots = [[94, 127], [146, 127], [44, -139], [70, -140], [366, -124], [420, 7], [150, 190], [200, 125]];
+  const rr = mkRng(2468), spots = [[94, 127], [146, 127], [44, -139], [70, -140], [366, -128], [420, 7], [150, 190], [200, 125]].map(p => campusNew(p[0], p[1]));
   const sizes = [3, 2, 2, 2, 3, 2, 0, 2];   /* members per group, 16 in all */
   spots.forEach(([gx, gz], k) => {
     const n = sizes[k], g = {x:gx, z:gz, r:.5 + n * .14, talk:0, next:1 + rr() * 3};
@@ -224,12 +245,12 @@ function updateNPCs(dt, T){
         const rx = n.x - car.x, rz = n.z - car.z, ux = car.vx / csp, uz = car.vz / csp, along = rx * ux + rz * uz, lat = rx * uz - rz * ux;
         if (along > 0 && along < 10 + csp * .25 && Math.abs(lat) < car.T.W / 2 + 1.6){
           const sgn = lat >= 0 ? 1 : -1; n.dodge = .45; n.dvx = uz * sgn * 9; n.dvz = -ux * sgn * 9;
-          spawnPart('excl', n.x, 2.6, n.z, .8, {vy:1.5, life:.8, op:1, color:'#e74c3c'}); heat += .15; addStunt('擦身而过', 60);
+          spawnPart('excl', n.x, groundAt(n.x, n.z) + 2.6, n.z, .8, {vy:1.5, life:.8, op:1, color:'#e74c3c'}); heat += .15; addStunt('擦身而过', 60);
         }
       }
     } else if (n.state === 'fall'){ y = n.y; tiltX = n.tilt; sc = Math.max(.01, 1 - n.tilt * .3); }
     else { sc = 0; }
-    _cp.set(n.x, y + (bridgeY(n.x, n.z) || lkTierY(n.x, n.z) || azY(n.x, n.z)), n.z); _cq.setFromAxisAngle(UP, n.h + sway);   /* students crossing the lake bridge walk on its deck, and up the A zone's stairs (js/09-azone.js) */
+    _cp.set(n.x, y + (bridgeY(n.x, n.z) || azY(n.x, n.z)), n.z); _cq.setFromAxisAngle(UP, n.h + sway);   /* students crossing the lake bridge walk on its deck, and up the A zone's stairs (js/09-azone.js) */
     if (tiltX){ _cq2.setFromAxisAngle(_ax.set(n.tdz, 0, -n.tdx).normalize(), tiltX); _cq.premultiply(_cq2); }
     _cs.setScalar(sc); _nb.compose(_cp, _cq, _cs);
     npcBodyIm.setMatrixAt(i, _nb); npcHeadIm.setMatrixAt(i, _nb);

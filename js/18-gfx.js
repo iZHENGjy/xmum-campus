@@ -14,20 +14,26 @@ const glowMat = new THREE.MeshBasicMaterial({map:glowTex, color:'#ffb866', trans
   polygonOffset:true, polygonOffsetFactor:-12, polygonOffsetUnits:-48});
 const glowGeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), glowSets = [];
 const _gp = new THREE.Vector3(), _gq = new THREE.Quaternion(), _gs = new THREE.Vector3(), _gn = new THREE.Vector3(), _gM = new THREE.Matrix4();
-/* stands in for an InstancedMesh inside a lamp set: gets the lamp's matrix and lays a pool under the lantern (none when the lamp is down) */
+/* stands in for an InstancedMesh inside a lamp set: gets the lamp's matrix and lays a pool under the lantern (none when the lamp is down).
+   the pool is a small cloth of GLOW_N x GLOW_N squares that follows the ground; im only keeps the matrices (the streaks on wet roads use them) */
+const GLOW_N = 5;
 class GlowIM {
   constructor(n, radius, ox, oz){
     this.r = radius; this.ox = ox; this.oz = oz;
-    this.im = new THREE.InstancedMesh(glowGeo, glowMat, n); this.im.frustumCulled = false; this.im.visible = false; this.im.renderOrder = 2; scene.add(this.im);
+    this.im = new THREE.InstancedMesh(glowGeo, glowMat, n); const N = GLOW_N + 1, uv = new Float32Array(n * N * N * 2), ix = []; this.pos = new THREE.BufferAttribute(new Float32Array(n * N * N * 3), 3);
+    for (let i = 0; i < n; i++) for (let k = 0; k < N * N; k++){ const a = k % N, b = Math.floor(k / N), q = i * N * N + k; uv[q * 2] = a / GLOW_N; uv[q * 2 + 1] = b / GLOW_N; if (a < GLOW_N && b < GLOW_N) ix.push(q, q + N, q + 1, q + 1, q + N, q + N + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', this.pos); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(ix);
+    this.mesh = new THREE.Mesh(g, glowMat); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 2; scene.add(this.mesh);
     glowSets.push(this);
   }
   get instanceMatrix(){ return this.im.instanceMatrix; }
   setMatrixAt(i, m){
-    const e = m.elements, s = Math.hypot(e[4], e[5], e[6]);
-    if (s < 1e-4 || e[5] / s < .9){ this.im.setMatrixAt(i, _zeroM); return; }
-    const x = e[12] + e[0] * this.ox + e[8] * this.oz, z = e[14] + e[2] * this.ox + e[10] * this.oz, y = e[13];
-    _gn.set(0, 1, 0);
-    if (y > .05 && typeof terrainY === 'function'){ _gn.set(terrainY(x - 1, z) - terrainY(x + 1, z), 2, terrainY(x, z - 1) - terrainY(x, z + 1)).normalize(); }
+    const e = m.elements, s = Math.hypot(e[4], e[5], e[6]), N = GLOW_N + 1, p = this.pos.array, k0 = i * N * N * 3; this.pos.needsUpdate = true;
+    if (s < 1e-4 || e[5] / s < .9){ this.im.setMatrixAt(i, _zeroM); p.fill(0, k0, k0 + N * N * 3); return; }
+    const x = e[12] + e[0] * this.ox + e[8] * this.oz, z = e[14] + e[2] * this.ox + e[10] * this.oz, y = e[13], gy = typeof terrainY === 'function' ? terrainY : () => 0, base = y + .14 - gy(e[12], e[14]), d = this.r * s * 2 / GLOW_N;
+    for (let k = 0; k < N * N; k++){ const vx = x + (k % N / GLOW_N * 2 - 1) * this.r * s, vz = z + (Math.floor(k / N) / GLOW_N * 2 - 1) * this.r * s, h = gy(vx, vz), bump = Math.max(0, h - (gy(vx - d, vz) + gy(vx + d, vz)) / 2, h - (gy(vx, vz - d) + gy(vx, vz + d)) / 2);   /* a little higher where the ground bulges between the corners */
+      p[k0 + k * 3] = vx; p[k0 + k * 3 + 1] = base + h + Math.min(.4, bump); p[k0 + k * 3 + 2] = vz; }
+    _gn.set(gy(x - 1, z) - gy(x + 1, z), 2, gy(x, z - 1) - gy(x, z + 1)).normalize();
     this.im.setMatrixAt(i, _gM.compose(_gp.set(x, y + .14, z), _gq.setFromUnitVectors(UP, _gn), _gs.set(this.r * s, 1, this.r * s)));
   }
   setColorAt(){}
@@ -203,7 +209,7 @@ function gfxDetail(m, fine, s1, s2, gain){
   gfxDetail(asphalt, gfxTex.asphalt, 1 / 2.6, 1 / 31); gfxDetail(kerbMat, gfxTex.pave, 1 / 1.2, 1 / 23);
   gfxDetail(paving, gfxTex.pave, 1 / 2.4, 1 / 23, .95); gfxDetail(pathMat, gfxTex.pave, 1 / 2.4, 1 / 23, .95); gfxDetail(rimMat, gfxTex.pave, 1 / 2.4, 1 / 23, .95);
   if (typeof outGroundMat !== 'undefined') gfxDetail(outGroundMat, gfxTex.asphalt, 1 / 2.6, 1 / 31);
-  if (typeof terrMat !== 'undefined') gfxDetail(terrMat, gfxTex.grass, 1 / 3.2, 1 / 47, 1);
+  if (typeof terrMat !== 'undefined') { gfxDetail(terrMat, gfxTex.grass, 1 / 3.2, 1 / 47, 1); gfxDetail(campusLand.userData.mat, gfxTex.grass, 1 / 3.2, 1 / 47, 1); }
   /* everything else registered as ground that is green is grass */
   for (const [m] of wetMats) if (m.color.g > m.color.r * 1.08 && m.color.g > m.color.b) gfxDetail(m, gfxTex.grass, 1 / 3.2, 1 / 47, 1);
 })();
@@ -300,7 +306,7 @@ const gfxAvi = (() => {
     const m = new THREE.Points(g, new THREE.PointsMaterial({color:col, map:glowTex, size, sizeAttenuation:true, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false, fog:false}));
     m.frustumCulled = false; m.visible = false; m.renderOrder = 3; scene.add(m); return {m, list, gone:list.map(() => false)};
   };
-  return {red:mk(AVI_LIGHTS.filter(l => l.red), '#ff2a1c', 11), blue:mk(AVI_LIGHTS.filter(l => !l.red), '#2f6bff', 7), tick:0};
+  return {red:mk(AVI_LIGHTS.filter(l => l.red), '#ff2a1c', 11), blue:mk(AVI_LIGHTS.filter(l => !l.red), '#2f6bff', 7), tick:0, flat:false};
 })();
 function gfxAviTick(lamp, T){
   const on = lamp > .12;
@@ -309,11 +315,12 @@ function gfxAviTick(lamp, T){
     /* red: about one slow flash every 2.4 s; blue: steady */
     a.m.material.opacity = Math.min(1, lamp) * (k === 'red' ? .12 + .88 * Math.pow(.5 + .5 * Math.sin(T * 2.6), 3) : .85);
   }
-  if (!on || ++gfxAvi.tick < 20) return;
-  gfxAvi.tick = 0;
+  const turn = gfxAvi.flat !== AZ.flat;   /* black-hole mode sets the towers down on flat ground: their lights go down with them, and up again after */
+  if (!on || (++gfxAvi.tick < 20 && !turn)) return;
+  gfxAvi.tick = 0; gfxAvi.flat = AZ.flat;
   for (const k of ['red', 'blue']){
     const a = gfxAvi[k], p = a.m.geometry.attributes.position; let ch = false;
-    a.list.forEach((l, i) => { const g = !!l.st.gone; if (g !== a.gone[i]){ a.gone[i] = g; p.setY(i, g ? -9999 : l.y); ch = true; } });
+    a.list.forEach((l, i) => { const g = !!l.st.gone; if (turn || g !== a.gone[i]){ a.gone[i] = g; p.setY(i, g ? -9999 : l.y - (AZ.flat ? l.up || 0 : 0)); ch = true; } });
     if (ch) p.needsUpdate = true;
   }
 }
@@ -400,7 +407,7 @@ function gfxRender(dt, T){
   updateLod(); gfxNpcDetail(); gfxCarDetail(lamp); gfxShadowTick();
   const glow = XQ.cfg.glow && lamp > .04;
   glowMat.opacity = Math.min(1, lamp) * .5; beamMat.opacity = Math.min(1, lamp) * .42 * (1 + .6 * wx.wet);   /* headlights shine back off a wet road */
-  for (const g of glowSets) g.im.visible = glow;
+  for (const g of glowSets) (g.mesh || g.im).visible = glow;
   /* facade lighting (washMat, js/00-core.js) comes up with the lamps; 流畅 leaves it off */
   { const k = XQ.cfg.glow ? Math.min(1, lamp) : 0, won = k > .03; washMat.color.setScalar(k * .8); if (won !== gfxWashOn){ gfxWashOn = won; for (const m of washMeshes) m.visible = won; } }
   gfxAviTick(lamp, T);

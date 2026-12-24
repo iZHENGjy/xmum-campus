@@ -100,7 +100,7 @@ function arcLight(on, sky){
 /* ---------- the door outside B1 ---------- */
 const ARC_DOOR = (() => {
   const i = infos.find(x => x.name === 'B1 学生活动中心'), p = i && frontPoint(i);
-  return p ? {x:p[0], z:p[1], h:Math.atan2(p[0] - i.wx, p[1] - i.wz)} : {x:432, z:11, h:0};
+  return p ? {x:p[0], z:p[1], h:Math.atan2(p[0] - i.wx, p[1] - i.wz)} : {x:CF.B1.to(432, 11)[0], z:CF.B1.to(432, 11)[1], h:0};
 })();
 const arcMark = gxMarker('#ff5fa2', .45); arcMark.position.set(ARC_DOOR.x, .1, ARC_DOOR.z);
 const arcLbl = addLabel('B1 游戏厅', ARC_DOOR.x, 4.4, ARC_DOOR.z, true); arcLbl.dead = true;

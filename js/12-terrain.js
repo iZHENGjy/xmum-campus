@@ -3,16 +3,12 @@
 /* Everything placed here uses private generators or pure noise, never rnd(), so the campus layout that later files place stays put. */
 
 /* ---------- map bounds: the campus hedge ring stays a wall, open only where the road leaves the main gate ---------- */
-Object.assign(MAP, {x0:-1080, x1:1150, z0:-560, z1:1260});
-const CAMPUS_R = {x0:-603, x1:603, z0:-278, z1:265};
-const GATE_GAP = [GX - GATE_FRONT.porch - 4, GX + GATE_FRONT.porch + 4];   /* the gate, its two lanes and the porches: the closed gate, the stone and the porches stop you by their own colliders (js/42-gate.js) */
-MAP.wall = (x, z, r) => {
-  if (x + r > -603 && x - r < 603){
-    if (z + r > -278 && z - r < -275) return true;
-    if (z + r > 262 && z - r < 265 && !(x - r > GATE_GAP[0] && x + r < GATE_GAP[1])) return true;
-  }
-  return z + r > -278 && z - r < 265 && ((x + r > -603 && x - r < -600) || (x + r > 600 && x - r < 603));
-};
+Object.assign(MAP, {x0:-1080, x1:1150, z0:-572, z1:1260});
+const CAMPUS_R = {x0:CG.x0, x1:CG.x1, z0:CG.z0, z1:CG.z1};   /* the campus height grid (js/08-campus.js); inside it terrainY() is campusY() */
+/* the hedge along the real boundary (CAMPUS_EDGE, js/10-world.js), in 50 m buckets */
+const EDGE_GRID = new Map();
+CAMPUS_EDGE.forEach(e => { for (let i = Math.floor((Math.min(e[0][0], e[1][0]) - 4) / 50); i <= (Math.max(e[0][0], e[1][0]) + 4) / 50; i++) for (let j = Math.floor((Math.min(e[0][1], e[1][1]) - 4) / 50); j <= (Math.max(e[0][1], e[1][1]) + 4) / 50; j++){ const k = i * 1000 + j; if (!EDGE_GRID.has(k)) EDGE_GRID.set(k, []); EDGE_GRID.get(k).push(e); } });
+MAP.wall = (x, z, r) => { const l = EDGE_GRID.get(Math.floor(x / 50) * 1000 + Math.floor(z / 50)); return !!l && l.some(e => segDist(x, z, e[0], e[1]) < 1.4 + Math.min(r, 2.5)); };
 
 /* ---------- the plan outside the hedge, traced from OpenStreetMap (real x ≈ game x − 270, real z ≈ game z − 335) ---------- */
 /* Jalan Sunsuria runs east–west right outside the south hedge as two one-way carriageways with a planted median.
@@ -38,8 +34,8 @@ const OUT_ROADS = [
   {id:'artN', kind:'main', w:8, line:[[-1400, 270], [1160, 270]]},
   {id:'artS', kind:'main', w:8, line:[[-1400, 289], [1160, 289]]},
   {id:'gate', kind:'gate', w:10, line:[[GX, 272], [GX, 307]]},   /* from Jalan Sunsuria across the median to Bell Avenue: the gate itself is closed, with the name stone in front */
-  {id:'gateW', kind:'lane', w:GATE_FRONT.lw, line:[[GX - GATE_FRONT.lane, 246.6], [GX - GATE_FRONT.lane, 270]]},   /* the two lanes beside the gate: in (west) and out (east) */
-  {id:'gateE', kind:'lane', w:GATE_FRONT.lw, line:[[GX + GATE_FRONT.lane, 246.6], [GX + GATE_FRONT.lane, 270]]},
+  {id:'gateW', kind:'lane', w:GATE_FRONT.lw, line:[CF.GATE.to(GXO - GATE_FRONT.lane, 244), CF.GATE.to(GXO - GATE_FRONT.lane, 266), [GX - GATE_FRONT.lane + 1.2, 270]]},   /* the two lanes beside the gate: in (west) and out (east) */
+  {id:'gateE', kind:'lane', w:GATE_FRONT.lw, line:[CF.GATE.to(GXO + GATE_FRONT.lane, 244), CF.GATE.to(GXO + GATE_FRONT.lane, 266), [GX + GATE_FRONT.lane + 1.2, 270]]},
   /* Bell Avenue's lanes: its west end lines up with the gate axis (x = 104), as on the real street */
   {id:'bellF', kind:'lane', w:6, line:[[104, 307], [520, 307], [530, 316], [530, 348]]},
   {id:'bellB', kind:'lane', w:6, line:[[104, 363], [424, 363]]},
@@ -92,41 +88,13 @@ OUT_ROADS.forEach(r => {
 
 /* ---------- height grid (12 m cells; groundAt and the drawn hills read the very same triangles) ---------- */
 const TG = {x0:-1400, z0:-860, C:12, nx:214, nz:193, Y:null, RW:null, RD:null, flat:false, meshes:[], campusMesh:null};
-const smooth01 = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const rectDist = (x, z, R) => Math.hypot(Math.max(R.x0 - x, 0, x - R.x1), Math.max(R.z0 - z, 0, z - R.z1));
-function hash2(i, j){ let h = Math.imul(i, 374761393) + Math.imul(j, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; }
-function vnoise(x, z){
-  const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
-  const a = hash2(i, j), b = hash2(i + 1, j), c = hash2(i, j + 1), d = hash2(i + 1, j + 1);
-  return a + (b - a) * su + (c - a) * sv + (a - b - c + d) * su * sv;
-}
 const fbm = (x, z) => vnoise(x / 380, z / 380) * .58 + vnoise(x / 170 + 31.7, z / 170 - 12.1) * .28 + vnoise(x / 70 - 7.3, z / 70 + 5.9) * .14;
-/* 后山: the wooded hill in the north-west of the campus (west of LY1 and the Musical Island, as in the campus 360° tour).
-   A summit about 34 m up with a flat top for the pavilion (js/44-hill.js), a ridge running east to 猴山 (js/89-swing-monkeys.js, kept at
-   its old spot and given its own knob), and two spurs. s = summit, m = 猴山, flat = radius of the level top. */
-/* The summit sits on a vertex of the 12 m height grid and everything within `flat` of it is level, so the 3 × 3 vertices round it
-   (a 24 m square) are all at the same height and the pavilion stands on truly flat ground. The hill is long east–west and short
-   north–south (the perimeter road to the north and the forest road to the south both need level verges). */
-const HILL = {sx:-296, sz:-164, top:27, flat:18, mx:-188, mz:-175};
-function hillY(x, z){
-  const b = t => t >= 1 ? 0 : (1 - t * t) * (1 - t * t);
-  const seg = (ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return [t, Math.hypot(x - ax - t * dx, z - az - t * dz)]; };
-  const dx = x - HILL.sx, dz = z - HILL.sz, k = 1 + 1.25 * smooth01(10, 40, -dz) + .55 * smooth01(10, 40, dz);
-  const dS = Math.hypot(dx, dz), dA = Math.hypot(dx, dz * k), dM = Math.hypot(x - HILL.mx, z - HILL.mz);
-  let h = HILL.top * b(Math.max(0, dA - HILL.flat) / 112);
-  h = Math.max(h, 14 * b(Math.max(0, dM - 10) / 50));
-  /* the ridge to 猴山 dips to a saddle on the way; one spur falls away south-west, another south-east toward the forest road */
-  let [t, d] = seg(HILL.sx, HILL.sz, HILL.mx, HILL.mz); h = Math.max(h, ((1 - t) * 23 + t * 13 - 5 * Math.sin(Math.PI * t)) * b(d / 30));
-  [t, d] = seg(HILL.sx, HILL.sz, -405, -130); h = Math.max(h, (1 - t) * 21 * b(d / 28));
-  [t, d] = seg(HILL.sx, HILL.sz, -246, -116); h = Math.max(h, (1 - t) * 17 * b(d / 24));
-  /* folds and gullies on the slopes, none on the two level tops */
-  h += (fbm(x * 2.2 - 140, z * 2.2 + 90) - .5) * 10 * smooth01(HILL.flat + 2, HILL.flat + 24, dS) * smooth01(9, 26, dM) * smooth01(0, 6, h);
-  return Math.max(0, h);
-}
-/* how far a point is from the level top of the summit (used to keep everything else off it) */
-const hillTopD = (x, z) => Math.hypot(x - HILL.sx, z - HILL.sz) - HILL.flat;
+/* 后山: its real place (js/08-campus-data.js). s = the pavilion (the tower on the real hill), m = 猴山, flat = radius of the level top */
+const HILL = {sx:CF.HILL.nx, sz:CF.HILL.nz, flat:12, mx:-190, mz:-185};
+const hillTopD = (x, z) => Math.hypot(x - HILL.sx, z - HILL.sz) - HILL.flat;   /* how far a point is from the level top of the summit */
 function terrainY(x, z){
-  if (TG.flat && x > CAMPUS_R.x0 && x < CAMPUS_R.x1 && z > CAMPUS_R.z0 && z < CAMPUS_R.z1) return 0;
+  if (inCampus(x, z)) return TG.flat ? 0 : campusRaw(x, z);
   const fx = (x - TG.x0) / TG.C, fz = (z - TG.z0) / TG.C, i = Math.floor(fx), j = Math.floor(fz);
   if (i < 0 || j < 0 || i >= TG.nx - 1 || j >= TG.nz - 1) return 0;
   const u = fx - i, v = fz - j, k = j * TG.nx + i, n = TG.nx, H = TG.Y;
@@ -136,46 +104,16 @@ function terrainY(x, z){
 }
 (function buildHeights(){
   const {nx, nz, C, x0, z0} = TG, N = nx * nz, H = new Float32Array(N), xMax = x0 + (nx - 1) * C, zMax = z0 + (nz - 1) * C;
-  let fb = {x0:1e9, x1:-1e9, z0:1e9, z1:-1e9};
-  FOREST.forEach(([x, z]) => { fb.x0 = Math.min(fb.x0, x); fb.x1 = Math.max(fb.x1, x); fb.z0 = Math.min(fb.z0, z); fb.z1 = Math.max(fb.z1, z); });
-  const polyEdge = (x, z, poly) => { let d = 1e9; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) d = Math.min(d, segDist(x, z, poly[j], poly[i])); return d; };
   /* 1. raw hills: gentle bumps in the campus forest, rolling hills outside that climb toward the edge of the map */
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++){
     const x = x0 + i * C, z = z0 + j * C, k = j * nx + i;
-    if (x > CAMPUS_R.x0 && x < CAMPUS_R.x1 && z > CAMPUS_R.z0 && z < CAMPUS_R.z1){
-      if (x > fb.x0 && x < fb.x1 && z > fb.z0 && z < fb.z1 && inPoly(x, z, FOREST)){
-        const n2 = fbm(x * 1.8 + 500, z * 1.8 - 300), pe = polyEdge(x, z, FOREST);
-        H[k] = Math.max(16 * Math.pow(Math.max(0, n2 - .22) / .78, 1.1) * smooth01(6, 55, pe) * smooth01(0, 30, hillTopD(x, z)), hillY(x, z) * smooth01(4, 46, pe));
-      }
-      continue;
-    }
+    if (inCampus(x, z)){ H[k] = gridY(x, z); continue; }
     const d = rectDist(x, z, CAMPUS_R), dm = rectDist(x, z, MAP), de = Math.min(x - x0, xMax - x, z - z0, zMax - z);
     const A = 12 + 22 * smooth01(120, 650, d) + 50 * smooth01(0, 240, dm);
     let h = A * Math.pow(Math.max(0, fbm(x, z) - .28) / .72, 1.25);
     h += 24 * Math.exp(-((x + 330) * (x + 330) + (z - 520) * (z - 520)) / 22500);   /* the ridge the KIP road climbs over */
-    H[k] = h * smooth01(16, 100, d) * smooth01(0, 160, de);
+    H[k] = h * smooth01(16, 100, d) * smooth01(0, 160, de) + Math.max(0, gridY(x, z)) * (1 - smooth01(0, 120, d));   /* the campus land runs on over its border and eases into the hills (gridY clamps to the border) */
   }
-  /* 2. keep campus roads, buildings and their surroundings in the forest flat */
-  const FM = new Float32Array(N);
-  const stamp = (bx0, bz0, bx1, bz1, wf) => {
-    const i0 = Math.max(0, Math.ceil((Math.max(bx0, fb.x0 - 60) - x0) / C)), i1 = Math.min(nx - 1, Math.floor((Math.min(bx1, fb.x1 + 60) - x0) / C));
-    const j0 = Math.max(0, Math.ceil((Math.max(bz0, fb.z0 - 60) - z0) / C)), j1 = Math.min(nz - 1, Math.floor((Math.min(bz1, fb.z1 + 60) - z0) / C));
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++){ const k = j * nx + i; if (H[k] > 0){ const w = wf(x0 + i * C, z0 + j * C); if (w > FM[k]) FM[k] = w; } }
-  };
-  for (const s of roadSegs){
-    const R = s.h + 45;
-    stamp(Math.min(s.a[0], s.b[0]) - R, Math.min(s.a[1], s.b[1]) - R, Math.max(s.a[0], s.b[0]) + R, Math.max(s.a[1], s.b[1]) + R,
-      (x, z) => 1 - smooth01(s.h + 17, s.h + 45, segDist(x, z, s.a, s.b)));
-  }
-  for (const c of colliders){
-    const R = (c.t ? c.r : Math.hypot(c.hx, c.hz)) + 42;
-    stamp(c.cx - R, c.cz - R, c.cx + R, c.cz + R, (x, z) => {
-      const dx = x - c.cx, dz = z - c.cz;
-      const d = c.t ? Math.hypot(dx, dz) - c.r : Math.hypot(Math.max(0, Math.abs(dx * c.c - dz * c.s) - c.hx), Math.max(0, Math.abs(dx * c.s + dz * c.c) - c.hz));
-      return 1 - smooth01(14, 42, d);
-    });
-  }
-  for (let k = 0; k < N; k++) if (FM[k]) H[k] *= 1 - FM[k];
   /* 3. flat pads for Bell Avenue, KIP (麦当当 and the petrol station are on the KIP pad) and Prima */
   function flatPads(){
     for (const p of OUT_PADS){
@@ -251,8 +189,8 @@ const terrMat = regWet(M('#b4b4b4', {vertexColors:true, roughness:.95}), .62);  
   const groups = new Map(), cw = (nx - 1) / 3, ch = (nz - 1) / 3;
   for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++){
     const a = j * nx + i, b = a + 1, cc = a + nx, d = cc + 1;
-    if (Y[a] <= 0 && Y[b] <= 0 && Y[cc] <= 0 && Y[d] <= 0) continue;
     const mx = x0 + (i + .5) * C, mz = z0 + (j + .5) * C;
+    if (inCampus(mx, mz) || (Y[a] <= 0 && Y[b] <= 0 && Y[cc] <= 0 && Y[d] <= 0)) continue;   /* the campus draws its own ground (js/10-world.js) */
     const key = mx > CAMPUS_R.x0 && mx < CAMPUS_R.x1 && mz > CAMPUS_R.z0 && mz < CAMPUS_R.z1 ? 'campus' : 'c' + Math.min(2, Math.floor(i / cw)) + Math.min(2, Math.floor(j / ch));
     let g = groups.get(key); if (!g){ g = {map:new Map(), pos:[], nor:[], col:[], idx:[]}; groups.set(key, g); }
     const v = k => { let li = g.map.get(k); if (li == null){ li = g.pos.length / 3; g.map.set(k, li); g.pos.push(x0 + (k % nx) * C, Y[k], z0 + Math.floor(k / nx) * C); g.nor.push(nor[k * 3], nor[k * 3 + 1], nor[k * 3 + 2]); g.col.push(col[k * 3], col[k * 3 + 1], col[k * 3 + 2]); } return li; };

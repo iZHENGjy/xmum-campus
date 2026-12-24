@@ -28,11 +28,11 @@ let smPrompt = '';
 
 /* ================================================================== the swing ================================================================== */
 const SW_MIN = .5, SW_MAX = 1.32, SW_SIT = .62, SW_PUMP = .4;   /* launch needs this much swing (rad) · most it can swing · seat to 奶娃's feet · push while held */
-const SW = {x:-26, z:-58, h:1.18, H:5, L:3.6, G:16, th:0, om:0, on:false, was:false, skip:false, ptr:false, ptrId:-1, lx:0, ly:0, mv:0, fly:null, said:false, cam:null, cue:false, top:false, trail:0};
+const SW = {x:campusNew(-26, -58)[0], z:campusNew(-26, -58)[1], h:1.18 + campusTurn(-26, -58), H:5, L:3.6, G:16, th:0, om:0, on:false, was:false, skip:false, ptr:false, ptrId:-1, lx:0, ly:0, mv:0, fly:null, said:false, cam:null, cue:false, top:false, trail:0};
 const swFx = Math.sin(SW.h), swFz = Math.cos(SW.h);
 const swG = new THREE.Group(), swPivot = new THREE.Group();
 (() => {
-  swG.position.set(SW.x, 0, SW.z); swG.rotation.y = SW.h; scene.add(swG); swPivot.position.y = SW.H; swG.add(swPivot);
+  SW.y = groundAt(SW.x, SW.z); swG.position.set(SW.x, SW.y, SW.z); AZ.lifted.push({g:swG, y:SW.y}); swG.rotation.y = SW.h; scene.add(swG); swPivot.position.y = SW.H; swG.add(swPivot);
   clearArea(SW.x, SW.z, 7, 7);
   const wood = '#8a5a36', dark = '#6b4226', parts = [], feet = [], H = SW.H + .1;
   for (const sx of [-1, 1]){
@@ -51,16 +51,19 @@ const swG = new THREE.Group(), swPivot = new THREE.Group();
   addLabel('秋千', SW.x, 6.6, SW.z, true);
   /* a landing lane in front, chalked every 10 m like a long-jump pit: it shows which way is forward and gives something to beat */
   const chalk = new THREE.MeshBasicMaterial({color:'#ffffff', transparent:true, opacity:.75, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-6, polygonOffsetUnits:-24});
-  const lines = [new THREE.PlaneGeometry(.18, 38).rotateX(-Math.PI / 2).translate(-3, .05, 27), new THREE.PlaneGeometry(.18, 38).rotateX(-Math.PI / 2).translate(3, .05, 27)];
+  const drape = m => { azFlatAs(m, (x, y) => y); const p = m.geometry.attributes.position, L = AZ.roads[AZ.roads.length - 1].lift;   /* laid on the slope of the land */
+    for (let i = 0; i < p.count; i++){ const lx = p.getX(i) * m.scale.x, lz = p.getZ(i) * m.scale.z, c = Math.cos(SW.h), s = Math.sin(SW.h); L[i * 3 + 1] += groundAt(SW.x + lx * c + lz * s, SW.z - lx * s + lz * c) - SW.y; p.setY(i, L[i * 3 + 1]); } return m; };
+  drape(patch);
+  const lines = [-3, 3].map(x => new THREE.PlaneGeometry(.18, 38, 1, 24).rotateX(-Math.PI / 2).translate(x, .05, 27));
   for (let d = 10; d <= 40; d += 10){
-    lines.push(new THREE.PlaneGeometry(6, .3).rotateX(-Math.PI / 2).translate(0, .05, d));
+    lines.push(new THREE.PlaneGeometry(6, .3, 4, 1).rotateX(-Math.PI / 2).translate(0, .05, d));
     const cv = document.createElement('canvas'); cv.width = 128; cv.height = 64; const g = cv.getContext('2d');
     g.fillStyle = '#ffffff'; g.font = '900 46px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(d + ' 米', 64, 34);
     const num = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.3).rotateX(-Math.PI / 2).rotateY(Math.PI), new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv), transparent:true, opacity:.8, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-6, polygonOffsetUnits:-24}));
-    num.position.set(0, .06, d + 1.2); swG.add(num);
+    num.geometry.translate(0, .06, d + 1.2); swG.add(drape(num));
     clearArea(SW.x + Math.sin(SW.h) * d, SW.z + Math.cos(SW.h) * d, 4.5, 4.5); clearArea(SW.x + Math.sin(SW.h) * (d + 5), SW.z + Math.cos(SW.h) * (d + 5), 4.5, 4.5);
   }
-  swG.add(new THREE.Mesh(geoMerge(lines), chalk));
+  swG.add(drape(new THREE.Mesh(geoMerge(lines), chalk)));
   /* Collision: only the four feet, so 奶娃 can walk in under the beam. They go into MAP.wall (cars and walking) and not into
      the building colliders, because the follow camera pulls in for those and a thin post should not yank the camera around. */
   const wall = MAP.wall;
@@ -84,7 +87,7 @@ function swPhys(dt, pump){
 /* 奶娃's feet hang on the line of the ropes, a little below the seat, so leaning the body by -th keeps it on the seat */
 function swPlace(){
   const R = SW.L + SW_SIT, s = Math.sin(SW.th) * R;
-  nw.x = SW.x + swFx * s; nw.z = SW.z + swFz * s; nw.y = SW.H - Math.cos(SW.th) * R; nw.h = SW.h; nw.spd = 0; nw.air = false;
+  nw.x = SW.x + swFx * s; nw.z = SW.z + swFz * s; nw.y = SW.y + SW.H - Math.cos(SW.th) * R; nw.h = SW.h; nw.spd = 0; nw.air = false;
 }
 function swSit(){
   Object.assign(SW, {on:true, th:0, om:0, was:!!keys.Space, skip:true, ptr:false, cue:false, top:false});
@@ -163,7 +166,7 @@ window.addEventListener('pointermove', e => {
 { const up = e => { if (e.pointerId === SW.ptrId) SW.ptr = false; }; window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); }
 
 /* ================================================================== monkeys ================================================================== */
-const MK_HILL = {x:-188, z:-175, r:30, clear:23}, MK_START = {x:-171, z:-175}, MK_N = TOUCH ? 8 : 10;   /* r = how far the battle spreads · clear = the clearing on top */
+const MK_HILL = {x:HILL.mx, z:HILL.mz, r:30, clear:23}, MK_START = {x:HILL.mx + 17, z:HILL.mz}, MK_N = TOUCH ? 8 : 10;   /* r = how far the battle spreads · clear = the clearing on top */
 const MK = {pool:[], fruits:[], homes:[], cover:[], trees:[], bars:[], bag:null, farT:0, war:null, loot:null, raidCd:6, anger:0, rage:0, slow:0, hitCd:0, throwCd:0, chain:0, chainT:0, roamT:22, rearm:false, told:false, lx:0, lz:0, pvx:0, pvz:0, prev:''};
 const mkMat = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.9, flatShading:true});
 const mkMatBig = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.9, flatShading:true, color:'#b4927a'});
@@ -214,7 +217,7 @@ const mkFree = (x, z) => !hitsBuilding(x, z, .5) && !outOfMap(x, z, .5) && !lake
     prev = row;
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, M('#ffffff', {vertexColors:true, roughness:.95, polygonOffset:true, polygonOffsetFactor:-4, polygonOffsetUnits:-16})); m.receiveShadow = true; scene.add(m);
+  const m = new THREE.Mesh(g, M('#ffffff', {vertexColors:true, roughness:.95, polygonOffset:true, polygonOffsetFactor:-4, polygonOffsetUnits:-16})); m.receiveShadow = true; scene.add(m); HL.meshes.push(m);   /* put away with the hill in black-hole mode (js/44-hill.js) */
 })();
 { /* where the residents sit on the hill */
   const rg = mkRng(8891);
@@ -232,7 +235,7 @@ const mkFree = (x, z) => !hitsBuilding(x, z, .5) && !outOfMap(x, z, .5) && !lake
     if (Math.hypot(x - MK_START.x, z - MK_START.z) < 10 || (x > H.x + 14 && Math.abs(z - H.z) < 5)) continue;
     if (MK.cover.some(c => Math.hypot(c.x - x, c.z - z) < 7.5) || MK.homes.some(h => Math.hypot(h.x - x, h.z - z) < 3.5)) continue;
     const m = new THREE.Mesh(geo, mat); m.scale.set(1.3 * sc, 1.05 * sc, 1.15 * sc); m.rotation.set(rg() * .5, rg() * 6.283, rg() * .5); m.position.set(x, groundAt(x, z) + .45 * sc, z);
-    m.castShadow = m.receiveShadow = true; scene.add(m); MK.cover.push({x, z, r:1.15 * sc});
+    m.castShadow = m.receiveShadow = true; scene.add(m); HL.meshes.push(m); MK.cover.push({x, z, r:1.15 * sc});
   }
   const wall = MAP.wall;
   MAP.wall = (x, z, r) => (wall ? wall(x, z, r) : false) || (Math.abs(x - H.x) < H.r + r && Math.abs(z - H.z) < H.r + r && MK.cover.some(c => Math.hypot(c.x - x, c.z - z) < c.r - .15 + r));
@@ -257,9 +260,9 @@ function mkBar(m){
     if (k > 0){ g.beginPath(); g.arc(x, 24, w * .28 * (.55 + .45 * k), 0, 7); g.fillStyle = '#ff5a4d'; g.fill(); } }
   b.tex.needsUpdate = true;
 }
-const mkMark = gxMarker('#c98a55', 1); mkMark.position.set(MK_START.x, groundAt(MK_START.x, MK_START.z) + .1, MK_START.z);
+const mkMark = gxMarker('#c98a55', 1); mkMark.position.set(MK_START.x, .1, MK_START.z);
 const mkLbl = addLabel('猴子大战', MK_START.x, 7.5, MK_START.z, true); mkLbl.dead = true;
-addLabel('猴山', MK_HILL.x, groundAt(MK_HILL.x, MK_HILL.z) + 13, MK_HILL.z, true);
+addLabel('猴山', MK_HILL.x, 13, MK_HILL.z, true);
 const mkSqueak = () => { tone('square', 1500, 950, .09, .05); tone('square', 1700, 1100, .1, .05, .1); };
 const mkScreech = () => { for (let i = 0; i < 3; i++) tone('sawtooth', 1300 + i * 220, 700, .1, .05, i * .07); };
 const mkLeaves = (x, y, z, n) => { for (let k = 0; k < n; k++) spawnPart('leaf', x + (rnd() - .5) * 2, y + rnd() * 2, z + (rnd() - .5) * 2, .5, {vx:(rnd() - .5) * 4, vy:1 + rnd() * 2, vz:(rnd() - .5) * 4, g:5, life:1.3, op:1, color:'#4f9a3f'}); };

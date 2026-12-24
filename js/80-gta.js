@@ -86,8 +86,8 @@ function placeRoadblock(tx, tz, vx, vz){
     const h = Math.atan2(dx, dz) + Math.PI / 2, off = Math.min(2.6, sg.h * .45);
     const spots = [[x - dz * off, z + dx * off], [x + dz * off, z - dx * off]];
     if (spots.some(([px, pz]) => carBlocked(blockers[0], px, pz, h) || lakes.some(Lk => inPoly(px, pz, Lk)) || Math.hypot(px - tx, pz - tz) < 60)) continue;
-    blockers.forEach((c, i) => { const [px, pz] = spots[i]; Object.assign(c, {x:px, z:pz, h, vx:0, vz:0, y:0, vy:0, air:false, lastVy:0, pitch:0, steer:0, active:true, hp:100, wrecked:false});
-      c.paint.color.set(c.color0); c.root.visible = true; c.root.position.set(px, 0, pz); c.root.rotation.set(0, h, 0); if (!cars.includes(c)) cars.push(c); });
+    blockers.forEach((c, i) => { const [px, pz] = spots[i]; const py = groundAt(px, pz); Object.assign(c, {x:px, z:pz, h, vx:0, vz:0, y:py, vy:0, air:false, lastVy:0, pitch:0, steer:0, active:true, hp:100, wrecked:false});
+      c.paint.color.set(c.color0); c.root.visible = true; c.root.position.set(px, py, pz); c.root.rotation.set(0, h, 0); if (!cars.includes(c)) cars.push(c); });
     return true;
   }
   return false;
@@ -100,8 +100,8 @@ function spawnChaser(tx, tz){
     if (d < 70 || d > 140) continue;
     const h = Math.atan2(tx - x, tz - z);
     if (carBlocked(c, x, z, h)) continue;
-    Object.assign(c, {x, z, h, vx:0, vz:0, y:0, vy:0, air:false, lastVy:0, pitch:0, steer:0, stuck:0, lowT:0, active:true});
-    c.root.visible = true; c.root.position.set(x, 0, z); c.root.rotation.set(0, h, 0); cars.push(c); return;
+    const y = groundAt(x, z); Object.assign(c, {x, z, h, vx:0, vz:0, y, vy:0, air:false, lastVy:0, pitch:0, steer:0, stuck:0, lowT:0, active:true});
+    c.root.visible = true; c.root.position.set(x, y, z); c.root.rotation.set(0, h, 0); cars.push(c); return;
   }
 }
 function chaseInput(c, tx, tz, dt){
@@ -116,7 +116,7 @@ function busted(){
   heat = 0; calmT = 0; bustT = 0; lastStars = 0; chasePeak = 0; despawnChasers();
   sess.bust++; prog.life.bust++; gx.onBust(); unlock('busted');
   if (driving) leaveCar();
-  nw.x = 110; nw.z = 204; nw.y = 0; nw.state = 'idle'; nw.h = Math.PI; camYaw = 0;
+  [nw.x, nw.z] = campusNew(110, 204); nw.y = groundAt(nw.x, nw.z); nw.state = 'idle'; nw.h = Math.PI; camYaw = 0;
   sfx.fail(); toast('被保安抓住了', fine > .005 ? `罚款 RM ${fine.toFixed(2)}，警戒解除` : '没钱罚，警告一次，警戒解除', 2800);
 }
 function updateChase(dt){
@@ -350,13 +350,14 @@ function closeShop(){ $('#shop').hidden = true; }
 $('#shopx').addEventListener('click', closeShop);
 $('#garageBtn').addEventListener('click', () => { ac(); $('#shop').hidden ? openShop() : closeShop(); });
 /* showroom turntable on the south lawn */
-const SHOWROOM = [42, 196];
+const SHOWROOM = campusNew(42, 196), SHOWROOM_Y = groundRaw(...SHOWROOM);
 clearArea(SHOWROOM[0], SHOWROOM[1], 10, 10);
 const showCar = (() => {
   const [x, z] = SHOWROOM;
-  const deck = new THREE.Mesh(new THREE.CylinderGeometry(6, 6.3, .35, 48), M('#f1ede4', {roughness:.5})); deck.position.set(x, .17, z); deck.receiveShadow = true; scene.add(deck);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(6.15, .12, 8, 64), goldMat); ring.rotation.x = Math.PI / 2; ring.position.set(x, .36, z); scene.add(ring);
-  const c = makeCar('rr', '#2b2b2e', x, z, 0); cars.splice(cars.indexOf(c), 1); c.root.position.y = .35;
+  const deck = new THREE.Mesh(new THREE.CylinderGeometry(6, 6.3, .35, 48), M('#f1ede4', {roughness:.5})); deck.position.set(x, .17 + SHOWROOM_Y, z); deck.receiveShadow = true; scene.add(deck);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(6.15, .12, 8, 64), goldMat); ring.rotation.x = Math.PI / 2; ring.position.set(x, .36 + SHOWROOM_Y, z); scene.add(ring);
+  const c = makeCar('rr', '#2b2b2e', x, z, 0); cars.splice(cars.indexOf(c), 1); c.root.position.y = .35 + SHOWROOM_Y;
+  for (const g of [deck, ring, c.root]) AZ.lifted.push({g, y:SHOWROOM_Y});
   addCircle(x, z, 6.4); addLabel('XMUM 车行', x, 5.5, z);
   return c;
 })();
@@ -370,6 +371,6 @@ const showCar = (() => {
     if (d.life) for (const k in prog.life) prog.life[k] = +d.life[k] || 0;
     if (typeof d.daily === 'string') prog.daily = d.daily;
     moneyEl.textContent = fmtRM(money); $('#stunt').textContent = stunt.total.toLocaleString();
-    if (d.my && owned.has(d.my)){ const [x, z, h] = spotNear(110, 204, d.my); spawnMine(d.my, x, z, h); }
+    if (d.my && owned.has(d.my)){ const [x, z, h] = spotNear(...campusNew(110, 204), d.my); spawnMine(d.my, x, z, h); }
   } catch(e){}
 })();

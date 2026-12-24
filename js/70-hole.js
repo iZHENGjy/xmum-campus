@@ -62,7 +62,7 @@ const hole = HOLES[0];
 const HS = {on:false, t:0, total:1, nextT:0, cd:0, cdN:0, camD:40, lx:0, lz:0, puT:0, tick:0, late:false, place:1, ate:{}, biggest:null, died:0, npcN:0};
 const eats = [], falling = [];
 let gulpT = 0;
-const HOLE_BOUND = {x0:-595, x1:595, z0:-270, z1:258};
+const HOLE_BOUND = {x0:-590, x1:555, z0:-385, z1:252};
 const holeLive = () => HS.on && HS.cd <= 0;
 const holeLate = () => HS.t < 60;
 const holeInLake = (x, z) => lakes.some(L => inPoly(x, z, L));
@@ -187,8 +187,8 @@ function holePlacePU(near){
   for (let k = 0; k < 40; k++){
     let x, z;
     if (near){ const a = rnd() * Math.PI * 2, d = 40 + rnd() * 110; x = hole.x + Math.cos(a) * d; z = hole.z + Math.sin(a) * d; }
-    else { x = -560 + rnd() * 1120; z = -245 + rnd() * 480; }
-    if (x < -565 || x > 565 || z < -248 || z > 236 || holeInLake(x, z) || hitsBuilding(x, z, 3)) continue;
+    else { x = -560 + rnd() * 1090; z = -365 + rnd() * 600; }
+    if (x < -565 || x > 535 || z < -368 || z > 236 || holeInLake(x, z) || hitsBuilding(x, z, 3)) continue;
     if (HOLES.some(h => h.alive && Math.hypot(h.x - x, h.z - z) < h.r + 20)) continue;
     if (holePUs.some(p => p.on && Math.hypot(p.x - x, p.z - z) < 60)) continue;
     return [x, z];
@@ -288,7 +288,7 @@ const holeArea = h => Math.PI * Math.pow(2.5 + .55 * Math.pow(h.mass, .4), 2);
 /* a random open spot (not in the lake, not next to another hole); Math.random, not the seeded world rnd(), so every round and every respawn differs */
 function placeHole(h){
   for (let k = 0; k < 80; k++){
-    const x = -520 + Math.random() * 1040, z = -240 + Math.random() * 470;
+    const x = -520 + Math.random() * 1030, z = -350 + Math.random() * 570;
     if (holeInLake(x, z)) continue;
     if (HOLES.some(o => o !== h && o.alive && Math.hypot(o.x - x, o.z - z) < 140 + o.r)) continue;
     h.x = x; h.z = z; return;

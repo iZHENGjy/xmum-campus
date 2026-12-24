@@ -1,16 +1,10 @@
 /* XMUM 校园漫游 · 湖边：芙蓉湖的真实岸线、芙蓉桥、音乐岛（水上音乐厅）和草坪看台、LY3 食堂、XMUM 绿篱字、湖边的树。
    形状和尺寸来自 OpenStreetMap（© OpenStreetMap contributors, ODbL），样子对照学校官方全景。这里只有数据和函数，由 js/10-world.js 按顺序调用；
-   lakeSwap() 在 js/42-gate.js 里调用：树和灯撒完以后，才把湖从旧形状换成真实形状（撒的时候仍按旧湖，别处的树一棵都不动）。 */
+   lakeSwap() 在 js/42-gate.js 里调用：树和灯撒完以后，清掉水里和岸边的，再种岸边的植物。 */
 'use strict';
 const LK = (() => {
-  /* the shore line in world metres, clockwise from the west cove of the south lake. North of z = -80 it is squeezed so that the lake road keeps its place */
-  const RAW = [[136.4,-7.2],[138.3,-17],[136.3,-24.5],[127.4,-25.6],[127.4,-30.4],[133.3,-33.9],[134.5,-38.1],[138.9,-41.5],[149.2,-44.8],[173.8,-49.8],[182.8,-55.6],[183.1,-63.9],
-    [177.8,-70.8],[167.1,-76.5],[157.8,-78.9],[148.6,-80.5],[134.1,-79.7],[117.4,-76.6],[99.6,-71.8],[82.3,-69.8],[57.7,-69.2],[48.8,-70.7],[41.7,-74],[37,-80],[34.6,-88],[33.6,-96],[34,-105],[36,-112],
-    [44.5,-112.7],[65.3,-109.8],[80.1,-109.6],[96.4,-113.4],[106.7,-116.7],[119.1,-122.8],[131.8,-126.1],[142.6,-125],[151.7,-122.3],[162,-119.7],[171,-113.9],[188.2,-95],[195.6,-90.5],[207.2,-85.5],
-    [217.6,-83.2],[237.4,-82.9],[263.1,-83.8],[274.9,-82.3],[284.7,-79.8],[293.4,-75.7],[297.9,-70.5],[300.7,-65.4],[301.9,-60.2],[301.7,-41.4],[305.1,-35.2],[311.4,-28.7],[319.5,-23.2],[329.2,-17.2],[334,-12.5],
-    [338,-1],[340.3,9.3],[340.3,13.5],[338.2,19.7],[331.6,24.4],[321.6,25.2],[312.5,23.3],[304.8,19.1],[297.1,14.3],[289.2,12],[279.3,10.5],[269.7,12],[253.3,15.9],[242.5,17.3],[232.6,16.8],[221,13.2],[211,10.1],
-    [196.7,10.2],[179.6,9.4],[167.1,6.9],[155.8,3.7],[146.9,.5],[140.2,-2.9]];
-  const pts = RAW.map(([x, z]) => [x, z < -80 ? -80 + (z + 80) * .42 : z]), N = pts.length, shore = [];
+  /* the real shore line, in world metres (js/08-campus-data.js) */
+  const pts = CG.lake, N = pts.length, shore = [];
   /* rounded through the points (Catmull–Rom), about 2 m between samples */
   for (let i = 0; i < N; i++){
     const a = pts[(i + N - 1) % N], b = pts[i], c = pts[(i + 1) % N], d = pts[(i + 2) % N], n = Math.max(1, Math.round(Math.hypot(c[0] - b[0], c[1] - b[1]) / 2));
@@ -19,19 +13,21 @@ const LK = (() => {
   /* outward normals (the line runs clockwise seen from above) */
   const M = shore.length; let area = 0; for (let i = 0; i < M; i++){ const p = shore[i], q = shore[(i + 1) % M]; area += p[0] * q[1] - q[0] * p[1]; }
   const sg = area > 0 ? 1 : -1, nrm = shore.map((_, i) => { const p = shore[(i + M - 1) % M], q = shore[(i + 1) % M], dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz) || 1; return [dz / l * sg, -dx / l * sg]; });
-  return {shore, nrm, IS:{x:29, z:-86.6, r:12.6, T0:17.5, T1:33.5, A0:1.88, A1:3.66, rise:1.7}, LY3:{x:57, z:-197.4, w:56, d:62, rot:-7.7 * Math.PI / -180}, paths:[], old:{lakes:[], rims:[]}};
+  return {shore, nrm, IS:{x:26.8, z:-162.1, r:12.6, T0:17.5, T1:33.5, A0:1.88, A1:3.66, rise:1.7}, LY3:{x:60, z:-292.9, w:56, d:62, rot:-7.7 * Math.PI / -180}, paths:[]};
 })();
 /* 芙蓉桥: a long, straight, flat footbridge with a dark timber deck and dark railings, from the point between the two halves of the lake to the north bank (cars fit too).
    (nx, nz): across the deck, toward the south lake */
 const FUR = (() => {
-  const A = [171.6, -59.6], B = [209, -88.2], L = Math.hypot(B[0] - A[0], B[1] - A[1]), dx = (B[0] - A[0]) / L, dz = (B[1] - A[1]) / L;
+  const A = [172, -117], B = [212, -155], L = Math.hypot(B[0] - A[0], B[1] - A[1]), dx = (B[0] - A[0]) / L, dz = (B[1] - A[1]) / L;
   return {ax:A[0], az:A[1], dx, dz, nx:-dz, nz:dx, L, hw:2.7, rise:.75, ry:Math.atan2(-dz, dx)};
 })();
-const furDeck = t => { const u = Math.min(t, 1 - t) * FUR.L, s = Math.max(0, Math.min(1, u / 7)); return .14 + FUR.rise * s * s * (3 - 2 * s); };   /* it rises over the first 7 m at each end, flat between */
+/* height of the deck above the water's base (WATER_Y - .1): from the bank at each end over the first 12 m to a level stretch in the middle */
+const FUR_END = [[FUR.ax, FUR.az], [FUR.ax + FUR.dx * FUR.L, FUR.az + FUR.dz * FUR.L]].map(p => Math.max(.3, campusRaw(p[0], p[1]) - WATER_Y + .16));
+const furDeck = t => { const e = FUR_END[t < .5 ? 0 : 1], s = Math.max(0, Math.min(1, Math.min(t, 1 - t) * FUR.L / 12)); return e + (1.5 - e) * s * s * (3 - 2 * s); };
 /* deck height at a world position, or 0 when it is not on the bridge */
 function bridgeY(x, z){
   const px = x - FUR.ax, pz = z - FUR.az, u = px * FUR.dx + pz * FUR.dz, v = px * FUR.nx + pz * FUR.nz;
-  return u < 0 || u > FUR.L || Math.abs(v) > FUR.hw + .25 ? 0 : furDeck(u / FUR.L);
+  return u < 0 || u > FUR.L || Math.abs(v) > FUR.hw + .25 ? 0 : furDeck(u / FUR.L) + (AZ.flat ? 0 : WATER_Y - .1);
 }
 /* the grass amphitheatre behind 音乐岛: height of the bowl (0 outside it). It rises away from the stage and rolls off at its edges, so the lake race still drives over it */
 LK.reach = (() => {   /* how far the bowl goes in each direction: it stops short of the lake road and the ring path */
@@ -40,31 +36,22 @@ LK.reach = (() => {   /* how far the bowl goes in each direction: it stops short
     if (!t) t = Array.from({length:61}, (_, i) => { const b = IS.A0 + (IS.A1 - IS.A0) * i / 60; let r = IS.T0; while (r < IS.T1 && !LK.paths.some(p => p.bowl !== false && p.near(IS.x + Math.cos(b) * (r + 5), IS.z + Math.sin(b) * (r + 5)) < 0)) r += .5; return r; });
     const k = Math.max(0, Math.min(59.999, (a - IS.A0) / (IS.A1 - IS.A0) * 60)), i = k | 0; return t[i] + (t[i + 1] - t[i]) * (k - i); };
 })();
-function lkTierY(x, z){
-  const {IS} = LK, dx = x - IS.x, dz = z - IS.z; if (dx > 14 || dx < -42 || dz > 42 || dz < -26) return 0;
-  const r = Math.hypot(dx, dz); if (r < IS.T0 || r > IS.T1 + 4) return 0;
-  let a = Math.atan2(dz, dx); if (a < 0) a += Math.PI * 2; if (a < IS.A0 || a > IS.A1) return 0;
-  const R = LK.reach(a), k = IS.rise / (IS.T1 - IS.T0);
-  return Math.max(0, Math.min((r - IS.T0) * k, (R + 4 - r) * .42, (a - IS.A0) * r * .42, (IS.A1 - a) * r * .42));
+/* on the amphitheatre? (its height is the land's own: the ground there really climbs 7 m from the stage) */
+function lkOnTier(x, z){
+  const {IS} = LK, dx = x - IS.x, dz = z - IS.z, r = Math.hypot(dx, dz); if (r < IS.T0 || r > IS.T1 + 4) return false;
+  let a = Math.atan2(dz, dx); if (a < 0) a += Math.PI * 2; return a > IS.A0 && a < IS.A1 && r < LK.reach(a) + 4;
 }
 
 /* ---------- the water, the planted bank, and the old outline that stands in while the scenery is scattered ---------- */
 function lakeBuild(){
-  const n = scene.children.length;
-  LAKE_PX.forEach(px => {
-    const cx = px.reduce((s, p) => s + p[0], 0) / px.length, cy = px.reduce((s, p) => s + p[1], 0) / px.length;
-    const exp = px.map(([x, y]) => { const dx = x - cx, dy = y - cy, l = Math.hypot(dx, dy); return [x + dx / l * 12, y + dy / l * 12]; });
-    lakeRims.push(flatPoly(pxPts(exp), rimMat, .05, true).poly); lakes.push(flatPoly(pxPts(px), waterMat, .1, true).poly);
-  });
-  while (scene.children.length > n){ const m = scene.children[scene.children.length - 1]; scene.remove(m); m.geometry.dispose(); }   /* only their outlines were wanted */
-  LK.old.rims = lakeRims.slice();
+  lakes.push(...lakeHalves()); lakeRims.push(LK.shore.map((p, i) => [p[0] + LK.nrm[i][0] * 3.4, p[1] + LK.nrm[i][1] * 3.4]).filter((_, i) => i % 2 === 0));
   /* no water right under the deck: water is drawn with a strong depth offset (it has to win against the ground just below it) and would cover a low deck from afar */
   for (const h of lakeHalves(FUR.hw - .35)){ const w = flatPoly(h, waterMat, .1, false); w.mesh.userData.info = lakeInfo; pickables.push(w.mesh); }
   { const W = (u, v) => [FUR.ax + FUR.dx * u + FUR.nx * v, .06, FUR.az + FUR.dz * u + FUR.nz * v], g = quadGeo(W(8, -3), W(8, 3), W(FUR.L - 3, 3), W(FUR.L - 3, -3), '#26362f'), m = new THREE.Mesh(g, flatMat('#ffffff', 4, {vertexColors:true, depthWrite:false})); m.renderOrder = 1; scene.add(m); }   /* the shade under the deck: painted before the bridge (renderOrder 2) and never in front of it */
   /* the bank: a strip of dark soil under the shrubs, then grass; its inner edge dips under the water */
   const P2 = [], M = LK.shore.length, at = (i, d, y) => { const p = LK.shore[i % M], q = LK.nrm[i % M]; return [p[0] + q[0] * d, y, p[1] + q[1] * d]; };
-  for (let i = 0; i < M; i++) for (const [a, b, col] of [[-.6, 1.5, i % 3 ? '#4a5230' : '#525a36'], [1.5, 2.5, '#5b7a3a']]){ const g = quadGeo(at(i, a, .075 + (a < 0 ? .05 : 0)), at(i + 1, a, .075 + (a < 0 ? .05 : 0)), at(i + 1, b, .075), at(i, b, .075), col), nn = g.attributes.normal; if (nn.getY(0) < 0){ const p = g.attributes.position, c = p.array.slice(); for (let t = 0; t < 2; t++) for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) p.array[(t * 3 + k) * 3 + j] = c[(t * 3 + 2 - k) * 3 + j]; g.computeVertexNormals(); } P2.push(g); }
-  const bank = new THREE.Mesh(geoMerge(P2), flatMat('#ffffff', 3, {vertexColors:true})); bank.receiveShadow = true; scene.add(bank);
+  for (let i = 0; i < M; i++) for (const [a, b, col] of [[-.6, 1.5, i % 3 ? '#4a5230' : '#525a36'], [1.5, 2.5, '#5b7a3a']]){ const Y = (k, d) => { const p = at(k, d, 0); return d < 0 ? .13 : Math.max(.1, groundRaw(p[0], p[2]) - WATER_Y + .1) + .04; }, g = quadGeo(at(i, a, Y(i, a)), at(i + 1, a, Y(i + 1, a)), at(i + 1, b, Y(i + 1, b)), at(i, b, Y(i, b)), col), nn = g.attributes.normal; if (nn.getY(0) < 0){ const p = g.attributes.position, c = p.array.slice(); for (let t = 0; t < 2; t++) for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) p.array[(t * 3 + k) * 3 + j] = c[(t * 3 + 2 - k) * 3 + j]; g.computeVertexNormals(); } P2.push(g); }
+  const bank = new THREE.Mesh(geoMerge(P2), flatMat('#ffffff', 3, {vertexColors:true})); bank.receiveShadow = true; scene.add(bank); azFlatAs(bank, (x, y) => Math.min(y, .14));
 }
 /* the two halves of the water, either side of the deck: what counts as lake for walking, driving, spawning and the minimap */
 function lakeHalves(w){
@@ -75,16 +62,13 @@ function lakeHalves(w){
   const run = (i0, i1) => { const o = []; for (let i = i0 + 1; i !== (i1 + 1 + M) % M; i = (i + 1) % M) if (Math.abs(side(i)) > w) o.push(S2[i]); return o; };
   return [[cut[0], cut[1]], [cut[1], cut[0]]].map(([i0, i1]) => { const o = run(i0, i1), mid = o[o.length >> 1], s = Math.sign((mid[0] - FUR.ax) * FUR.nx + (mid[1] - FUR.az) * FUR.nz); return o.concat([edge(uOf(i1), s), edge(uOf(i0), s)]); });
 }
-/* called from js/42-gate.js once every tree, lamp and prop is placed: the lake takes its real outline, what stood round the old one goes, the new planting comes */
+/* called from js/42-gate.js once every tree, lamp and prop is placed: what stands in the water or on the shore goes, the planting of the bank comes */
 function lakeSwap(){
-  lakes.length = 0; lakes.push(...lakeHalves());
-  const rim = LK.shore.map((p, i) => [p[0] + LK.nrm[i][0] * 3.4, p[1] + LK.nrm[i][1] * 3.4]).filter((_, i) => i % 2 === 0);
-  lakeRims.length = 0; lakeRims.push(rim);
-  const old = LK.old.rims.flat(), near = (x, z, m) => LK.shore.some(p => Math.abs(p[0] - x) < m && Math.abs(p[1] - z) < m);
+  const near = (x, z, m) => LK.shore.some(p => Math.abs(p[0] - x) < m && Math.abs(p[1] - z) < m);
   for (const set of knockSets) set.spots.forEach((o, i) => {
-    if (o.hidden || o.keep || o.x < -90 || o.x > 380 || o.z < -175 || o.z > 60) return;
+    if (o.hidden || o.keep || o.x < -90 || o.x > 380 || o.z < -250 || o.z > 40) return;
     const tree = set.kind === 'tree';
-    if (lakes.some(L => inPoly(o.x, o.z, L)) || near(o.x, o.z, 2.2) || old.some(p => Math.abs(p[0] - o.x) < .3 && Math.abs(p[1] - o.z) < .3) || bridgeY(o.x, o.z) || lkTierY(o.x, o.z)
+    if (lakes.some(L => inPoly(o.x, o.z, L)) || near(o.x, o.z, 2.2) || bridgeY(o.x, o.z) || lkOnTier(o.x, o.z)
       || LK.paths.some(p => p.lake && p.near(o.x, o.z) < (tree ? 1 : .3)) || lkFront(o.x, o.z) || Math.hypot(o.x - LK.IS.x, o.z - LK.IS.z) < 18){ o.down = true; o.hidden = true; o.s = 0; setKnock(set, i, false, 0, 0); }
   });
   lakePlant();
@@ -116,20 +100,18 @@ function bridgeBuild(){
     for (const s of [-1, 1]){ boxAt(end ? .3 : .12, end ? 1.7 : 1.2, end ? .3 : .12, u, y + (end ? .85 : .6), s * (hw + .1), RAILC);
       if (end){ const p = W3(u, y + 1.86, s * (hw + .1)); lamps.push(new THREE.BoxGeometry(.3, .3, .3).translate(p[0], p[1], p[2])); boxAt(.42, .07, .42, u, y + 2.05, s * (hw + .1), RAILC); } } }
   /* pairs of timber piles, and a brick landing at each end */
-  for (let u = 6; u < L - 3; u += 5.8){ for (const s of [-1, 1]) boxAt(.34, 1.5, .34, u, dk(u) - .85, s * (hw - .5), '#3a302c'); boxAt(.3, .3, hw * 2, u, dk(u) - .3, 0, '#3a302c'); }
-  for (const [u0, e] of [[0, -1], [L, 1]]){ const u1 = u0 + e * 3; both(W3(u0, .145, -hw - .3), W3(u0, .145, hw + .3), W3(u1, .1, hw + .6), W3(u1, .1, -hw - .6), '#8f5848'); }
+  for (let u = 6; u < L - 3; u += 5.8){ for (const s of [-1, 1]) boxAt(.34, dk(u) + .7, .34, u, dk(u) / 2 - .4, s * (hw - .5), '#3a302c'); boxAt(.3, .3, hw * 2, u, dk(u) - .3, 0, '#3a302c'); }
+  for (const [u0, e] of [[0, -1], [L, 1]]){ const u1 = u0 + e * 3; const y0 = dk(u0) + .005, p = W3(u1, 0, 0), y1 = groundRaw(p[0], p[2]) - WATER_Y + .16; both(W3(u0, y0, -hw - .3), W3(u0, y0, hw + .3), W3(u1, y1, hw + .6), W3(u1, y1, -hw - .6), '#8f5848'); }
   const m = new THREE.Mesh(geoMerge(parts), decoMat); m.renderOrder = 2; m.castShadow = m.receiveShadow = true; m.userData.info = info; pickables.push(m); scene.add(m);
   scene.add(new THREE.Mesh(geoMerge(lamps), furLampMat));
-  /* the railings stop people and cars from going over the side; the old bridge's stand in for them while the scenery is scattered */
-  const O = {ax:124.8, az:-48.6, bx:193.2, bz:-71.7}, oL = Math.hypot(O.bx - O.ax, O.bz - O.az), ox = (O.bx - O.ax) / oL, oz = (O.bz - O.az) / oL, st = {cols:[]};
-  for (const s of [-1, 1]){ const c = addBox(ax + dx * L / 2 + nx * s * (hw + .2), az + dz * L / 2 + nz * s * (hw + .2), L / 2, .22, ry); c.dead = true;
-    LATE_COLS.push([c, addBox((O.ax + O.bx) / 2 - oz * s * 3.5, (O.az + O.bz) / 2 + ox * s * 3.5, oL / 2, .22, Math.atan2(-oz, ox)), st]); }
+  /* the railings stop people and cars from going over the side */
+  for (const s of [-1, 1]) addBox(ax + dx * L / 2 + nx * s * (hw + .2), az + dz * L / 2 + nz * s * (hw + .2), L / 2, .22, ry);
   addLabel('芙蓉桥', ax + dx * L / 2, 8, az + dz * L / 2, true);
 }
 
 /* ---------- 音乐岛: the stage on the water under a red-ribbed shell that opens toward the lake, and the grass amphitheatre behind it ---------- */
 function islandBuild(){
-  const {IS} = LK, {x, z, r} = IS, P2 = [], info = {name:'音乐岛', tag:'景观', desc:'湖西端的水上音乐厅，同学叫它「小巨蛋」：红色拱肋、白色顶棚，开口朝着湖。背后是一圈一圈的草坪看台。', spawn:[-3, -66, 0.4]};
+  const {IS} = LK, {x, z, r} = IS, P2 = [], info = {name:'音乐岛', tag:'景观', desc:'湖西端的水上音乐厅，同学叫它「小巨蛋」：红色拱肋、白色顶棚，开口朝着湖。背后是一圈一圈的草坪看台。', spawn:[-4, -138, 0.6]};
   const at = (R, a, y) => [x + Math.cos(a) * R, y, z + Math.sin(a) * R], both = (a, b, c, e, col) => P2.push(quadGeo(a, b, c, e, col), quadGeo(e, c, b, a, col));
   /* the drum: a white skirt with dark openings, a pale rim, the dark stage floor */
   const cyl = (r0, r1, h, y, col) => P2.push(geoTint(new THREE.CylinderGeometry(r0, r1, h, 56).translate(x, y, z).toNonIndexed(), col));
@@ -148,7 +130,7 @@ function islandBuild(){
   for (let j = 2; j < NT - 1; j += 2) for (let i = 0; i < NP; i++) P2.push(geoTint(rodGeo(.09, .09, pt(th(j), ph(i), 1.012), pt(th(j), ph(i + 1), 1.012), 4).toNonIndexed(), '#d2463a'));
   const shell = new THREE.Mesh(geoMerge(skin), new THREE.MeshStandardMaterial({vertexColors:true, roughness:.5, side:THREE.DoubleSide, emissive:'#6b4038', emissiveIntensity:.18})); shell.castShadow = shell.receiveShadow = true; scene.add(shell);
   /* the amphitheatre: the bowl, white kerbs along the tiers, brick stairs running up through it */
-  const Y = (R, a) => { const p = at(R, a, 0); return lkTierY(p[0], p[2]); }, NA = 64, NR = 14, A = i => IS.A0 + (IS.A1 - IS.A0) * i / NA, grass = [];
+  const Y = (R, a) => { const p = at(R, a, 0); return Math.max(0, groundRaw(p[0], p[2]) - WATER_Y + .1); }, NA = 64, NR = 14, A = i => IS.A0 + (IS.A1 - IS.A0) * i / NA, grass = [];
   for (let i = 0; i < NA; i++){ const a0 = A(i), a1 = A(i + 1), R0 = LK.reach(a0) + 4, R1 = LK.reach(a1) + 4;
     for (let k = 0; k < NR; k++){ const f0 = k / NR, f1 = (k + 1) / NR, q = (R, a, f) => { const s = IS.T0 + (R - IS.T0) * f, p = at(s, a, Y(s, a) + .07); return p; }; grass.push(quadGeo(q(R0, a0, f0), q(R1, a1, f0), q(R1, a1, f1), q(R0, a0, f1), (k >> 1) % 2 ? '#5c8f35' : '#55872f')); } }
   for (let R = IS.T0 + 1.5; R < IS.T1; R += 2) for (let i = 0; i < NA; i++){ const a0 = A(i), a1 = A(i + 1); if (R > LK.reach(a0) || R > LK.reach(a1)) continue;
@@ -156,10 +138,10 @@ function islandBuild(){
   for (const k of [.17, .4, .63, .86]){ const a = IS.A0 + (IS.A1 - IS.A0) * k, R9 = LK.reach(a) + 2.5; for (let R = IS.T0 - 2; R < R9; R += .8){ const w = 1.1 / R, y = Y(R + .4, a) + .3; both(at(R, a - w, y), at(R + .76, a - w, y), at(R + .76, a + w, y), at(R, a + w, y), ((R / .8) | 0) % 2 ? '#a9604a' : '#9c5743'); } }
   const gm = new THREE.Mesh(geoMerge(grass), new THREE.MeshStandardMaterial({vertexColors:true, roughness:1, side:THREE.DoubleSide})); gm.receiveShadow = true; scene.add(gm);
   /* pale paving between the stage and the first tier */
-  for (let i = 0; i < 40; i++){ const a0 = IS.A0 - .25 + (IS.A1 - IS.A0 + .5) * i / 40, a1 = IS.A0 - .25 + (IS.A1 - IS.A0 + .5) * (i + 1) / 40; both(at(r, a0, .09), at(IS.T0, a0, .09), at(IS.T0, a1, .09), at(r, a1, .09), i % 2 ? '#c9c4b8' : '#c1bcb0'); }
+  for (let i = 0; i < 40; i++){ const a0 = IS.A0 - .25 + (IS.A1 - IS.A0 + .5) * i / 40, a1 = IS.A0 - .25 + (IS.A1 - IS.A0 + .5) * (i + 1) / 40; for (let k = 0; k < 3; k++){ const q0 = r + (IS.T0 - r) * k / 3, q1 = r + (IS.T0 - r) * (k + 1) / 3, h = (R, a) => at(R, a, Y(R, a) + .09); both(h(q0, a0), h(q1, a0), h(q1, a1), h(q0, a1), i % 2 ? '#c9c4b8' : '#c1bcb0'); } }
   const m = new THREE.Mesh(geoMerge(P2), decoMat); m.castShadow = m.receiveShadow = true; scene.add(m);
   [m, shell, gm].forEach(o => { o.userData.info = info; pickables.push(o); });
-  const [ox, oz] = P(1015, 295), c = addCircle(x, z, r + .5); c.dead = true; LATE_COLS.push([c, addCircle(ox, oz, 15.5), curStruct]);
+  addCircle(x, z, r + .5);
   addFp({t:1, x, z, r:r + .4}); addLabel('音乐岛', x, 14, z, true);
 }
 
@@ -202,8 +184,7 @@ function ly3Build(){
   const pq = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.1), plaqueMat('LY3 食堂')); pq.position.set(0, 5.6, hd + .62); g.add(pq); parts.push(pq);
   parts.forEach(m => { m.userData.info = o; pickables.push(m); });
   infos.push(o); Object.assign(o, {wx:x, wz:z, wd:w, wrot:rot, _reg:true});
-  const c = addBox(x, z, hw - .2, hd - .2, rot); c.dead = true; LATE_COLS.push([c, addBox(x, z, S(105) / 2 + .7, S(115) / 2 + .7, 0), st]);
-  LATE_COLS.push([null, addBox(x, z + S(115) / 2 + 1, Math.max(10, S(105) * .26) / 2 + .5, 3, 0), st]);
+  const c = addBox(x, z, hw - .2, hd - .2, rot); c.dead = true; LATE_COLS.push([c, undefined, st]);
   addFp({t:0, x, z, w, d, rot}); addLabel(o.name, x, 30, z);
   curStruct = prev;
 }
@@ -231,17 +212,19 @@ function xmumBuild(){
   for (const s of [-1, 1]){ for (let k = 0; k < 8; k++) box(3.6, .9 + rr() * .25, 2.3, s * 24.8, .5, F + 20.6 + k * 2.25, ['#4d6b34', '#5c7a3c', '#496432'][(rr() * 3) | 0]);
     for (let k = 0; k < 20; k++) box(3, .05, .3, s * 29.3, .09, F + 19.6 + k * .95, '#d6b3a4'); box(.3, .16, 19.7, s * 32.1, .08, F + 28.6, '#cfc9bd'); }
   box(64.4, .16, .3, 0, .08, F + 38.6, '#cfc9bd');
-  const fm = new THREE.Mesh(geoMerge(flat), regWet(flatMat('#ffffff', 2, {vertexColors:true}), .4)); fm.receiveShadow = true; scene.add(fm);
-  const hm = new THREE.Mesh(geoMerge(H2), decoMat); hm.castShadow = hm.receiveShadow = true; scene.add(hm);
-  { const q = lkLoc(0, F + 18.1), c = addBox(q[0], q[1], 28.9, .7, L.rot); c.dead = true; LATE_COLS.push([c, undefined, {cols:[]}]); }
+  /* the real roads pass 34 m either side and 38 m south of the hall's front: the whole square is drawn in to the room between their kerbs */
+  const SX = .855, SZ = .86, o = lkLoc(0, F), fitIn = new THREE.Matrix4().makeTranslation(o[0], 0, o[1]).multiply(new THREE.Matrix4().makeRotationY(L.rot)).multiply(new THREE.Matrix4().makeScale(SX, 1, SZ)).multiply(new THREE.Matrix4().makeRotationY(-L.rot)).multiply(new THREE.Matrix4().makeTranslation(-o[0], 0, -o[1]));
+  const fm = new THREE.Mesh(geoMerge(flat).applyMatrix4(fitIn), regWet(flatMat('#ffffff', 2, {vertexColors:true}), .4)); fm.receiveShadow = true; scene.add(fm);
+  const hm = new THREE.Mesh(geoMerge(H2).applyMatrix4(fitIn), decoMat); hm.castShadow = hm.receiveShadow = true; scene.add(hm);
+  { const q = lkLoc(0, F + 18.1 * SZ), c = addBox(q[0], q[1], 28.9 * SX, .7, L.rot); c.dead = true; LATE_COLS.push([c, undefined, {cols:[]}]); }
 }
 
 /* ---------- planting: willowy shrubs along the water, big trees behind them, date palms on the park lawn, lamps along the brick paths ---------- */
 function lakePlant(){
   const rr = mkRng(41077), {shore, nrm, IS} = LK, bush = [], tree = [], palm = [], lamps = [], NP = shore.length;
-  /* kept open: the lake race's line, the swing and its landing lawn, the picnic lawn, the trick ramp's lane, the pavilions, the pickup and viewing spots */
-  const LINES = [[[12, -111], [18, -65], 5], [[18, -65], [72, -55], 5], [[72, -55], [96, -14], 5], [[83, 11], [150, -10], 5]], SPOTS = [[-26, -58, 13], [-3, -56, 13], [-3, -66, 6], [57, -122, 9], [228, 34, 6], [316, 29, 8], [224, -96, 8], [30, -122, 4], [117, 32, 4]];
-  const ok = (x, z, r, road) => !hitsBuilding(x, z, r) && !lakes.some(L => inPoly(x, z, L)) && !LK.paths.some(p => p.near(x, z) < (road == null ? r : road)) && !LINES.some(l => segDist(x, z, l[0], l[1]) < l[2]) && !SPOTS.some(s => Math.hypot(x - s[0], z - s[1]) < s[2]) && !lkTierY(x, z) && !lkFront(x, z) && Math.hypot(x - IS.x, z - IS.z) > 19 && !AZ.part(x, z);
+  /* kept open: the swing and its landing lawn, the picnic lawn, the pavilions, the check-in and viewing spots */
+  const SPOTS = [[-26, -58, 13], [-3, -56, 13], [57, -122, 9], [228, 34, 6]].map(([x, z, r]) => [...campusNew(x, z), r]).concat([[-4, -138, 7], [6, -143, 7], [236, 8, 6]], AZ_PAVS.map(p => [...CF.A.to(p[0], p[1]), 8]));
+  const ok = (x, z, r, road) => !hitsBuilding(x, z, r) && !lakes.some(L => inPoly(x, z, L)) && !LK.paths.some(p => p.near(x, z) < (road == null ? r : road)) && !SPOTS.some(s => Math.hypot(x - s[0], z - s[1]) < s[2]) && !lkOnTier(x, z) && !lkFront(x, z) && Math.hypot(x - IS.x, z - IS.z) > 19 && !AZ.cover(...CF.A.from(x, z)) && inPoly(x, z, CG.edge);
   const furEnd = (x, z) => Math.min(Math.hypot(x - FUR.ax, z - FUR.az), Math.hypot(x - FUR.ax - FUR.dx * FUR.L, z - FUR.az - FUR.dz * FUR.L));
   for (let i = 0; i < NP; i++){
     const open = Math.sin(i * .071 + 1.3) + Math.sin(i * .19) * .6 > 1.15;   /* here and there a gap to see the water through */
@@ -251,10 +234,10 @@ function lakePlant(){
   }
   const far = (list, x, z, r) => !list.some(o => Math.hypot(o.x - x, o.z - z) < r);
   const grow = (list, n, box, r, s, test) => { for (let k = 0, t = 0; k < n && t < n * 40; t++){ const x = box[0] + rr() * (box[2] - box[0]), z = box[1] + rr() * (box[3] - box[1]); if ((test && !test(x, z)) || !ok(x, z, r) || !far(tree, x, z, 5.2) || !far(palm, x, z, 3.6) || furEnd(x, z) < 10) continue; list.push({x, z, r:rr() * 6.28, s:s * (.85 + rr() * .35), keep:true}); k++; } };
-  grow(palm, 26, [18, -44, 62, -14], 1.2, 1); grow(palm, 12, [-10, -106, 6, -96], 1, .95);
-  grow(tree, 34, [-75, -45, 92, 4], 2.2, 1.15); grow(tree, 26, [58, -66, 182, -34], 2, 1.1); grow(tree, 16, [104, -36, 134, 0], 2, 1.1);
-  grow(tree, 34, [214, -104, 356, -40], 2, 1.05); grow(tree, 22, [96, -170, 300, -117], 2.4, 1.1); grow(tree, 14, [-60, -106, -16, -70], 2, 1.1);
-  for (const p of LK.paths) if (p.lake) for (let i = 0, s = 7; i < p.p.length - 1; i++){ const [ax, az] = p.p[i], [bx, bz] = p.p[i + 1], l = Math.hypot(bx - ax, bz - az); for (; s < l; s += 21){ const o = p.w / 2 + 1, x = ax + (bx - ax) * s / l - (bz - az) / l * o, z = az + (bz - az) * s / l + (bx - ax) / l * o; if (ok(x, z, .4, .5) && !AZ.raw(x, z)) lamps.push({x, z, r:0, s:1, keep:true}); } s -= l; }
+  grow(palm, 26, [20, -118, 96, -70], 1.2, 1); grow(palm, 14, [-20, -205, 24, -178], 1, .95);
+  grow(tree, 44, [-75, -130, 122, -20], 2.2, 1.15); grow(tree, 22, [40, -128, 190, -60], 2, 1.1); grow(tree, 18, [120, -90, 250, 8], 2, 1.1);
+  grow(tree, 34, [190, -200, 362, -120], 2, 1.05); grow(tree, 26, [20, -226, 230, -186], 2.4, 1.1); grow(tree, 16, [-66, -200, -14, -140], 2, 1.1);
+  for (const p of LK.paths) if (p.lake) for (let i = 0, s = 7; i < p.p.length - 1; i++){ const [ax, az] = p.p[i], [bx, bz] = p.p[i + 1], l = Math.hypot(bx - ax, bz - az); for (; s < l; s += 21){ const o = p.w / 2 + 1, x = ax + (bx - ax) * s / l - (bz - az) / l * o, z = az + (bz - az) * s / l + (bx - ax) / l * o; if (ok(x, z, .4, .5)) lamps.push({x, z, r:0, s:1, keep:true}); } s -= l; }
   /* the shrub: three soft lumps, grey-green like the willows on the real bank */
   const lump = n => { const g = geoMerge([[0, .95, 0, 1.25], [.85, .7, .35, .9], [-.7, .75, -.4, .95]].map(([x, y, z, s]) => new THREE.IcosahedronGeometry(s, n).scale(1, .95, 1).translate(x, y, z))), p = g.attributes.position, c = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++){ const v = .55 + .32 * Math.min(1, p.getY(i) / 1.9); c[i * 3] = v; c[i * 3 + 1] = v; c[i * 3 + 2] = v; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.computeVertexNormals(); return g; };
