@@ -886,14 +886,26 @@ function updatePeds(dt){
   for (const k in P) P[k].instanceMatrix.needsUpdate = true;
 }
 
+/* black-hole mode: the campus is laid flat, so the land round it must come down to meet it (it carries on at the height of the border otherwise: a step at the edge, trees standing in the air).
+   TG.hills / TG.low: the height grid as built, and one that eases to 0 over the last 130 m before the campus; the verges of the outside roads stay as they are */
+function outFlat(flat){
+  if (!TG.low){ const {nx, nz, C, x0, z0} = TG, L = TG.low = (TG.hills = TG.Y).slice(); OUT.mesh = []; OUT.sets = [];
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++){ const k = j * nx + i, x = x0 + i * C, z = z0 + j * C; if (inCampus(x, z)) L[k] = -.06; else if (L[k] > 0){ const d = Math.max(CG.x0 - x, x - CG.x1, CG.z0 - z, z - CG.z1, 0); if (d < 130) L[k] = (L[k] + .06) * (1 - (1 - smooth01(12, 130, d)) * (1 - (TG.RD[k] < 1e8 ? TG.RW[k] : 0))) - .06; } }
+    for (const m of TG.meshes){ if (m === TG.campusMesh) continue; const attr = m.geometry.attributes.position, lift = attr.array.slice(), low = lift.slice(); let ch = false; for (let i = 0; i < low.length; i += 3){ const k = Math.round((low[i + 2] - z0) / C) * nx + Math.round((low[i] - x0) / C), y = low[i + 1] + L[k] - TG.hills[k]; if (y !== low[i + 1]){ low[i + 1] = y; ch = true; } } if (ch) OUT.mesh.push([attr, lift, low]); }
+    const at = (Y, x, z) => { TG.Y = Y; return terrainY(x, z); }; for (const set of OUT_SETS) set.spots.forEach((o, i) => { const d = at(L, o.x, o.z) - at(TG.hills, o.x, o.z); if (d < -.02) OUT.sets.push([set, i, o, o.y || 0, (o.y || 0) + d]); }); }
+  TG.Y = flat ? TG.low : TG.hills;
+  for (const [attr, lift, low] of OUT.mesh){ attr.array.set(flat ? low : lift); attr.needsUpdate = true; }
+  for (const [set, i, o, y, low] of OUT.sets){ o.y = flat ? low : y; setKnock(set, i, !!o.down, 0, o.down ? 1 : 0); }
+}
+
 /* ---------- per frame (called from the main loop) ---------- */
 function updateOutskirts(dt, T){
   if (!OUT.ready) outInit();
   /* black-hole mode plays on a flat campus: hide the forest hills and stand their trees back on the ground; outside props get stood up again */
   const flat = mode === 'hole';
   if (flat !== TG.flat){
-    TG.flat = flat; if (TG.campusMesh) TG.campusMesh.visible = !flat;
-    for (const [set, i, o] of OUT.lift){ o.y = flat ? 0 : o.ty; if (!o.hidden && !o.down) setKnock(set, i, false, 0, 0); }
+    TG.flat = flat; outFlat(flat); if (TG.campusMesh) TG.campusMesh.visible = !flat;
+    for (const [set, i, o] of OUT.lift){ o.y = flat ? terrainY(o.x, o.z) : o.ty; if (!o.hidden && !o.down) setKnock(set, i, false, 0, 0); }
     for (const set of OUT_SETS) set.spots.forEach((o, i) => { if (o.down){ o.down = false; setKnock(set, i, false, 0, 0); } });
   }
   townMat.emissiveIntensity = Math.max(cur.win, wx.rain * .6);
