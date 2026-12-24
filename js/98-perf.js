@@ -314,6 +314,7 @@
     const index = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
     let vo = 0, io = 0;
     for (const e of list){
+      e.i0 = io; e.ic = (e.o.geometry.index || e.o.geometry.attributes.position).count; e.ix = null;
       const o = e.o, g = o.geometry, mw = o.matrixWorld, n = g.attributes.position.count, flip = mw.determinant() < 0;
       _nm.getNormalMatrix(mw);
       for (const k of names){
@@ -341,8 +342,18 @@
   }
   function breakBatch(B){
     scene.remove(B.mesh); B.mesh.geometry.dispose(); batches.delete(B.key);
-    for (const e of B.list){ e.b = null; e.stable = 0; e.snap = null; if (e.o.layers.mask === M_PARK) e.o.layers.mask = M0; e.hid = false; }
+    for (const e of B.list){ e.b = null; e.ix = null; e.stable = 0; e.snap = null; if (e.o.layers.mask === M_PARK) e.o.layers.mask = M0; e.hid = false; }
   }
+  /* 巨型奶娃（js/72-giant.js）把一整栋楼换成碎块时用：楼照旧用 visible = false 藏起来，合批里属于它的三角形压成空的，不拆批；还原时填回去 */
+  function hideGroups(groups, on){
+    const G = new Set(groups), touched = new Set();
+    for (const e of meshes){
+      if (!G.has(rootOf(e.o)) || !!e.masked === on) continue; e.masked = on; if (!e.b) continue;
+      const at = e.b.mesh.geometry.index, a = at.array; if (on){ e.ix = a.slice(e.i0, e.i0 + e.ic); a.fill(0, e.i0, e.i0 + e.ic); } else if (e.ix){ a.set(e.ix, e.i0); e.ix = null; } touched.add(at);
+    }
+    for (const at of touched) at.needsUpdate = true;
+  }
+  window.XPerfHide = hideGroups;
   /* 每帧：成员有变化就拆；整批按大小档的距离和阴影规则决定画不画、投不投影 */
   function runBatches(t){
     const pxK = st.pxK / t.px, cx = st.cx, cy = st.cy, cz = st.cz, sx = st.sx, sz = st.sz;
@@ -350,7 +361,7 @@
     for (const B of Array.from(batches.values())){
       let bad = false;
       for (const e of B.list){
-        const o = e.o, why = o.layers.mask !== M_PARK ? 'layer' : !o.parent ? 'removed' : o.material !== B.mesh.material ? 'material' : o.geometry !== e.g ? 'geometry' : !visChain(o) ? 'hidden' : !sameMW(e) ? 'moved' : '';
+        const o = e.o, why = o.layers.mask !== M_PARK ? 'layer' : !o.parent ? 'removed' : o.material !== B.mesh.material ? 'material' : o.geometry !== e.g ? 'geometry' : !e.masked && !visChain(o) ? 'hidden' : !sameMW(e) ? 'moved' : '';
         if (why){
           bad = true; st.brk[why] = (st.brk[why] || 0) + 1;
           /* 黑洞模式里楼会掉下去，回合结束又摆回来，不算；平时动过的（摆姿势的奶娃、转台上的车）整组以后都不合，藏起来过的那个网格也不合 */
