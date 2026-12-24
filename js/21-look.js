@@ -168,7 +168,12 @@ const LOOK = window.LOOK = (() => {
     {
       vec3 laW = lookWorld( vViewPosition ), laN = inverseTransformDirection( geometryNormal, viewMatrix );
       #ifdef LOOK_ROOF
-        float lan = texture2D( lookNoise, laW.xz * 0.013 ).r * 0.5 + texture2D( lookNoise, laW.xz * 0.057 + 0.4 ).r * 0.5, laf = exp( - length( vViewPosition ) * 0.011 );
+        #ifdef LOOK_FINE
+          float lan = texture2D( lookNoise, laW.xz * 0.013 ).r * 0.5 + texture2D( lookNoise, laW.xz * 0.057 + 0.4 ).r * 0.5;
+        #else
+          float lan = texture2D( lookNoise, laW.xz * 0.021 ).r;
+        #endif
+        float laf = exp( - length( vViewPosition ) * 0.011 );
         diffuseColor.rgb *= mix( vec3( 0.74, 0.76, 0.74 ), vec3( 1.10, 1.04, 0.98 ), smoothstep( 0.32, 0.68, lan ) );
         #ifdef USE_MAP
           vec2 lac = floor( vUv * 2.0 ); float lah = fract( sin( dot( lac, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
@@ -177,8 +182,9 @@ const LOOK = window.LOOK = (() => {
       #else
       if ( lookK.z > 0.5 && abs( laN.y ) < 0.5 && length( vViewPosition ) < 140.0 ) {
         float lau = dot( laW.xz, normalize( vec2( - laN.z, laN.x ) ) );
-        float las = texture2D( lookNoise, vec2( lau * 0.093, laW.y * 0.0055 ) ).r * 0.55 + texture2D( lookNoise, vec2( lau * 0.31 + 0.2, laW.y * 0.013 ) ).r * 0.45, lab = texture2D( lookNoise, vec2( lau * 0.011, laW.y * 0.019 + 0.6 ) ).r;
-        diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.80, 0.79, 0.77 ), smoothstep( 0.50, 0.74, las ) * smoothstep( 0.25, 0.6, lab ) * smoothstep( 140.0, 90.0, length( vViewPosition ) ) ) * ( 0.95 + 0.10 * lab );
+        float las = texture2D( lookNoise, vec2( lau * 0.093, laW.y * 0.0055 ) ).r * 0.55 + texture2D( lookNoise, vec2( lau * 0.31 + 0.2, laW.y * 0.013 ) ).r * 0.45;
+        float lab = smoothstep( 2.2, 5.0, laW.y - texture2D( lookMap, ( laW.xz - lookBox.xy ) * lookBox.zw ).a * 64.0 );   /* well above the ground only: steps, kerbs and planters are walls too, a few inches each */
+        diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.80, 0.79, 0.77 ), smoothstep( 0.50, 0.74, las ) * 0.8 * lab * smoothstep( 140.0, 90.0, length( vViewPosition ) ) );
       }
       #endif
     }
@@ -202,7 +208,11 @@ const LOOK = window.LOOK = (() => {
         vec3 lgR = reflect( lgV, lgN ); float lgu = max( lgR.y, 0.0 ), lgq = 1.0 - lgu;
         vec3 lgc3 = mix( lookHor.rgb, lookTop.rgb, 1.0 - lgq * lgq * sqrt( lgq ) );
         lgc3 = mix( lgc3, lookHor.rgb * 1.12 + 0.04, 0.6 * smoothstep( 0.46, 0.70, texture2D( lookNoise, lgR.xz / ( lgu + 0.35 ) * 0.16 + lgW.xz * 0.0012 ).r ) );
-        float lgt = 0.05 + 0.09 * texture2D( lookNoise, vec2( atan( lgR.z, lgR.x ) * 1.6, 0.2 ) ).r;
+        #ifdef LOOK_FINE
+          float lgt = 0.05 + 0.09 * texture2D( lookNoise, vec2( atan( lgR.z, lgR.x ) * 1.6, 0.2 ) ).r;
+        #else
+          float lgt = 0.095;
+        #endif
         lgc3 = mix( mix( vec3( 0.20, 0.26, 0.13 ) * lookLit.rgb, lookHor.rgb, 0.25 ), lgc3, smoothstep( lgt - 0.02, lgt + 0.02, lgR.y ) );
         float lgf = 1.0 - abs( dot( lgV, lgN ) ); lgf = 0.30 + 0.62 * lgf * lgf * lgf;
         gl_FragColor.rgb = mix( gl_FragColor.rgb, lgc3, lgk * lgf );
@@ -227,7 +237,9 @@ const LOOK = window.LOOK = (() => {
           vec2 lwr = vec2( 0.0 );
           #ifdef TONE_MAPPING
             lwr = ( texture2D( lookNoise, lwW.xz * 0.35 + lookTime.x * 0.05 ).rg - 0.5 ) * 0.05 * ( 1.0 - lwp * 0.6 );
-            lwr += lookRings( lwW.xz, lwD );
+            #ifdef LOOK_FINE
+              lwr += lookRings( lwW.xz, lwD );
+            #endif
           #endif
           #ifdef TONE_MAPPING
             vec3 lwm = normalize( vec3( lwr.x, 1.0, lwr.y ) ), lwR = reflect( lwV, lwm ); lwR.y = abs( lwR.y ); float lwf = 1.0 - max( - dot( lwV, lwm ), 0.0 );
@@ -491,9 +503,11 @@ const LOOK = window.LOOK = (() => {
   const tall = o => { const g = o.geometry; if (!g || !g.attributes || !g.attributes.position) return false; if (!g.boundingBox) g.computeBoundingBox(); const im = o.isInstancedMesh && o.instanceMatrix.array; return (g.boundingBox.max.y - g.boundingBox.min.y) * o.matrixWorld.getMaxScaleOnAxis() * (im ? Math.hypot(im[4], im[5], im[6]) : 1) > 7; };
   /* rain streaks are for buildings: never on cars, people or whatever turns up later in the game (they would slide over a moving white body) */
   const house = o => { if (st.marks > 4 || o.isSkinnedMesh || o.isInstancedMesh || !o.geometry.attributes.position) return false; for (let p = o; p; p = p.parent) if (p.userData.xpDyn) return false; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() > 7; };
+  const fine = new Set();   /* 高清 only (LOOK_FINE): drop rings in puddles, the second layer of noise on tiles and glass */
+  XQ.onChange(() => { for (const m of fine) if (!!m.defines.LOOK_FINE !== XQ.tier > 1){ if (XQ.tier > 1) m.defines.LOOK_FINE = 1; else delete m.defines.LOOK_FINE; m.needsUpdate = true; } });
   function mark(){
     st.marks = (st.marks || 0) + 1;
-    const def = (m, n, v) => { if (m.defines && m.defines[n]) return; m.defines = m.defines || {}; m.defines[n] = v || 1; m.needsUpdate = true; };
+    const def = (m, n, v) => { if (m.defines && m.defines[n]) return; m.defines = m.defines || {}; m.defines[n] = v || 1; m.needsUpdate = true; if (n === 'LOOK_HARD' || n === 'LOOK_ROOF' || n === 'LOOK_GLASS'){ fine.add(m); if (XQ.tier > 1) m.defines.LOOK_FINE = 1; } };
     scene.traverse(o => { if (!o.material || seen.has(o)) return; seen.add(o); for (const m of [].concat(o.material)){ if (groundish(m)){ def(m, 'LOOK_GROUND'); if (!grassy(m) && m !== waterMat) def(m, 'LOOK_HARD'); } else if (m.isMeshStandardMaterial && !m.transparent){ if (m.map === tileTex) def(m, 'LOOK_ROOF'); if (GLASS.has(m)) def(m, 'LOOK_GLASS', 2); if (tall(o) || (m.color.r + m.color.g + m.color.b > 1.5 && house(o))){ def(m, 'LOOK_WALL'); if (m.map && m.map !== tileTex) def(m, 'LOOK_GLASS'); } } } });
     for (const m of wallMats){ def(m, 'LOOK_WALL'); def(m, 'LOOK_GLASS'); }
     /* added light fades with the fog. Light columns show the way, so they keep a third of their strength */
