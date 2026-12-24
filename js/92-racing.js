@@ -65,7 +65,7 @@ const rcEvery = (pts, n) => pts.filter((_, i) => i % n === 0 || i === pts.length
 const RC_TRACKS = [
   /* the outer ring road; at the south-west and south-east corners it slips round the ends of the south fence (the road itself runs into it there) */
   {id:'campus', name:'校园环线', icon:'🏫', color:'#4aa3ff', laps:1, w:10, closed:true,
-    desc:'沿着真实的 Jalan Sunsuria 和 Persiaran Sunsuria 绕校园外圈跑一整圈，有上坡有下坡，过三个环岛。路上停着的车开赛前会挪到路边。',
+    desc:'沿着真实的 Jalan Sunsuria 和 Persiaran Sunsuria 绕校园外圈跑一整圈，有上坡有下坡，过西南、西北、东北三个环岛，东南角是普通弯道。路上停着的车开赛前会挪到路边。',
     pts:CAMPUS_RING},   /* the real ring road (js/08-campus.js); third step: new records for it */
   {id:'bell', name:'Bell 街区街道赛', icon:'🏙️', color:'#ff5fa2', laps:3, w:6, closed:true,
     desc:'绕 Bell Avenue 店屋跑三圈：前巷、Bell Suites、后巷，窄路急弯，小心路边的人。',

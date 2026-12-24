@@ -182,7 +182,7 @@ function azBuildIn(){
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
     const gm = regWet(M('#ffffff', {vertexColors:true, roughness:.92}), .55); gfxDetail(gm, gfxTex.grass, 1 / 3.2, 1 / 47, 1); gfxDefine(gm, 'XQ_DETAIL', XQ.cfg.detail);   /* the same blades and patches as the lawns round it (js/18-gfx.js) */
-    const m = new THREE.Mesh(g, gm); m.receiveShadow = true; scene.add(m); AZ.meshes.push(m);
+    const m = new THREE.Mesh(g, gm); m.receiveShadow = true; m.renderOrder = 5; scene.add(m); AZ.meshes.push(m);
   }
   /* q: a quad turned to face `dir` (whatever order its corners come in) */
   const P2 = [], lamps = [], q = (a, b, c, e, col, dir) => {

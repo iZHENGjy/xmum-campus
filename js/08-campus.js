@@ -169,7 +169,8 @@ const campusCull = (() => {
     }
     if (!again) return; campusBatches.dirty = false;
     for (const c of campusLods.values()) c.on = c.near;
-    for (const {geo, parts} of campusBatches){ const a = geo.index.array; let n = 0; for (const p of parts) if (p.cell.on){ const l = p.cell.far ? p.far : p.near; a.set(l, n); n += l.length; }
+    const px = cam.matrixWorld.elements[12], pz = cam.matrixWorld.elements[14]; for (const c of campusLods.values()) c.d = Math.hypot(c.x0 + CAMPUS_CELL / 2 - px, c.z0 + CAMPUS_CELL / 2 - pz);
+    for (const {geo, parts} of campusBatches){ parts.sort((p, q) => p.cell.d - q.cell.d); const a = geo.index.array; let n = 0; for (const p of parts) if (p.cell.on){ const l = p.cell.far ? p.far : p.near; a.set(l, n); n += l.length; }
       geo.setDrawRange(0, n); geo.index.updateRange.offset = 0; geo.index.updateRange.count = n || 1; geo.index.needsUpdate = true; }
   };
 })();
