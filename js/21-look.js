@@ -23,7 +23,7 @@ const LOOK = window.LOOK = (() => {
     lookFlood:{value:v4(1, .8, .56, 1)}, lookLamp:{value:v4(1, .74, .42, 1)}
   };
   Object.assign(THREE.ShaderLib.physical.uniforms, U);
-  const k = {ao:.7, lamp:1.3, flood:1.2, haze:.55};
+  const k = {ao:.7, lamp:.95, flood:1.05, haze:.55};
 
   /* ---------- shader chunks ---------- */
   const C = THREE.ShaderChunk;
@@ -59,6 +59,9 @@ const LOOK = window.LOOK = (() => {
     #else
       #define LOOK_FLAT 1
     #endif`;
+  /* 流畅 pays for the map lookup with work nobody can see there: the highlight on rough ground and walls */
+  C.lights_physical_pars_fragment = C.lights_physical_pars_fragment.replace(/#ifdef USE_SHEEN\s+reflectedLight\.directSpecular/, m => m.replace('#ifdef USE_SHEEN', `#if !defined( TONE_MAPPING ) && ( defined( LOOK_GROUND ) || defined( LOOK_WALL ) )
+    #elif defined( USE_SHEEN )`));
   /* fog: a thin haze that starts near, warm toward the sun; run through the same tone curve as the sky so the two meet at the horizon */
   C.fog_fragment = `
     #ifdef USE_FOG
@@ -68,7 +71,7 @@ const LOOK = window.LOOK = (() => {
         fogFactor = max( fogFactor, 0.8 * ( 1.0 - exp( - fogDepth * 0.8 / fogFar ) ) );
         #if defined( STANDARD ) && NUM_DIR_LIGHTS > 0
           float lkS = max( dot( - normalize( vViewPosition ), directionalLights[ 0 ].direction ), 0.0 );
-          lkFog += directionalLights[ 0 ].color * ( 0.10 * lkS * lkS * lkS * lkS );
+          lkFog += directionalLights[ 0 ].color * ( 0.055 * lkS * lkS * lkS * lkS );
         #endif
         lkFog = toneMapping( lkFog );
       #endif
@@ -136,13 +139,13 @@ const LOOK = window.LOOK = (() => {
   sky.material.fragmentShader = `
     uniform vec3 top, hor, sunCol, sunDir, cCol; uniform float glow, cDrift, low; uniform vec4 cK; uniform sampler2D cPic, cNoise; varying vec3 vDir;
     void main(){
-      vec3 d = normalize(vDir); float h = max(d.y, 0.0), k = 1.0 - pow(1.0 - h, 2.6);
+      vec3 d = normalize(vDir); float h = max(d.y, 0.0), q1 = 1.0 - h, k = 1.0 - q1 * q1 * sqrt(q1);
       float s = max(dot(d, sunDir), 0.0), s2 = s * s, s4 = s2 * s2, s8 = s4 * s4, up = smoothstep(-0.06, 0.04, d.y);
       vec3 c = mix(hor, top, k);
       /* low sun: a warm band along the horizon on its side, a cooler violet one opposite */
-      float side = dot(normalize(d.xz + 1e-5), normalize(sunDir.xz + 1e-5)) * 0.5 + 0.5, band = exp(-h * 5.0);
-      c += low * band * (sunCol * side * side * 0.30 - vec3(0.10, 0.07, 0.0) * (1.0 - side));
-      c += sunCol * glow * (s4 * 0.10 + pow(s8, 7.0) * 0.26) * up;
+      float band = 0.0; if (low > 0.01){ float side = dot(normalize(d.xz + 1e-5), normalize(sunDir.xz + 1e-5)) * 0.5 + 0.5; band = exp(-h * 5.0);
+      c += low * band * (sunCol * side * side * side * 0.30 - vec3(0.10, 0.07, 0.0) * (1.0 - side)); }
+      c += sunCol * glow * (s4 * 0.05 + low * s8 * s8 * 0.16 * band + s8 * s8 * s8 * s8 * s8 * s8 * s8 * 0.26) * up;
       float disc = smoothstep(0.99955, 0.99975, s) * step(0.5, glow);
       /* high thin cloud: streaks on a flat ceiling */
       #ifdef HQ
@@ -152,9 +155,9 @@ const LOOK = window.LOOK = (() => {
       }
       #endif
       float cover = 0.0;
-      if (cK.x > 0.01){
+      if (cK.x > 0.01 && d.y > 0.0){
         vec2 uv = vec2(atan(d.z, d.x) * 0.15915494 + cDrift, asin(clamp(d.y, -1.0, 1.0)) * ${(PXR / CH).toFixed(5)});
-        if (uv.y > 0.0 && uv.y < 1.0){
+        if (uv.y < 1.0){
           #ifdef GL_EXT_shader_texture_lod
             vec4 t = texture2DLodEXT(cPic, uv, 0.0);
           #else
@@ -274,11 +277,11 @@ const LOOK = window.LOOK = (() => {
     st.rt = out; st.ms = Math.round(performance.now() - t0); st.n++;
   }
   /* mark the materials the ground shade goes on, and the walls that get the night light on 流畅 */
-  const seen = new Set();
-  const tall = o => { const g = o.geometry; if (!g || o.isInstancedMesh || !g.attributes || !g.attributes.position) return false; if (!g.boundingBox) g.computeBoundingBox(); return (g.boundingBox.max.y - g.boundingBox.min.y) * o.matrixWorld.getMaxScaleOnAxis() > 7; };
+  const seen = new WeakSet();   /* objects, not materials: one material can sit on a kerb first and on a tower later */
+  const tall = o => { const g = o.geometry; if (!g || !g.attributes || !g.attributes.position) return false; if (!g.boundingBox) g.computeBoundingBox(); const im = o.isInstancedMesh && o.instanceMatrix.array; return (g.boundingBox.max.y - g.boundingBox.min.y) * o.matrixWorld.getMaxScaleOnAxis() * (im ? Math.hypot(im[4], im[5], im[6]) : 1) > 7; };
   function mark(){
     const def = (m, n) => { if (m.defines && m.defines[n]) return; m.defines = m.defines || {}; m.defines[n] = 1; m.needsUpdate = true; };
-    scene.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)){ if (seen.has(m)) continue; seen.add(m); if (groundish(m)) def(m, 'LOOK_GROUND'); else if (m.isMeshStandardMaterial && !m.transparent && tall(o)) def(m, 'LOOK_WALL'); } });
+    scene.traverse(o => { if (!o.material || seen.has(o)) return; seen.add(o); for (const m of [].concat(o.material)){ if (groundish(m)) def(m, 'LOOK_GROUND'); else if (m.isMeshStandardMaterial && !m.transparent && (m.color.r + m.color.g + m.color.b > 1.5 || tall(o))) def(m, 'LOOK_WALL'); } });
     for (const m of wallMats) def(m, 'LOOK_WALL');
   }
 
@@ -287,16 +290,18 @@ const LOOK = window.LOOK = (() => {
   function tick(dt, T){
     const out = XWeather.outside(), lamp = Math.min(1, bulbMat.emissiveIntensity), hole = typeof mode !== 'undefined' && mode === 'hole';
     U.lookK.value.x = out ? lamp : 0; U.lookK.value.y = k.ao * (hole ? 0 : 1); U.lookK.value.w = wx.wet;
-    U.lookFlood.value.x = k.flood; U.lookFlood.value.y = k.flood * .76; U.lookFlood.value.z = k.flood * .47;
+    const nt = st.night = Math.max(0, Math.min(1, 1 - (sun.intensity * (1 - cur.moon) - .15) / .6)), fl = k.flood * (.2 + .8 * nt); U.lookFlood.value.x = fl; U.lookFlood.value.y = fl * .76; U.lookFlood.value.z = fl * .47;   /* at dusk the sun still does the work: the floodlights only fade in */
     U.lookLamp.value.x = k.lamp; U.lookLamp.value.y = k.lamp * .74; U.lookLamp.value.z = k.lamp * .42;
     const oc = Math.max(wx.cloud, wx.storm, wx.rain * .7), sy = cur.d.y;
     skyU.low.value = Math.max(0, Math.min(1, (.62 - sy) / .4)) * Math.min(1, sun.intensity) * (1 - oc) * (cur.moon > .3 ? 0 : 1);
     skyU.cK.value.set(cloudMat.opacity * (1 - oc) * (1 - wx.haze * .8), out ? oc : 0, Math.max(wx.storm, wx.rain * .4), (1 - oc) * (1 - wx.haze) * Math.min(1, cur.cloud) * .5);
     if (dt > 0 && !REDUCED) skyU.cDrift.value = (skyU.cDrift.value + dt * .00035) % 1;
     /* the picture from above: once everything is in place, again when the graphics context came back */
-    if (st.want && ++st.at > 4 && document.readyState === 'complete' && typeof gateCleared !== 'undefined' && gateCleared && !hole){ st.want = false; mark(); try { bake(); } catch(e){ console.error(e); } }
+    if (st.want && ++st.at > 4 && window.XPerf && typeof gateCleared !== 'undefined' && gateCleared && !hole){ st.want = false; mark(); try { bake(); } catch(e){ console.error(e); } }
     if (++T0 % 300 === 0) mark();
   }
+  /* the soft glow (高清) is for lamps after dark: under a bright sunset sky the same amount washes the picture out */
+  { const base = gfxPost.bloom; gfxPost.bloom = k2 => base(k2 * (.35 + .65 * (st.night || 0))); }
   canvas.addEventListener('webglcontextrestored', () => { st.want = true; st.at = 0; });
   let tier0 = XQ.tier > 0; XQ.onChange(() => { if ((XQ.tier > 0) !== tier0){ tier0 = XQ.tier > 0; st.want = true; } });
   return {U, k, st, tick, bake, rebake(){ st.want = true; }, BOX, share, v4, noisePic, cloudPic, mark};
