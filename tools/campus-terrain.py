@@ -109,6 +109,16 @@ for k, w, P, a, b in [('grad0', 6.5, [(-500, 43), (-480, 24), (-473.5, 4), (-473
     if a: P[0] = snap(P[0])
     if b: P[-1] = snap(P[-1])
     roads.append(dict(id=k, kind='road', w=w, p=spline(P)))
+# the dormitories stand at their full size: where a mapped road runs closer than about a kerb's width to one of their corners, it bends away. (x, z, which way, by how much), the same for every way there, so junctions stay joined
+BEND = [(462, -192, .1, -1, 1.5), (490, -187, .26, -.97, .8), (482.5, -248, .3, -.95, 2.8), (10, -209, .43, .9, 2.8), (229, -232, 1, -.2, 1.8), (153, -256, 1, 0, 1.4), (17, -245, 1, -.25, 2), (245, -324, 1, 0, 1.8), (122, -220, .21, .98, 3.8), (-35, -218, 1, -.12, 1.5), (-71, -189, .17, .99, 1.4)]
+def bend(p):
+    x, z = p
+    for bx, bz, dx, dz, m in BEND:
+        t = max(0, 1 - math.dist(p, (bx, bz)) / 26); f = m * t * t * (3 - 2 * t); x += dx * f; z += dz * f
+    return (x, z)
+for r in roads:
+    if r['kind'] != 'main': r['p'] = [bend(p) for p in r['p']]
+    if r['id'].endswith('495481'): r['w'] = 4.6   # a lane between two blocks about 6 m apart
 # paths and the lake walk keep clear of the carriageways they run along, and paths clear of the lake walk (as mapped, some lie on the kerb): pushed out sideways, less and less toward their ends
 def clear(movers, others, rim):
     for r in roads:

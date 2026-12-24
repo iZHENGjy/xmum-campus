@@ -140,7 +140,8 @@ let roadHidden = () => false;   /* (road, x, z): is this stretch left out becaus
       for (let k = 0; k < n; k++){ const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n; let best = null, bd = 1e9;
         for (const s of segs.get(Math.floor(x / SQ) * 4096 + Math.floor(z / SQ)) || []) if (s.r !== r && s.k === 4 && s.r.id > r.id){ const dx = s.b[0] - s.a[0], dz = s.b[1] - s.a[1], m = Math.hypot(dx, dz) || 1; if (Math.abs(dx * ux + dz * uz) / m < .9) continue; const t = Math.max(0, Math.min(1, ((x - s.a[0]) * dx + (z - s.a[1]) * dz) / (m * m))), q = [s.a[0] + dx * t, s.a[1] + dz * t], d = Math.hypot(x - q[0], z - q[1]), gap = d - s.h - r.w / 2; if (gap > 1.9 && gap < 4.6 && d < bd){ bd = d; best = [q, s, d]; } }
         let cur = null; if (best){ const [q, s, d] = best, vx = (q[0] - x) / d, vz = (q[1] - z) / d, e0 = r.w / 2 + .9, e1 = d - s.h - .9; cur = [x + vx * e0, z + vz * e0, x + vx * e1, z + vz * e1, s.r.id, vx, vz]; }
-        if (cur && last && last[4] === cur[4] && last[5] * cur[5] + last[6] * cur[6] > .7){ const o = cell(kerbMat, x, z), q = [last[0], last[1], cur[2], cur[3], cur[0], cur[1], last[0], last[1], last[2], last[3], cur[2], cur[3]]; o.push(...q); o.far.push(...q); }
+        if (cur && last && last[4] === cur[4] && last[5] * cur[5] + last[6] * cur[6] > .7){ const o = cell(kerbMat, x, z), A = last.slice(0, 2), B = last.slice(2, 4), D = cur.slice(0, 2), E = cur.slice(2, 4), up = (E[0] - A[0]) * (D[1] - A[1]) < (E[1] - A[1]) * (D[0] - A[0]),   /* wound so that the face looks up */
+            q = up ? [...A, ...E, ...D, ...A, ...B, ...E] : [...A, ...D, ...E, ...A, ...E, ...B]; o.push(...q); o.far.push(...q); }
         last = cur; } } }
   /* where the ground folds under a piece of road the grass would show through: those bits get a patch cut along the squares of the ground grid (and their diagonals), which folds on the same lines.
      The piece itself stays, so no hair-line gap opens beside a patch */
@@ -614,7 +615,7 @@ const stumpFarGeo = new THREE.CylinderGeometry(.24, .48, 4.6, 4, 1, true).transl
 const stumpGeo = geoMerge([new THREE.CylinderGeometry(.3, .48, 3.4, 7, 1, true).translate(0, 1.7, 0), rodGeo(.26, .16, [0, 3.0, 0], [1.5, 4.9, .5], 5), rodGeo(.26, .16, [0, 3.0, 0], [-1.2, 5.0, .9], 5),
   rodGeo(.24, .14, [0, 3.1, 0], [-.3, 5.1, -1.5], 5)]);
 lateColsSwap();   /* every building stands in its real place from the start: the trees are scattered round the real walls */
-grFence(); grParking(); grWalls(); grPitch(); grSteps(); grLawnWall(); grAvenue();   /* js/09-grounds.js: railings, parking bays, walls and rails on the banks, steps: before the planting, which keeps clear of them */
+grFence(); grParking(); grWalls(); grPitch(); grSteps(); grLawnWall(); grAvenue(); grSolid();   /* js/09-grounds.js: railings, parking bays, walls and rails on the banks, steps: before the planting, which keeps clear of them */
 function free(x, z, pad){
   if (hitsBuilding(x, z, pad) || GR.at(x, z, pad) || (GR.steepSet && GR.steep(x, z))) return false;
   if (onRoad(x, z, pad)) return false;

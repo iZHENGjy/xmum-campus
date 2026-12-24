@@ -7,7 +7,7 @@ const GR = {
   /* campus roads paved with red brick (the rest are asphalt): the LY blocks, the inside of the D zone, D6's ring, and their drop-off loops */
   BRICK:new Set('986021 986022 986023 986024 986025 986026 986027 986028 986029 986030 986031 986032 986033 986034 696691 694676 694674 495478 495479 518698 495481 495482 318564 517396'.split(' ')),
   LOT:new Set('491441 491442 491443 491444 491445 491446 491447 491448 491449 590738'.split(' ')),   /* the aisles of the north-east car park: no kerb, no centre line */
-  boxes:new Map(), cars:[], rows:[], Q:12,
+  boxes:new Map(), cars:[], solid:[], hedge:[], Q:12,   /* solid: rails, walls and kerbs, all drawn as one mesh (grSolid) */
   /* oriented boxes on the ground, kept by 12 m squares. k: 'bay' (nothing grows there), 'car' (solid) */
   put(k, x, z, hx, hz, h, o){ const b = {k, x, z, hx, hz, c:Math.cos(h), s:Math.sin(h), o}, r = Math.hypot(hx, hz); for (let j = Math.floor((z - r) / this.Q); j <= (z + r) / this.Q; j++) for (let i = Math.floor((x - r) / this.Q); i <= (x + r) / this.Q; i++){ const q = i * 4096 + j; let a = this.boxes.get(q); if (!a) this.boxes.set(q, a = []); a.push(b); } return b; },
   at(x, z, R, k){ const q = this.Q; for (let j = Math.floor((z - R) / q); j <= (z + R) / q; j++) for (let i = Math.floor((x - R) / q); i <= (x + R) / q; i++) for (const b of this.boxes.get(i * 4096 + j) || []){
@@ -64,7 +64,7 @@ function grParking(){
       grWalk(r.p, W, (s, x0, z0, ux, uz) => {
         const nx = -uz * sd, nz = ux * sd, P = (a, o) => [x0 + ux * a + nx * o, z0 + uz * a + nz * o], [cx, cz] = P(W / 2, e0 + D / 2); if (keep && !keep(cx, cz)) return;
         const pts = [[.1, e0 + .8], [W - .1, e0 + .8], [.1, e0 + D], [W - .1, e0 + D], [W / 2, e0 + D * .6]].map(q => P(...q));
-        if (pts.some(([x, z]) => grOther(r, x, z, .5) || hitsBuilding(x, z, .6) || GR.at(x, z, -.25, 'bay') || CAMPUS_EDGE.some(e => segDist(x, z, e[0], e[1]) < 2) || lakes.some(L => inPoly(x, z, L)) || AZ.cover(...CF.A.from(x, z)) > 0)) return;
+        if (pts.some(([x, z]) => grOther(r, x, z, 1.5) || hitsBuilding(x, z, .6) || GR.at(x, z, -.25, 'bay') || CAMPUS_EDGE.some(e => segDist(x, z, e[0], e[1]) < 2) || lakes.some(L => inPoly(x, z, L)) || AZ.cover(...CF.A.from(x, z)) > 0)) return;
         const Y = pts.map(([x, z]) => groundRaw(x, z)); if (Math.max(...Y) - Math.min(...Y) > (perp ? .75 : .7)) return;
         if (infos.some(i => i.spawn && Math.hypot(i.spawn[0] - cx, i.spawn[1] - cz) < 5)) return;
         const h = Math.atan2(nx, nz); GR.put('bay', cx, cz, W / 2, D / 2 + .3, h); grQuad(red ? brick : tar, P(0, e0), P(W, e0), P(W, e0 + D), P(0, e0 + D));
@@ -78,7 +78,7 @@ function grParking(){
   /* wheel stops */
   { const im = instanced(new THREE.BoxGeometry(1.7, .13, .2).translate(0, .065, 0), M('#c6c0b4', {roughness:.9}), stops, {dist:60, cell:90, size:3, shadow:false}); AZ.meshes.push(im); }
   /* the cars: a hatchback and a saloon, body colour per car. Knocked about and swallowed like the benches (knockSets), but solid until then */
-  for (const t of [0, 1]){ const list = GR.cars.filter(c => c.t === t); if (!list.length) continue; const [geo, far] = grCarGeo(t), im = instanced(geo, M('#ffffff', {vertexColors:true, roughness:.38, metalness:.15}), list, {far, dist:75, cell:100, size:5});
+  for (const t of [0, 1]){ const list = GR.cars.filter(c => c.t === t); if (!list.length) continue; const [geo, far] = grCarGeo(t), im = instanced(geo, M('#ffffff', {vertexColors:true, roughness:.38, metalness:.15}), list, {far, dist:45, cell:60, size:5, shadow:false});
     list.forEach((c, i) => { im.setColorAt(i, c.col); GR.put('car', c.x, c.z, .92, t ? 2.2 : 1.88, c.r, c); }); GR.sets = (GR.sets || []).concat({kind:'park', spots:list, ims:[im]}); }
 }
 /* a parked car, low-poly: the side drawn as an outline and pushed across the width, tapered toward the roof. White where the paint goes (tinted per car) */
@@ -119,9 +119,8 @@ function grSteps(){
         for (const sd of [1, -1]){ let was = null; const m = Math.max(2, Math.round((e - i) / 1.9)); for (let k = 0; k <= m; k++){ const [x, z, ux, uz] = at(i + (e - i) * k / m), px = x - uz * sd * (r.w / 2 + .12), pz = z + ux * sd * (r.w / 2 + .12), y = groundRaw(px, pz); rail.push(geoTint(new THREE.CylinderGeometry(.03, .03, 1.1, 5).toNonIndexed().translate(px, y + .45, pz), S));
             if (was) for (const h of [.98, .55]) rail.push(geoTint(rodGeo(h > .9 ? .035 : .02, h > .9 ? .035 : .02, [was[0], was[1] + h, was[2]], [px, y + h, pz], 5).toNonIndexed(), S)); was = [px, y, pz]; } } } }
   GR.treads = treads; if (!treads.length) return;
-  const geo = geoMerge([geoTint(new THREE.BoxGeometry(1, .3, 1).translate(0, -.15, 0).toNonIndexed(), '#b3aa9a'), geoTint(new THREE.BoxGeometry(1.002, .05, .07).translate(0, -.02, .468).toNonIndexed(), '#8f8779'), geoTint(new THREE.BoxGeometry(1.002, .05, .07).translate(0, -.02, -.468).toNonIndexed(), '#8f8779')]);
-  const im = instanced(geo, M('#ffffff', {vertexColors:true, roughness:.92}), treads, {dist:110, cell:80, size:3, shadow:false, far:new THREE.BoxGeometry(1, .3, 1).toNonIndexed().translate(0, -.15, 0), farMat:M('#aaa191', {roughness:.92}), fill:o => _cm.compose(_cp.set(o.x, o.y, o.z), _cq.setFromAxisAngle(UP, o.r), _cs.set(o.w, 1, o.d))}); AZ.meshes.push(im);
-  const m = new THREE.Mesh(geoMerge(rail), decoMat); m.castShadow = true; scene.add(m); AZ.meshes.push(m);
+  for (const t of treads) for (const [w, h, d, y, z, c] of [[t.w, .3, t.d, -.15, 0, '#b3aa9a'], [t.w + .01, .05, .07, -.02, t.d / 2 - .03, '#8f8779'], [t.w + .01, .05, .07, -.02, .03 - t.d / 2, '#8f8779']]) GR.solid.push(geoAt(geoTint(new THREE.BoxGeometry(w, h, d).toNonIndexed().translate(0, y, z), c), t.x, t.y, t.z, 0, t.r, 0));
+  GR.solid.push(...rail);
 }
 
 /* ---------- banks beside the campus roads: where the land climbs more than about 2 m right behind the kerb, a granite wall with a planted shelf behind it; where it falls away as fast, a rail ---------- */
@@ -130,14 +129,14 @@ function grWalls(){
   const quad = (a, b, c, e, col) => deco.push(quadGeo(a, b, c, e, col));
   for (const r of ROADS_W){ if ((r.kind !== 'road' && r.kind !== 'path') || r.hide || /^grad/.test(r.id) || r.id === 'garage') continue; const o0 = r.w / 2 + (r.kind === 'road' ? 1.75 : 1), STEP = 2.5;
     for (const sd of [1, -1]){ const pt = []; grWalk(r.p, STEP, (s, x, z, ux, uz) => { const nx = -uz * sd, nz = ux * sd, G = o => groundRaw(x + nx * o, z + nz * o), g0 = G(o0), rise = G(o0 + 4) - g0; let ok = x > -330 && !(AZ.cover(...CF.A.from(x, z)) > 0) && !roadHidden(r, x, z);
-          for (const o of [o0 - .2, o0 + 1.2, o0 + 2.6]){ const qx = x + nx * o, qz = z + nz * o; if (ok && (hitsBuilding(qx, qz, .5) || onRoad(qx, qz, r.kind === 'road' ? .1 : .6) || GR.at(qx, qz, .3) || lakes.some(L => inPoly(qx, qz, L)))) ok = false; }
+          for (const o of [o0 - .2, o0 + 1.2, o0 + 2.6]){ const qx = x + nx * o, qz = z + nz * o; if (ok && (hitsBuilding(qx, qz, .5) || onRoad(qx, qz, r.kind === 'road' ? 1.35 : .6) || GR.at(qx, qz, .3) || lakes.some(L => inPoly(qx, qz, L)))) ok = false; }
           if (ok && infos.some(i => i.spawn && Math.hypot(i.spawn[0] - x - nx * o0, i.spawn[1] - z - nz * o0) < 6)) ok = false;
           pt.push({x, z, nx, nz, g0, rise, k:!ok ? 0 : rise > 1.9 ? 1 : rise < -2.1 ? -1 : 0}); }, STEP / 2);
       for (let i = 1; i < pt.length - 1; i++) if (!pt[i].k && pt[i - 1].k && pt[i - 1].k === pt[i + 1].k && Math.abs(pt[i].rise) > 1.2) pt[i].k = pt[i - 1].k;
       for (let i = 0; i < pt.length;){ const k = pt[i].k; let e = i; while (e < pt.length - 1 && pt[e + 1].k === k && Math.hypot(pt[e + 1].x - pt[e].x, pt[e + 1].z - pt[e].z) < STEP * 1.3) e++;
         if (k && e - i >= 6){ const R = pt.slice(i, e + 1); info.push([r.id, k, (e - i) * STEP, Math.round(R[0].x), Math.round(R[0].z)]); const at = (q, o) => [q.x + q.nx * o, q.z + q.nz * o];
           if (k > 0){ /* the wall's top: level with the ground 2.6 m behind its face, at most 2.4 m, smoothed, low at the two ends */
-            let top = R.map((q, j) => { const [x, z] = at(q, o0 + 2.6), f = Math.min(1, (Math.min(j, R.length - 1 - j) + .6) / 2); return Math.max(.45, Math.min(2.4, groundRaw(x, z) - q.g0) * f); }); for (let t = 0; t < 2; t++) top = top.map((v, j) => (top[Math.max(0, j - 1)] + 2 * v + top[Math.min(top.length - 1, j + 1)]) / 4);
+            let top = R.map((q, j) => { const [x, z] = at(q, o0 + 2.6), f = Math.min(1, (Math.min(j, R.length - 1 - j) + .6) / 2); return Math.max(.45, Math.min(2.4, groundRaw(x, z) - q.g0) * f); }); for (let t = 0; t < 12; t++) top = top.map((v, j) => (top[Math.max(0, j - 1)] + 2 * v + top[Math.min(top.length - 1, j + 1)]) / 4);
             const back = R.map((q, j) => { for (let o = o0 + .6; o < o0 + 5; o += .2) if (groundRaw(...at(q, o)) > q.g0 + top[j] - .08) return o; return o0 + 5; });
             for (let j = 0; j < R.length - 1; j++){ const a = R[j], b = R[j + 1], A = at(a, o0), B = at(b, o0), A1 = at(a, o0 + .42), B1 = at(b, o0 + .42), A2 = at(a, back[j] + .3), B2 = at(b, back[j + 1] + .3), ya = a.g0 + top[j], yb = b.g0 + top[j + 1], fl = (p, q, u, v, col) => sd > 0 ? quad(q, p, v, u, col) : quad(p, q, u, v, col);
               const n = Math.max(1, Math.round(Math.max(top[j], top[j + 1]) / .48)); for (let c = 0; c < n; c++){ const y = (g, t, f) => g - .35 + (t + .35) * f; fl([A[0], y(a.g0, top[j], c / n), A[1]], [B[0], y(b.g0, top[j + 1], c / n), B[1]], [B[0], y(b.g0, top[j + 1], (c + 1) / n) , B[1]], [A[0], y(a.g0, top[j], (c + 1) / n), A[1]], ST[(D() * 4) | 0]); }
@@ -149,8 +148,8 @@ function grWalls(){
           } else { let was = null; for (const q of R){ const [x, z] = at(q, o0 - .3), y = groundRaw(x, z); deco.push(geoTint(new THREE.BoxGeometry(.1, 1.15, .1).toNonIndexed().translate(x, y + .5, z), '#e9e6df')); if (was){ for (const h of [1, .55]) deco.push(geoTint(rodGeo(.045, .045, [was[0], was[1] + h, was[2]], [x, y + h, z], 5).toNonIndexed(), '#e9e6df')); const c = addBox((was[0] + x) / 2, (was[2] + z) / 2, .08, Math.hypot(x - was[0], z - was[2]) / 2, Math.atan2(x - was[0], z - was[2])); AZ.cols.push(c); } was = [x, y, z]; } } }
         i = e + 1; } } }
   GR.walls = info; if (!deco.length) return;
-  const m = new THREE.Mesh(geoMerge(deco.map(g => g.index ? g.toNonIndexed() : g)), M('#ffffff', {vertexColors:true, roughness:.92, side:THREE.DoubleSide})); m.castShadow = m.receiveShadow = true; scene.add(m); AZ.meshes.push(m);
-  if (hedge.length){ const im = instanced(GREEN.box(), GREEN.mat('#4d8a3a'), hedge, {far:geoTint(new THREE.BoxGeometry(2.24, .95, .9).translate(0, .42, 0), '#d8d8d8'), dist:90, cell:100, size:4, shadow:false}); AZ.meshes.push(im); }
+  GR.solid.push(...deco);
+  if (hedge.length){ const im = instanced(GREEN.box(), GREEN.mat('#4d8a3a'), hedge, {cell:100, size:4, shadow:false}); AZ.meshes.push(im); }
 }
 
 /* rough stones set in mortar, 5 m a side, tiling */
@@ -173,7 +172,7 @@ function grPitch(){
   const by = new Map(); for (const t of tris){ let a = by.get(t.k); if (!a) by.set(t.k, a = []); a.push(t); } const keep = []; for (const t of tris){ if (t.seen) continue; const st = [t], got = []; t.seen = true; while (st.length){ const q = st.pop(); got.push(q); for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) for (const n of by.get([q.i + a, q.j + b].join()) || []) if (!n.seen){ n.seen = true; st.push(n); } } if (got.length >= 18) keep.push(...got); }
   const xz = [], rim = []; for (const {P, cut} of keep){ for (let k = 1; k < P.length - 1; k++) xz.push(...P[0], ...P[k], ...P[k + 1]); if (cut.length === 2 && !hitsBuilding((cut[0][0] + cut[1][0]) / 2, (cut[0][1] + cut[1][1]) / 2, 0)){ const [a, b] = cut; if (Math.hypot(a[0] - b[0], a[1] - b[1]) > .15) rim.push(geoTint(rodGeo(.16, .16, [a[0], groundRaw(...a) + .02, a[1]], [b[0], groundRaw(...b) + .02, b[1]], 5).toNonIndexed(), '#c9c2b3')); } }
   GR.pitched = keep.length; if (!xz.length) return; grLay(new THREE.MeshStandardMaterial({map:grStone(), roughness:.95}), .03, xz, 3, false, 5);
-  const m = new THREE.Mesh(geoMerge(rim), decoMat); m.receiveShadow = true; scene.add(m); AZ.meshes.push(m); GR.steep = (x, z) => { const i = Math.floor((x - CG.x0) / C), j = Math.floor((z - CG.z0) / C); return GR.steepSet.has([i, j].join()); }; GR.steepSet = new Set(keep.map(t => t.k));
+  GR.solid.push(...rim); GR.steep = (x, z) => { const i = Math.floor((x - CG.x0) / C), j = Math.floor((z - CG.z0) / C); return GR.steepSet.has([i, j].join()); }; GR.steepSet = new Set(keep.map(t => t.k));
 }
 
 /* ---------- the boundary: black railings behind the hedge (one strip with the bars painted on it, like the nets: up close bars, far off a veil) ---------- */
@@ -201,7 +200,7 @@ const GR_ROWS = [
   ['t', 8, [543, -375, 273, -375]], ['t', 8, [273, -379, 60, -380, -125, -380]], ['t', 11, [563, 229, 552, -21]], ['t', 11, [576, 229, 570, 154]], ['t', 9, [550, -97, 551, -69]]
 ];
 /* thick groups of trees seen from the air: [x0, z0, x1, z1, how many, room round each] (the yards of the D blocks, the lake's east shore, west of the track, round the courts) */
-const GR_GROVES = [[252, -330, 345, -190, 26, 2.6], [345, -210, 500, -128, 34, 2.6], [405, -300, 500, -188, 16, 2.6], [338, -108, 372, -48, 9, 2], [330, 60, 382, 235, 34, 2.4], [376, 44, 520, 52, 14, 1.6], [446.5, -30, 455, 40, 7, 1], [512, -28, 519, 44, 8, 1], [-120, -262, -98, -205, 8, 2.4], [30, -258, 98, -226, 8, 3], [168, -330, 200, -285, 6, 2.6]];
+const GR_GROVES = [[252, -330, 345, -190, 15, 3], [345, -210, 500, -128, 19, 3], [405, -300, 500, -188, 8, 3], [338, -108, 372, -48, 9, 2], [330, 60, 382, 235, 34, 2.4], [376, 44, 520, 52, 14, 1.6], [446.5, -30, 455, 40, 7, 1], [512, -28, 519, 44, 8, 1], [-120, -262, -98, -205, 8, 2.4], [30, -258, 98, -226, 8, 3], [168, -330, 200, -285, 6, 2.6]];
 /* fills the lists js/10-world.js plants, before its own scattered trees (those keep their distance) */
 function grRows(trees, palms){
   const rr = mkRng(90217), near = (l, x, z, r) => l.some(q => Math.hypot(q.x - x, q.z - z) < r), add = (kind, x, z, pad, gap) => { if (!free(x, z, pad) || near(trees, x, z, gap) || near(palms, x, z, gap)) return false; (kind === 'p' ? palms : trees).push({x, z, r:rr() * 6.28, s:kind === 'p' ? .82 + rr() * .3 : .85 + rr() * .4}); return true; };
@@ -299,7 +298,7 @@ function grLyCourt(){
 /* the wide avenue into the D zone: a clipped hedge down the strip between its two carriageways; and the mouth of the east gate is one sheet of asphalt */
 function grAvenue(){
   const a = grRoad('495479'), b = grRoad('518698'), hedge = []; grWalk(a.p, 2.15, (s, x, z, ux, uz) => { let q = null, d = 1e9; grWalk(b.p, .5, (t, u, v) => { const l = Math.hypot(u - x, v - z); if (l < d){ d = l; q = [u, v]; } }); if (d < 7.6 || d > 13) return; const m = [(x + q[0]) / 2, (z + q[1]) / 2]; if (grOther(a, m[0], m[1], 1.6) && !(segDist(m[0], m[1], [x, z], q) > 0 && grOther(b, m[0], m[1], 1.6) === false)) return; hedge.push({x:m[0], z:m[1], r:Math.atan2(ux, uz) + Math.PI / 2, s:1, keep:true}); }, 6);
-  GR.hedge = (GR.hedge || []).concat(hedge);
+  GR.hedge.push(...hedge);
   const xz = []; grQuad(xz, [541, -109.8], [568, -109.8], [568, -129.3], [541, -129.3]); grLay(asphalt, .054, grCut(xz), 4);
 }
 
@@ -309,16 +308,19 @@ function grLawnWall(){
   for (let k = 0; k < n; k++){ const s = (k + .5) * L / n, bow = Math.sin((k + .5) / n * Math.PI) * 2.2, x = a[0] + ux * s - uz * bow, z = a[1] + uz * s + ux * bow, y = groundRaw(x, z), t = ry + Math.cos((k + .5) / n * Math.PI) * -.15; if (onRoad(x, z, .8) || hitsBuilding(x, z, .4)) continue;
     for (const [w, h, dd, py, c] of [[.42, 1.5, L / n + .12, .45, '#a5583f'], [.56, .12, L / n + .16, 1.25, '#d6cfc1'], [.5, .2, L / n + .14, .02, '#8f4a36']]) D.push(geoAt(geoTint(new THREE.BoxGeometry(w, h, dd).toNonIndexed(), c), x, y + py, z, 0, t, 0)); AZ.cols.push(addBox(x, z, .3, L / n / 2, t)); }
   for (const [p, s] of [[a, -1], [b, 1]]) for (let k = 0; k < 4; k++){ const x = p[0] + ux * s * (1.6 + k * 2.1), z = p[1] + uz * s * (1.6 + k * 2.1); if (!onRoad(x, z, 2.6)) hedge.push({x, z, r:ry + Math.PI / 2, s:1, keep:true}); }
-  if (!D.length) return; const m = new THREE.Mesh(geoMerge(D), decoMat); m.castShadow = m.receiveShadow = true; scene.add(m); AZ.meshes.push(m); GR.hedge = (GR.hedge || []).concat(hedge);
+  GR.solid.push(...D); GR.hedge.push(...hedge);
+}
+function grSolid(){
+  const m = new THREE.Mesh(geoMerge(GR.solid.map(g => g.index ? g.toNonIndexed() : g)), M('#ffffff', {vertexColors:true, roughness:.92, side:THREE.DoubleSide})); m.receiveShadow = true; scene.add(m); AZ.meshes.push(m); GR.solid = null;
 }
 
 /* ---------- the island of the south-east roundabout: grass over a low mound, a ring of shrubs, palms in the middle (js/13-outskirts.js calls it: it lies outside the campus grid) ---------- */
 function grIsland(){
   const {x, z, R} = RBT, r0 = R - 4.5, pos = [], col = [], rr = mkRng(3407), c = new THREE.Color(), H = r => 1.5 * (1 - smooth01(6, r0 - 1, r)) + .1, N = 40, rings = [0, 7, 13, 19, 25, r0 - .3];
-  for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < N; k++){ const V = (r, j) => { const t = j / N * Math.PI * 2; return [x + Math.cos(t) * r, H(r), z + Math.sin(t) * r]; }, a = V(rings[i], k), b = V(rings[i + 1], k), d = V(rings[i + 1], k + 1), e = V(rings[i], k + 1); c.set(rr() < .5 ? '#5a9142' : '#639b48'); for (const q of [a, d, b, a, e, d]){ pos.push(...q); col.push(c.r, c.g, c.b); } }
+  for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < N; k++){ const V = (r, j) => { const t = j / N * Math.PI * 2; return [x + Math.cos(t) * r, H(r), z + Math.sin(t) * r]; }, a = V(rings[i], k), b = V(rings[i + 1], k), d = V(rings[i + 1], k + 1), e = V(rings[i], k + 1); c.set('#56863f').multiplyScalar(.97 + rr() * .06); for (const q of [a, d, b, a, e, d]){ pos.push(...q); col.push(c.r, c.g, c.b); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
   const kb = []; for (let k = 0; k < 48; k++){ const V = (r, j, y) => { const t = j / 48 * Math.PI * 2; return [x + Math.cos(t) * r, y, z + Math.sin(t) * r]; }; kb.push(quadGeo(V(r0, k, .02), V(r0, k + 1, .02), V(r0, k + 1, .22), V(r0, k, .22), '#cfc9bd'), quadGeo(V(r0 - .4, k, .22), V(r0 - .4, k + 1, .22), V(r0, k + 1, .22), V(r0, k, .22), '#dad4c8')); }
-  const m = new THREE.Mesh(g, M('#ffffff', {vertexColors:true, roughness:.95, side:THREE.DoubleSide})), km = new THREE.Mesh(geoMerge(kb), M('#ffffff', {vertexColors:true, roughness:.9, side:THREE.DoubleSide})); m.receiveShadow = km.receiveShadow = true; scene.add(m, km);
+  const m = new THREE.Mesh(g, terrMat), km = new THREE.Mesh(geoMerge(kb), M('#ffffff', {vertexColors:true, roughness:.9, side:THREE.DoubleSide})); m.receiveShadow = km.receiveShadow = true; scene.add(m, km);
   const up = (l, r, t, s) => { const px = x + Math.cos(t) * r, pz = z + Math.sin(t) * r; l.push({x:px, z:pz, y:H(r) - .08, ty:H(r) - .08, r:rr() * 6.28, s}); }, palm = [], bush = [], fl = [];
   for (let k = 0; k < 7; k++) up(palm, k ? 7.5 : 0, k * 1.047, 1 + rr() * .25); for (let k = 0; k < 44; k++) up(bush, 24.5 + (k % 2) * 1.2, k / 44 * 6.283, .8 + rr() * .4); for (let k = 0; k < 30; k++) up(fl, 14 + rr() * 1.5, k / 30 * 6.283, .8 + rr() * .4);
   outSet('tree', palm, [[trunkGeo, M('#ffffff', {vertexColors:true, roughness:.95})], [crownGeo, M('#ffffff', {side:THREE.DoubleSide, roughness:.8, vertexColors:true})]], true);
