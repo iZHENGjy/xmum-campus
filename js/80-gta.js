@@ -86,8 +86,8 @@ function placeRoadblock(tx, tz, vx, vz){
     const h = Math.atan2(dx, dz) + Math.PI / 2, off = Math.min(2.6, sg.h * .45);
     const spots = [[x - dz * off, z + dx * off], [x + dz * off, z - dx * off]];
     if (spots.some(([px, pz]) => carBlocked(blockers[0], px, pz, h) || lakes.some(Lk => inPoly(px, pz, Lk)) || Math.hypot(px - tx, pz - tz) < 60)) continue;
-    blockers.forEach((c, i) => { const [px, pz] = spots[i]; Object.assign(c, {x:px, z:pz, h, vx:0, vz:0, y:0, vy:0, air:false, lastVy:0, pitch:0, steer:0, active:true, hp:100, wrecked:false});
-      c.paint.color.set(c.color0); c.root.visible = true; c.root.position.set(px, 0, pz); c.root.rotation.set(0, h, 0); if (!cars.includes(c)) cars.push(c); });
+    blockers.forEach((c, i) => { const [px, pz] = spots[i]; const py = groundAt(px, pz); Object.assign(c, {x:px, z:pz, h, vx:0, vz:0, y:py, vy:0, air:false, lastVy:0, pitch:0, steer:0, active:true, hp:100, wrecked:false});
+      c.paint.color.set(c.color0); c.root.visible = true; c.root.position.set(px, py, pz); c.root.rotation.set(0, h, 0); if (!cars.includes(c)) cars.push(c); });
     return true;
   }
   return false;
@@ -100,8 +100,8 @@ function spawnChaser(tx, tz){
     if (d < 70 || d > 140) continue;
     const h = Math.atan2(tx - x, tz - z);
     if (carBlocked(c, x, z, h)) continue;
-    Object.assign(c, {x, z, h, vx:0, vz:0, y:0, vy:0, air:false, lastVy:0, pitch:0, steer:0, stuck:0, lowT:0, active:true});
-    c.root.visible = true; c.root.position.set(x, 0, z); c.root.rotation.set(0, h, 0); cars.push(c); return;
+    const y = groundAt(x, z); Object.assign(c, {x, z, h, vx:0, vz:0, y, vy:0, air:false, lastVy:0, pitch:0, steer:0, stuck:0, lowT:0, active:true});
+    c.root.visible = true; c.root.position.set(x, y, z); c.root.rotation.set(0, h, 0); cars.push(c); return;
   }
 }
 function chaseInput(c, tx, tz, dt){

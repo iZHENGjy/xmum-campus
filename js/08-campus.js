@@ -28,8 +28,9 @@ const CF = (() => {
   };
   /* the south gate: drawn straight across the old axis (x = 105, the iron gate at z = 255.6); it stands square to the real axis, which leans with the A zone */
   { const [gx, gz] = F.A.to(103, 281.2); F.GATE = campusFrame(105, 255.6, gx, gz, -8, [76, 246, 134, 266]); }
-  /* the graduate centre is not on the real campus yet: its seven blocks keep their place on the hill side, moved only as far as the real west road needs */
-  [[-483, -89.4, -520, -92], [-492, -31.2, -505, -24], [-408, -8.4, -418, -30], [-352.8, 24.6, -362, 22], [-474, 28.8, -462, 14], [-324, 80.4, -414, 52], [-336, 134.4, -470, -76]].forEach(([a, b, c, d], i) => { F['P' + i] = at(a, b, c, d, 0, 26, 24); });
+  /* the graduate centre is planned, not built (the plan's red dashed plot on the west side): its seven blocks stand on that plot, either side of a service road
+     of their own off the real west road (roads grad0..grad4, tools/campus-terrain.py). Where exactly is a guess */
+  [[-483, -89.4, -522, -86, 10], [-492, -31.2, -508, -14, 0], [-408, -8.4, -438, -42, -15], [-352.8, 24.6, -372, -4, 20], [-474, 28.8, -440, 22, -10], [-324, 80.4, -384, 62, 0], [-336, 134.4, -455, -95, -10]].forEach(([a, b, c, d, r], i) => { F['P' + i] = at(a, b, c, d, r, 26, 24); });
   return F;
 })();
 /* old plan -> the real layout. On a frame's own ground: that frame exactly. Between them: all frames, weighted by 1 / distance squared, so roads and props drawn on
@@ -144,3 +145,14 @@ const CAMPUS_RING = (() => {
   const sw = thin(W('086479'), 9), w = W('542226').slice().reverse(), nw = thin(W('542227').slice().reverse(), 7), n = thin(W('590720'), 12), e = thin(W('542212'), 6), e2 = thin(W('134077'), 6);
   return [].concat(sw, round('542223', sw[sw.length - 1], w[0], 1), w, nw.slice(1), round('542228', nw[nw.length - 1], n[0], 1), n, round('542211', n[n.length - 1], e[0], 1), e, e2, [[584, 278], [566, 289.5], [420, 290.5], [260, 290.5]]);
 })();
+
+/* near and far versions of the campus ground and its roads (js/10-world.js). Both switch by the same 128 m cells, so a road always lies on the ground version it was made for */
+const CAMPUS_CELL = 128, campusLods = new Map();   /* cell key -> {x0, z0, y, far, set:[f(far)]} */
+const campusCell = (x, z) => { const i = Math.floor((x - CG.x0) / CAMPUS_CELL), j = Math.floor((z - CG.z0) / CAMPUS_CELL), k = i + ',' + j; let c = campusLods.get(k); if (!c) campusLods.set(k, c = {x0:CG.x0 + i * CAMPUS_CELL, z0:CG.z0 + j * CAMPUS_CELL, far:null, set:[]}); return c; };
+function campusLod(p){
+  const D = typeof XQ === 'object' && XQ.level === 'low' ? 60 : 150;
+  for (const c of campusLods.values()){
+    const d = Math.hypot(Math.max(c.x0 - p.x, 0, p.x - c.x0 - CAMPUS_CELL), Math.max(c.z0 - p.z, 0, p.z - c.z0 - CAMPUS_CELL), Math.max(0, p.y - 60)), far = d > (c.far ? D : D + 15);
+    if (far !== c.far){ c.far = far; for (const f of c.set) f(far); }
+  }
+}

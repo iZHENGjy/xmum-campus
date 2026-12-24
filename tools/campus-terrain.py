@@ -27,7 +27,9 @@ m = 60; ex, ez = np.arange(X0 - m * C, X0 + (NX + m) * C, C), np.arange(Z0 - m *
 raw = np.array([[at(x - DX, z - DZ) for x in ex] for z in ez]); sm = gaussian_filter(raw, 26 / C)
 smp = lambda A, x, z: float(A[int(round((z - ez[0]) / C)), int(round((x - ex[0]) / C))])
 P, V = [], []
-for s in spots: x, z = s['real'][0] + DX, s['real'][1] + DZ; P.append((x, z)); V.append(smp(sm, x, z) - s['h'])
+for s in spots:
+    if s['n'] == 'LY1 前': continue   # marked uncertain, and 8 m off every reading round it (LY1 西路, LY2 前, 湖西公园): left out
+    x, z = s['real'][0] + DX, s['real'][1] + DZ; P.append((x, z)); V.append(smp(sm, x, z) - s['h'])
 # no check points along the west and north roads: assume the offset the untouched hill top shows (about 5 m). This is a guess.
 for q in [(-640, 60), (-590, -120), (-540, -330), (-440, -500), (-250, -520), (-50, -520), (150, -520), (350, -500), (580, -520), (-450, 200), (-560, 200)]: P.append(q); V.append(6.0 if q[0] < 300 else 5.0)
 rbf = RBFInterpolator(np.array(P, float), np.array(V), kernel='thin_plate_spline', smoothing=40)
@@ -41,15 +43,16 @@ WATER = -7.7
 pads = []
 def pad(k, w, d, y=None, dx=0, dz=0, r=0):
     x, z, a = FR[k]; a += r; c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); pads.append([k, x + dx, z + dz, w, d, a, y])
-for k, y in dict(LY1=3, LY2=3, LY4=-1.8, LY5=-2, LY6=None, LY7=None, LY8=None, LY9=None).items(): pad(k, 46, 46, y, r=24 if k == 'LY1' else 45 if k in ('LY5', 'LY9') else 38)
+for k, y in dict(LY1=None, LY2=3, LY4=-1.8, LY5=-2, LY6=None, LY7=None, LY8=None, LY9=None).items(): pad(k, 46, 46, y, r=24 if k == 'LY1' else 45 if k in ('LY5', 'LY9') else 38)
 pad('LY3', 62, 70, 3, r=-7.7); pads.append(['LY3f', 65, -243, 68, 46, -7.7, 3])
 for k, y in dict(D1=-2, D2=-2, D3=-2, D4=-2, D5=None).items(): pad(k, 52, 52, y)
-pads += [['D6', *FR['D6'][:2], 56, 56, 43, -2], ['B1', *FR['B1'][:2], 128, 62, .5, -2.6], ['COURTS', *FR['COURTS'][:2], 118, 58, 0, -4], ['FIELD', *FR['FIELD'][:2], 112, 176, 11.2, -6]]
+pads += [['D6', *FR['D6'][:2], 56, 56, 43, -2], ['B1', FR['B1'][0] + 1, FR['B1'][1] + 8, 132, 78, .5, -2.6], ['COURTS', *FR['COURTS'][:2], 118, 58, 0, -4], ['FIELD', *FR['FIELD'][:2], 112, 176, 11.2, -6]]
 pads += [['AUDI', *FR['AUDI'][:2], 46, 48, -33.9, 2.6], ['AUDIP', FR['AUDI'][0] + 17.3, FR['AUDI'][1] + 25.7, 52, 44, -33.9, 2.6]]   # the hall and its forecourt
 ia = lambda t, r: (-236.2 + r * math.sin(math.radians(t)), 8.3 + r * math.cos(math.radians(t)))
 for t in range(-28, 57, 6): p = ia(t, 121); pads.append(['IAEC', p[0], p[1], 17, 44, -t, 6])
 pads.append(['HILL', *FR['HILL'][:2], 34, 34, 0, 42])
-for i in range(7): pad('P%d' % i, 52, 48, None)
+for i in range(7): pad('P%d' % i, 52, 48, None, r=-FR['P%d' % i][2])
+pads.append(['WLOT', -206, 198, 41, 19, 0, 1.9])   # the west car park
 
 # ---- 3. the road network
 KEEP = {}   # id -> (kind, width)
@@ -90,6 +93,14 @@ for i, (kind, w) in KEEP.items():
     t, P, n = WAY[i]; closed = n[0] == n[-1]
     roads.append(dict(id=str(i), kind=kind, w=w, p=spline(P, closed)))
 roads.append(dict(id='garage', kind='road', w=6, p=spline([tuple(p) for p in AZ['garage']])))
+# the graduate centre's own service road (planned, position guessed); '@' ends snap to the nearest sample of a road that is there already
+def snap(p): return min((q for r in roads for q in r['p'] if r['kind'] in ('road', 'main')), key=lambda q: math.dist(p, q))
+for k, w, P, a, b in [('grad0', 6.5, [(-500, 43), (-480, 24), (-473.5, 4), (-473.5, -10), (-474, -26), (-481, -43), (-500, -50), (-530, -51), (-560, -50)], 1, 1),
+                      ('grad1', 6, [(-473.5, -10), (-440, -10), (-414, -10), (-406.5, -3), (-405.5, 14), (-400, 24), (-388, 28), (-372, 28)], 1, 0),
+                      ('grad2', 6, [(-476, 16), (-490, 16.5), (-508, 16.5)], 1, 0), ('grad3', 6, [(-462, 65), (-452, 54), (-440, 52)], 1, 0), ('grad4', 6, [(-398, 104), (-388, 95), (-384, 91)], 1, 0)]:
+    if a: P[0] = snap(P[0])
+    if b: P[-1] = snap(P[-1])
+    roads.append(dict(id=k, kind='road', w=w, p=spline(P)))
 # the ends that reach the old straight road (y = 0) south of the campus
 for r in roads:
     if r['id'].endswith('42210'): r['p'] = [(577, 266)] + r['p'] if r['p'][0][1] > 200 else r['p'] + [(577, 266)]
@@ -139,7 +150,7 @@ for r in roads:
     for a, b, c in zip(n, n[1:], n[2:]):
         la, lb = math.dist(nodes[a], nodes[b]), math.dist(nodes[b], nodes[c])
         if la > .01 and lb > .01: eq((a, b, c), (4 / la, -4 / la - 4 / lb, 4 / lb), 0, k)
-    edges += [(a, b, math.dist(nodes[a], nodes[b]), .3 if r['id'].endswith('18566') else .16 if r['kind'] == 'path' else .085 if r['kind'] == 'main' else .10) for a, b in zip(n, n[1:]) if a != b]
+    edges += [(a, b, math.dist(nodes[a], nodes[b]), .3 if r['id'].endswith('18566') else .13 if r['id'].endswith('96691') else .16 if r['kind'] == 'path' else .085 if r['kind'] == 'main' else .10) for a, b in zip(n, n[1:]) if a != b]
 base = e
 def solve(extra):
     rr, cc, vv, bb, m = list(rows), list(cols), list(val), list(rhs), e
@@ -162,16 +173,19 @@ gr = [(abs(hy[a] - hy[b]) / d, a) for a, b, d, g in edges if d > 1]; print('road
 fix = np.full((NZ, NX), np.nan); pr = np.zeros((NZ, NX))
 def put(j, i, h, p):
     if p > pr[j, i]: fix[j, i], pr[j, i] = h, p
-acc, aw = np.zeros((NZ, NX)), np.zeros((NZ, NX))
+acc, aw, flat = np.zeros((NZ, NX)), np.zeros((NZ, NX)), np.zeros((NZ, NX))
 for r in roads:
     half = r['w'] / 2 + (2.4 if r['kind'] != 'path' else 1.6)
+    whole, bays = half, r['id'].endswith('96741')   # the four strips of bays by the courts lie level with their road
     for a, b in zip(r['n'], r['n'][1:]):
+        half = 10.6 if bays and 505 < nodes[a][0] < 514 else whole
         (xa, za), (xb, zb) = nodes[a], nodes[b]; l2 = (xb - xa) ** 2 + (zb - za) ** 2 or 1
         for j in range(max(0, math.ceil((min(za, zb) - half - Z0) / C)), min(NZ - 1, math.floor((max(za, zb) + half - Z0) / C)) + 1):
             for i in range(max(0, math.ceil((min(xa, xb) - half - X0) / C)), min(NX - 1, math.floor((max(xa, xb) + half - X0) / C)) + 1):
                 x, z = X0 + i * C, Z0 + j * C; t = max(0, min(1, ((x - xa) * (xb - xa) + (z - za) * (zb - za)) / l2)); d = math.hypot(x - xa - t * (xb - xa), z - za - t * (zb - za))
+                if d <= half and half > 10: flat[j, i] = 1
                 if d <= half: w = (1 / (.3 + d / half)) ** 4 * (.15 if r['kind'] == 'path' else 1); acc[j, i] += w * (hy[a] + (hy[b] - hy[a]) * t); aw[j, i] += w
-for j, i in zip(*np.nonzero(aw)): put(j, i, acc[j, i] / aw[j, i], 3)
+for j, i in zip(*np.nonzero(aw)): put(j, i, acc[j, i] / aw[j, i], 5.5 if flat[j, i] else 3)
 for q in pads:
     R = math.hypot(q[3], q[4]) / 2 + 6
     for j in range(max(0, int((q[2] - R - Z0) / C)), min(NZ, int((q[2] + R - Z0) / C) + 2)):

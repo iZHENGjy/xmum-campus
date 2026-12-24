@@ -24,7 +24,7 @@ campusFlat.visible = false; campusFlat.receiveShadow = true; scene.add(campusFla
 /* the woods on and round the back hill */
 const FOREST = [[-480, -160], [-440, -250], [-300, -290], [-170, -270], [-112, -210], [-100, -130], [-120, -40], [-190, 40], [-265, 58], [-322, 0], [-360, -58], [-410, -112]];
 /* the campus ground: the height grid itself. Cells that lie in one plane are joined into squares of 2, 4 or 8 (within 2 cm), what the A zone draws itself is left out, and a
-   coarse dark sheet a little lower closes the hair-line gaps between squares of different size */
+   coarse dark sheet a little lower closes the hair-line gaps between squares of different size. Far away (campusLod, js/08-campus.js) a second set of squares takes over, true to 25 cm */
 const campusLand = (() => {
   const {x0, z0, C, nx, nz, Y} = CG, col = new THREE.Color(), cs = ['#5b8f40', '#6a9d49', '#4d8236', '#3a6a2e', '#9c7450', '#4f7a3b', '#3f6f2f', '#2b5124'].map(c => new THREE.Color(c)), T = 32, group = new THREE.Group(), cw = new THREE.Color();
   const own = new Uint8Array(nx * nz), wood = new Float32Array(nx * nz), wild = new Float32Array(nx * nz);
@@ -39,18 +39,20 @@ const campusLand = (() => {
   const mat = regWet(M('#b4b4b4', {vertexColors:true, roughness:.95}), .6); group.userData.mat = mat;   /* js/18-gfx.js adds the grass */
   for (let tj = 0; tj < nz - 1; tj += T) for (let ti = 0; ti < nx - 1; ti += T){
     const pos = [], nor = [], cl = [], idx = [], map = new Map(), v = (i, j) => { const k = j * nx + i; let q = map.get(k); if (q == null){ q = pos.length / 3; map.set(k, q); const n = shade(i, j), l = Math.hypot(...n); pos.push(x0 + i * C, Y[k], z0 + j * C); nor.push(n[0] / l, n[1] / l, n[2] / l); cl.push(col.r, col.g, col.b); } return q; };
+    let tol = .035;
     const quad = (i, j, n) => { const a = v(i, j), b = v(i + n, j), c = v(i, j + n), d = v(i + n, j + n); idx.push(a, c, b, b, c, d); };
     const flat = (i, j, n) => { if (i + n > nx - 1 || j + n > nz - 1) return false; const a = Y[j * nx + i], gx = (Y[j * nx + i + n] - a) / n, gz = (Y[(j + n) * nx + i] - a) / n;
-      for (let q = 0; q <= n; q++) for (let p = 0; p <= n; p++){ const k = (j + q) * nx + i + p; if (own[k] || Math.abs(Y[k] - a - gx * p - gz * q) > .02) return false; } return true; };
+      for (let q = 0; q <= n; q++) for (let p = 0; p <= n; p++){ const k = (j + q) * nx + i + p; if (own[k] || Math.abs(Y[k] - a - gx * p - gz * q) > tol) return false; } return true; };
     const split = (i, j, n) => { if (i >= nx - 1 || j >= nz - 1) return; if (n > 1 && flat(i, j, n)) return quad(i, j, n);
       if (n > 1){ const h = n / 2; split(i, j, h); split(i + h, j, h); split(i, j + h, h); split(i + h, j + h, h); return; }
       const k = j * nx + i; if (!(own[k] && own[k + 1] && own[k + nx] && own[k + nx + 1])) quad(i, j, 1); };
     for (let j = tj; j < tj + T; j += 8) for (let i = ti; i < ti + T; i += 8) split(i, j, 8);
     if (!idx.length) continue;
+    const near = idx.length; tol = .25; split(ti, tj, T); const far = idx.length - near;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.setIndex(idx);
-    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; group.add(m);
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; group.add(m); g.setDrawRange(0, near); campusCell(x0 + ti * C + 1, z0 + tj * C + 1).set.push(f => f ? g.setDrawRange(near, far) : g.setDrawRange(0, near));
   }
-  { const S = 4, pos = [], idx = [], w = Math.floor((nx - 1) / S) + 1, h = Math.floor((nz - 1) / S) + 1;
+  { const S = 8, pos = [], idx = [], w = Math.floor((nx - 1) / S) + 1, h = Math.floor((nz - 1) / S) + 1;
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++){ let lo = 1e9; for (let q = -S; q <= S; q++) for (let p = -S; p <= S; p++){ const a = i * S + p, b = j * S + q; if (a >= 0 && b >= 0 && a < nx && b < nz) lo = Math.min(lo, Y[b * nx + a]); } pos.push(x0 + i * S * C, lo - 1, z0 + j * S * C); }
     for (let j = 0; j < h - 1; j++) for (let i = 0; i < w - 1; i++){ const a = j * w + i; idx.push(a, a + w, a + 1, a + 1, a + w, a + w + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); group.add(new THREE.Mesh(g, M('#35552a', {roughness:1}))); }
@@ -73,10 +75,11 @@ for (const r of ROADS_W) LK.paths.push({p:r.p, w:r.w, lake:r.lake || r.m === rin
 (function buildRoads(){
   /* every road is one ribbon laid on the ground (black-hole mode swaps in a flat copy): a row of points across it every 4 m, mitred at the bends, a disc at each end where
      ways meet. On a side slope a stretch is also cut lengthwise, on lines counted from the middle: asphalt and kerb then share their heights instead of poking through each
-     other. Split into 260 m cells so that what is out of view costs nothing */
-  const CELL = 260, byMat = new Map(), cell = (mat, x, z) => { let m = byMat.get(mat); if (!m) byMat.set(mat, m = new Map()); const k = Math.floor(x / CELL) + ',' + Math.floor(z / CELL); let a = m.get(k); if (!a) m.set(k, a = []); return a; };
+     other. Split into the 128 m cells of campusLod() (js/08-campus.js): what is out of view costs nothing, and far cells show a plain ribbon with a row every 12 m */
+  const byMat = new Map(), cell = (mat, x, z) => { let m = byMat.get(mat); if (!m) byMat.set(mat, m = new Map()); const k = campusCell(x, z); let a = m.get(k); if (!a){ m.set(k, a = []); a.far = []; } return a; };
   const slab = (x, z) => { const p = CF.A.from(x, z); return p[0] > AZ.FU0 - 5 && p[0] < AZ.FU1 + 3; };   /* the slabs of js/09-azone.js cover the middle of the promenade */
   const disc = (mat, x, z, h) => { const out = cell(mat, x, z), y = groundRaw(x, z), K = h < 3 ? 10 : 16, rings = [0, 1, 2, 3].some(k => Math.abs(groundRaw(x + Math.cos(k * 1.57) * h, z + Math.sin(k * 1.57) * h) - y) > .05) ? Math.ceil(h / 2) : 1;
+    if (h > 2) for (let k = 0; k < 6; k++){ const a = k * 1.0472, b = a + 1.0472; out.far.push(x, z, x + Math.cos(b) * h, z + Math.sin(b) * h, x + Math.cos(a) * h, z + Math.sin(a) * h); }
     for (let k = 0; k < K; k++){ const c0 = Math.cos(k / K * 6.28319), s0 = Math.sin(k / K * 6.28319), c1 = Math.cos((k + 1) / K * 6.28319), s1 = Math.sin((k + 1) / K * 6.28319);
       for (let q = 0; q < rings; q++){ const r0 = h * q / rings, r1 = h * (q + 1) / rings; out.push(x + c0 * r0, z + s0 * r0, x + c1 * r1, z + s1 * r1, x + c0 * r1, z + s0 * r1); if (q) out.push(x + c0 * r0, z + s0 * r0, x + c1 * r0, z + s1 * r0, x + c1 * r1, z + s1 * r1); } } };
   for (const r of KERBS.concat(ROADS_W)){
@@ -99,15 +102,21 @@ for (const r of ROADS_W) LK.paths.push({p:r.p, w:r.w, lake:r.lake || r.m === rin
         const strip = (u, v) => out.push(...pt(t0, v), ...pt(t1, u), ...pt(t0, u), ...pt(t0, v), ...pt(t1, v), ...pt(t1, u));
         if (rim){ strip(-h, -rim); strip(rim, h); } else for (let j = 0; j < us.length - 1; j++) strip(us[j], us[j + 1]); }
     }
+    /* the far ribbon: from one kept point to the next, 12 m or a bend apart */
+    if (!(rim && r.deco)) for (let i = 0; i < N - 1;){ let e = i + 1, l = Math.hypot(p[e][0] - p[i][0], p[e][1] - p[i][1]); const d0 = dir(i);
+      while (e < N - 1 && l < 12 && nb[e] === na[e]){ const d = dir(e); if (d[0] * d0[0] + d[1] * d0[1] < .94) break; l += Math.hypot(p[e + 1][0] - p[e][0], p[e + 1][1] - p[e][1]); e++; }
+      if (!(r.arc && slab(...p[i]) && slab(...p[e]))){ const A = na[i], B = nb[e], n = Math.max(1, Math.round(l / 12)), o = cell(r.m, ...p[i]).far, at = (t, s) => [p[i][0] + (p[e][0] - p[i][0]) * t + (A[0] + (B[0] - A[0]) * t) * s, p[i][1] + (p[e][1] - p[i][1]) * t + (A[1] + (B[1] - A[1]) * t) * s];
+        for (let k = 0; k < n; k++){ const a = k / n, b = (k + 1) / n; o.push(...at(a, h), ...at(b, -h), ...at(a, -h), ...at(a, h), ...at(b, h), ...at(b, -h)); } }
+      i = e; }
     if (!loop) for (const q of [p[0], p[N - 1]]) if (!(r.arc && slab(...q))) disc(r.m, ...q, h);
   }
-  for (const [mat, cells] of byMat) for (const xz of cells.values()){
+  for (const [mat, cells] of byMat) for (const [cl, near] of cells) for (const xz of [near, near.far]){ if (!xz.length) continue;
     const n = xz.length / 2, flat = new Float32Array(n * 3), lift = new Float32Array(n * 3), nor = new Float32Array(n * 3);
     for (let i = 0; i < n; i++){ const x = xz[i * 2], z = xz[i * 2 + 1], y = groundRaw(x, z), gx = (groundRaw(x + 1.5, z) - groundRaw(x - 1.5, z)) / 3, gz = (groundRaw(x, z + 1.5) - groundRaw(x, z - 1.5)) / 3, l = Math.hypot(gx, 1, gz);
       flat[i * 3] = lift[i * 3] = x; flat[i * 3 + 2] = lift[i * 3 + 2] = z; lift[i * 3 + 1] = y; nor[i * 3] = -gx / l; nor[i * 3 + 1] = 1 / l; nor[i * 3 + 2] = -gz / l; }
     const g = new THREE.BufferGeometry(), attr = new THREE.BufferAttribute(lift.slice(), 3); g.setAttribute('position', attr); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); AZ.roads.push({attr, flat, lift});
     g.computeBoundingSphere(); g.boundingSphere.radius += 25;   /* room for the flat copy */
-    const m = new THREE.Mesh(g, mat); m.position.y = .045; m.receiveShadow = true; scene.add(m);
+    const isFar = xz !== near, m = new THREE.Mesh(g, mat); m.position.y = isFar ? .3 : .045; m.receiveShadow = true; m.visible = !isFar; scene.add(m); cl.set.push(f => { m.visible = f === isFar; });
   }
 })();
 function segDist(x, z, a, b){
@@ -121,7 +130,8 @@ function segDist(x, z, a, b){
     if (r.kind !== 'road') continue; let acc = 4;   /* the big roads outside are one-way pairs */
     for (let i = 0; i < r.p.length - 1; i++){
       const [x0, z0] = r.p[i], [x1, z1] = r.p[i + 1], l = Math.hypot(x1 - x0, z1 - z0), h = Math.atan2(x1 - x0, z1 - z0);
-      for (; acc < l; acc += 8){ const x = x0 + (x1 - x0) * acc / l, z = z0 + (z1 - z0) * acc / l, ux = (x1 - x0) / l, uz = (z1 - z0) / l; spots.push([x, z, h, Math.atan((groundRaw(x + ux * 1.5, z + uz * 1.5) - groundRaw(x - ux * 1.5, z - uz * 1.5)) / 3)]); } acc -= l;
+      for (; acc < l; acc += 8){ const x = x0 + (x1 - x0) * acc / l, z = z0 + (z1 - z0) * acc / l; if (r.id === '496741' && x > 374 && x < 506) continue;   /* red brick there, js/09-b1.js */
+        const ux = (x1 - x0) / l, uz = (z1 - z0) / l; spots.push([x, z, h, Math.atan((groundRaw(x + ux * 1.5, z + uz * 1.5) - groundRaw(x - ux * 1.5, z - uz * 1.5)) / 3)]); } acc -= l;
     }
   }
   const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(.22, 3).rotateX(-Math.PI / 2), flatMat('#f1ede4', 8), spots.length);
@@ -183,7 +193,7 @@ inFrame(CF_HERE, () => iaecBuild(iaec), campusRaw(-212, 114));   /* js/09-iaec.j
 const p2 = {name:'研究生研究中心（二期）', tag:'二期', desc:'平面图上用红色虚线圈出的二期项目，标注为研究生研究中心（Postgraduate Research Centre）。', spawn:[-480, 60, 0]};
 [[175,295,-10],[160,392,0],[300,430,15],[392,485,-20],[190,492,10],[440,578,0],[420,668,10]].forEach(([px, py, r], i) =>
   inFrame(CF['P' + i], () => building({arcade:true, px, py, rot:r, wp:80, dp:70, floors:4, roof:'#a8552f', info:p2, label:i === 2 ? '研究生研究中心（二期）' : false, minor:true})));
-p2.spawn = [-452, 44, 0];
+p2.spawn = [-438, -10, Math.PI];   /* on its service road, in front of the middle block */
 
 /* LY dorm towers + LY3 dining */
 const lyDesc = '校内宿舍楼。十字形平面的高层塔楼，房间带独立卫浴。';
@@ -789,7 +799,7 @@ P.moved = true;   /* from here on P() gives real places: a point of the old plan
 /* ---------- checkpoints ---------- */
 const CPW = [
   ['南门', ...CF.A.to(96, 252)], ['A3 百姓大楼', ...CF.A.to(103, 127.5)], ['音乐岛', 6, -143], ['中心湖', 236, 8],
-  ['LY3 食堂', ...lkLoc(0, 38)], ['D6 食堂', ...P(1545, 175)], ['田径场', FIELD.x, FIELD.z], ['研究生中心', -438, -2]
+  ['LY3 食堂', ...lkLoc(0, 38)], ['D6 食堂', ...P(1545, 175)], ['田径场', FIELD.x, FIELD.z], ['研究生中心', -438, -10]
 ];
 const CPS = CPW.map(([name, x, z]) => ({name, x, z}));
 const coinGeo = new THREE.CylinderGeometry(1.5, 1.5, .32, 36); coinGeo.rotateX(Math.PI / 2);

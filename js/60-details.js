@@ -75,20 +75,35 @@ function lot(cx, cz, w, d, lines, o){
 }
 const PALETTE = ['#c0392b', '#2d5d8a', '#1f1f22', '#f0eee8', '#7f8c8d', '#d4a017', '#2e7d5b', '#8e44ad'];
 (function(){
-  const L1 = [];
-  for (let k = 0; k <= 16; k++){ const zz = -18 + k * 3.2; L1.push([502, zz, 6, .14], [536, zz, 6, .14]); }
-  /* east lot: the driveway leaves its east side for the ring road (it used to sit in the grass with no way in) */
-  const S1 = []; for (let k = 0; k < 16; k++){ const zz = -18 + k * 3.2 + 1.6; S1.push([499.4, zz, Math.PI / 2], [538.6, zz, Math.PI / 2]); }
-  lot(519, 8, 46, 60, L1, {side:'e', gap:[3.5, 12.5], stops:S1, drive:[541.8, 3.5, 549.6, 12.5]});
-  [[502, -10], [502, -.4], [502, 15.6], [536, -13.2], [536, 2.8], [536, 25.2]].forEach(([x, z], i) => makeCar('sedan', PALETTE[i % PALETTE.length], x, z, x < 519 ? -Math.PI / 2 : Math.PI / 2));
+  /* by the courts: the real strips of bays (OpenStreetMap) either side of the road between B1 and the courts; the north side is drawn with B1's own red-brick drive (js/09-b1.js).
+     The road falls away at its east end, so everything is laid on the ground point by point; black-hole mode flattens it with the roads (AZ.roads) */
+  const lay = (g, mat) => { const p = g.attributes.position, flat = p.array.slice(), lift = flat.slice(); for (let i = 0; i < p.count; i++) lift[i * 3 + 1] += groundRaw(lift[i * 3], lift[i * 3 + 2]); p.array.set(lift); AZ.roads.push({attr:p, flat, lift});
+    if (g.index || g.attributes.normal) g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); return m; };
+  const road = CG.roads.find(r => r.id === '496741').p, roadZ = x => { for (let i = 1; i < road.length; i++){ const [a, b] = road[i - 1], [c, d] = road[i]; if ((a - x) * (c - x) <= 0 && a !== c) return b + (d - b) * (x - a) / (c - a); } return -41; };
+  const quad = (out, x0, x1, z0, z1, y) => { const n = Math.max(1, Math.round((x1 - x0) / 4)); for (let k = 0; k < n; k++){ const a = x0 + (x1 - x0) * k / n, b = x0 + (x1 - x0) * (k + 1) / n; out.push(a, y, z0(a), a, y, z1(a), b, y, z1(b), a, y, z0(a), b, y, z1(b), b, y, z0(b)); } };
+  const geo = a => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(a), 3)); g.computeVertexNormals(); return g; };
+  const tar = [], white = [], kerb = [], parked = [];
+  for (const [x0, x1, s, cars] of [[380, 446, 1, [4, 9, 15]], [465, 511, 1, [6]]]){
+    const near = x => Math.max(roadZ(x) + 3.2, -35.85), far = x => near(x) + 5.4, lo = s < 0 ? far : near, hi = s < 0 ? near : far;
+    quad(tar, x0, x1, lo, hi, .05); clearArea((x0 + x1) / 2, (near(x0) + far(x1)) / 2, (x1 - x0) / 2 + 1.5, 5);
+    const n = Math.floor((x1 - x0) / 2.6), w = (x1 - x0) / n;
+    for (let k = 0; k <= n; k++) quad(white, x0 + k * w - .07, x0 + k * w + .07, lo, hi, .062);
+    for (let x = x0; x < x1 - .1; x += w) for (const [a, d, h, col] of [[.0, 5.55, .16, '#b9b2a6'], [w / 2, 4.7, .13, '#cfc9bd']]){ const len = a ? 1.6 : w + .05; tbox(kerb, len, h, .22, x + (a || w / 2), h / 2 + groundRaw(x + w / 2, near(x + w / 2) + d), near(x + w / 2) + d, col); }
+    for (const k of cars) parked.push([x0 + (k + .5) * w, near(x0 + (k + .5) * w) + 2.5, 0]);
+  }
+  lay(geo(tar), flatMat('#6e6b66', 4)); lay(geo(white), flatMat('#f1ede4', 8));
+  { const m = new THREE.Mesh(geoMerge(kerb), decoMat); m.receiveShadow = true; scene.add(m); AZ.meshes.push(m); }
+  [[-51.2, 33.2], [-20.1, 33.2], [21.1, 33.2]].forEach(([x, z]) => parked.push([CF.B1.nx + x, CF.B1.nz + z, Math.PI]));
+  parked.forEach(([x, z, h], i) => makeCar('sedan', PALETTE[i % PALETTE.length], x, z, h));
   const L2 = [];
   for (let k = 0; k <= 10; k++) L2.push([-220 + k * 3.2, 200, .14, 6]);
-  /* west lot: a driveway north to the road past the auditorium */
+  /* west lot: level ground below the exchange centre, its way in on the east side off the loop road */
   const S2 = []; for (let k = 0; k < 10; k++) S2.push([-218.4 + k * 3.2, 202.6, 0]);
-  lot(-204, 200, 38, 14, L2, {side:'n', gap:[-207.5, -200.5], stops:S2.filter((p, i) => i !== 4 && i !== 5), drive:[-207.5, 174.5, -200.5, 193.2]});
-  { const k = new THREE.Mesh(geoMerge(lotDeco), decoMat); k.receiveShadow = true; k.castShadow = true; scene.add(k); }
-  [[-218.4, 200], [-212, 200], [-199.2, 200], [-192.8, 200]].forEach(([x, z], i) => makeCar('sedan', PALETTE[(i + 3) % PALETTE.length], x, z, Math.PI));
-  addLabel('停车场', 519, 5, 8, true); addLabel('停车场', -204, 5, 200, true);
+  inFrame(campusFrame(-204, 200, -206, 198, 0), () => {
+    lot(-204, 200, 38, 14, L2, {side:'e', gap:[194.5, 199], stops:S2, drive:[-185, 194.5, -180.5, 199]});
+    const k = new THREE.Mesh(geoMerge(lotDeco), decoMat); k.receiveShadow = true; k.castShadow = true; scene.add(k); });
+  [[-220.4, 198], [-214, 198], [-201.2, 198], [-194.8, 198]].forEach(([x, z], i) => makeCar('sedan', PALETTE[(i + 3) % PALETTE.length], x, z, Math.PI));
+  addLabel('停车场', 440, 5, -41, true); addLabel('停车场', -206, 5, 198, true);
 })();
 
 /* ---------- fountain in the central lake ---------- */

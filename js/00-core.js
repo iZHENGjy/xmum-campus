@@ -260,6 +260,7 @@ let lodOverview = false;
 function updateLod(){
   const y = camera.position.y; if (lodOverview ? y < 130 : y > 160) lodOverview = !lodOverview;
   for (const s of lodSets) s.update(camera.position, lodOverview);
+  campusLod(camera.position);
 }
 
 /* ---------- facade textures: 0 teaching (rect), 1 teaching (arched), 2 dorm, 3 dorm on a red-brick base; tone 0-2 = slightly different plaster ----------
