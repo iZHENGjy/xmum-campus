@@ -552,9 +552,9 @@
   }
   function allDown(p){
     sim.stage = 3; sim.tStage = sim.tDown = sim.t; sim.next = '';
-    bringDown(() => true, p, 58, 1.15);
+    bringDown(() => true, p, 170, 1.15);
     sim.emit.push({t1:sim.t + 3.4, rate:pick(11, 26, 44), acc:0, f(){ surge(0, 0, HX, HZ); }}, {t0:sim.t + .6, t1:sim.t + 6.5, rate:pick(4, 8, 13), acc:0, f(){ plume(0, 0, HX * .75, HZ * .75); }}, {t0:sim.t + 2, t1:sim.t + 14, rate:pick(1, 2, 3), acc:0, f(){ const x = rr(-HX, HX), z = rr(-HZ, HZ); dust(x, heap(x, z), z, rr(-1, 1), rr(.5, 2), rr(-1, 1), 6, rr(16, 26), rr(5, 9), .26, .8, .5, 0); }});
-    snd.collapse(1.2); slowmo(.34, .85); shake(2.4); sim.up = 1; ST.lbls.forEach(L => { L.dead = true; }); G.score.a3 = 1; sim.fell = false;
+    snd.collapse(1.2); slowmo(.42, .55); shake(2.4); sim.up = 1; ST.lbls.forEach(L => { L.dead = true; }); G.score.a3 = 1; sim.fell = false;
   }
   function mapGrey(){ ST.fps.forEach(f => { if (!('_gc' in f)) f._gc = f.color; f.color = '#8d857a'; }); }
   /* dust racing out along the ground from the foot of the walls, and dust climbing above them */
@@ -587,7 +587,7 @@
   /* ====================================================================================================================
      4. dust: one draw call, moved by the shader
      ==================================================================================================================== */
-  const DN = Math.round(pick(90, 210, 380) * (TOUCH ? .7 : 1)), THIN = TOUCH ? .66 : 1, DA = {a:4, b:4, c:4, d:4}, dGeo = new THREE.InstancedBufferGeometry(), dAt = {};
+  const DN = Math.round(pick(90, 210, 380) * (TOUCH ? .7 : 1)), THIN = TOUCH ? .66 : .6, DA = {a:4, b:4, c:4, d:4}, dGeo = new THREE.InstancedBufferGeometry(), dAt = {};
   dGeo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); dGeo.setIndex([0, 1, 2, 0, 2, 3]); dGeo.instanceCount = DN;
   for (const k in DA){ dAt[k] = new THREE.InstancedBufferAttribute(new Float32Array(DN * 4), 4); dAt[k].setUsage(THREE.DynamicDrawUsage); dGeo.setAttribute('d' + k, dAt[k]); }
   for (let i = 0; i < DN; i++) dAt.a.setW(i, -999);
@@ -629,7 +629,7 @@
   function dustW(x, y, z, vx, vy, vz, s0, s1, life, al, drag, rise, tint, gy){
     const i = dI++ % DN; dAt.a.setXYZW(i, x, y, z, sim.t); dAt.b.setXYZW(i, vx, vy, vz, life); dAt.c.setXYZW(i, s0, s1, al, R()); dAt.d.setXYZW(i, Math.max(.05, drag), rise, gy, tint || 0); dUntil = Math.max(dUntil, sim.t + life); dDirty = true;
   }
-  function dust(x, y, z, vx, vy, vz, s0, s1, life, al, drag, rise, tint){ const k = THIN * fxK; if (k < 1 && R() > k) return; if (k < 1) al = Math.min(.8, al * (1.25 - .25 * k)); dustW(toX(x, z), F.y + y, toZ(x, z), vx * F.c + vz * F.s, vy, -vx * F.s + vz * F.c, s0, s1, life, al, drag, rise, tint, F.y + ground(x, z)); }
+  function dust(x, y, z, vx, vy, vz, s0, s1, life, al, drag, rise, tint){ const k = THIN * fxK; if (k < 1 && R() > k) return; if (TOUCH) al = Math.min(.8, al * (1.25 - .25 * k)); dustW(toX(x, z), F.y + y, toZ(x, z), vx * F.c + vz * F.s, vy, -vx * F.s + vz * F.c, s0, s1, life, al, drag, rise, tint, F.y + ground(x, z)); }
   function dustRing(x, z, n, v, s0, s1, life, al){ const g = groundAt(x, z); for (let k = 0; k < n; k++){ const a = (k + R()) / n * 6.283, c = Math.cos(a), s = Math.sin(a), w = v * rr(.7, 1.15), r = rr(3, 6); dustW(x + c * r, g + rr(.5, 2), z + s * r, c * w, rr(.3, 2.5), s * w, s0 * rr(.8, 1.2), s1 * rr(.8, 1.2), life * rr(.75, 1.2), al * rr(.7, 1), 1.9, rr(.1, .5), 0, g); } }
   const _v = new THREE.Vector3();
   function dustLook(){
