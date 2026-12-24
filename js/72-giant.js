@@ -1134,8 +1134,10 @@
   }
   /* he shrinks on open ground: never inside a building that is about to grow back */
   function openGround(){
-    const cx = Math.sin(camYaw) * 9, cz = Math.cos(camYaw) * 9, bad = (x, z) => outOfMap(x, z, 6) || footBlocked(x, z) || blds.some(b => footprint(b, x, z, 9)) || heapAt(x, z) > .3 || heapAt(x + cx, z + cz) > .3 || heapAt(x + cx * .5, z + cz * .5) > .3;   /* nor under a heap, he or the camera behind him */ if (!bad(nw.x, nw.z)) return null;
-    for (let r = 14; r < 170; r += 9) for (let k = 0; k < 16; k++){ const a = camYaw + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 8, x = nw.x + Math.sin(a) * r, z = nw.z + Math.cos(a) * r; if (!bad(x, z)) return {x0:nw.x, z0:nw.z, y0:nw.y, x1:x, z1:z}; }
+    const lie = []; for (const b of G.nb) if (b.a && !b.original && b.sim.stage > 1) for (let i = 0, a = b.a, e = b.cut.E, F = b.F; i < b.cut.N; i++){ const q = i * 3, m = Math.hypot(e[q], e[q + 1], e[q + 2]); if (a.stt[i] === HOME || a.sc[i] < .3 || m < 1.6) continue; const x = a.P[q], z = a.P[q + 2]; lie.push(F.x + x * F.c + z * F.s, F.z - x * F.s + z * F.c, m); }   /* the big pieces lying about */
+    const under = (x, z) => { for (let i = 0; i < lie.length; i += 3) if (Math.abs(lie[i] - x) < lie[i + 2] + 5 && Math.abs(lie[i + 1] - z) < lie[i + 2] + 5) return true; return false; };
+    const cx = Math.sin(camYaw) * 9, cz = Math.cos(camYaw) * 9, bad = (x, z) => outOfMap(x, z, 6) || footBlocked(x, z) || blds.some(b => footprint(b, x, z, 9)) || heapAt(x, z) > .3 || heapAt(x + cx, z + cz) > .3 || heapAt(x + cx * .5, z + cz * .5) > .3 || under(x, z) || under(x + cx, z + cz);   /* nor under a heap, he or the camera behind him */ if (!bad(nw.x, nw.z)) return null;
+    for (let r = 14; r < 230; r += 9) for (let k = 0; k < 16; k++){ const a = camYaw + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 8, x = nw.x + Math.sin(a) * r, z = nw.z + Math.cos(a) * r; if (!bad(x, z)) return {x0:nw.x, z0:nw.z, y0:nw.y, x1:x, z1:z}; }
     const q = shoreNear(nw.x, nw.z); return {x0:nw.x, z0:nw.z, y0:nw.y, x1:q[0], z1:q[1]};
   }
   function finish(){ if (G.st !== 'on') return; G.st = 'shrink'; G.t = 0; G.jump = null; G.sit = 0; nw.state = 'idle'; G.slowTo = G.slow = 1; G.slowT = 0; snd.shrink(); G.hop = openGround();
