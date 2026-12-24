@@ -119,6 +119,8 @@ const LOOK = window.LOOK = (() => {
       /* soft wrap light, and a yellow-green glow when the sun is behind the leaves */
       vec3 lfL = directionalLights[ 0 ].direction; float lfw = dot( normal, lfL ) * 0.5 + 0.5, lfb = max( - dot( normalize( vViewPosition ), lfL ), 0.0 );
       reflectedLight.indirectDiffuse += material.diffuseColor * directionalLights[ 0 ].color * ( vec3( 0.17, 0.18, 0.10 ) * lfw * lfw + vec3( 0.30, 0.34, 0.08 ) * lfb * lfb * lfb );
+      /* seen from below a crown is lit through, never black */
+      float lfu = max( - inverseTransformDirection( normal, viewMatrix ).y, 0.0 ); reflectedLight.indirectDiffuse += material.diffuseColor * ( directionalLights[ 0 ].color * vec3( 0.34, 0.40, 0.14 ) + ambientLightColor + 0.10 ) * lfu;
     }
     #endif`.replace('LOOK_AO_DIRECT', '( 0.35 + 0.65 * float( LOOK_FLAT ) )');
   C.lights_pars_begin += `
