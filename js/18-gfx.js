@@ -401,7 +401,7 @@ const gfxPost = (() => {
 /* ---------- the frame ---------- */
 function gfxRender(dt, T){
   const lamp = bulbMat.emissiveIntensity, rain = wx.rain;
-  gfxU.time.value = T; gfxU.wind.value = .035 + rain * .05; gfxU.ripple.value = .1 + rain * .12;
+  gfxU.time.value = T; gfxU.wind.value = .035 + rain * .05 + wx.storm * (.07 + .05 * Math.sin(T * .9) * Math.sin(T * .31)); gfxU.ripple.value = .1 + rain * .12;
   gfxU.sky.value.copy(skyU.hor.value).lerp(skyU.top.value, .35);
   gfxShineTick();
   updateLod(); gfxNpcDetail(); gfxCarDetail(lamp); gfxShadowTick();
