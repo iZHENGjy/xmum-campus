@@ -5,7 +5,7 @@
  *                                    不调用也行，start() 会自己补，但刚变大的一两秒里楼还踩不动。
  *   XGiant.start(opts)   → true / false（现在不能变大，比如在车上、在室内、楼还在长回来）
  *       opts.intro   true：开局模式。不弹结算卡、不进冷却、不记纪录、不加时，也不弹「先下车」这类提示，由调用方接手
- *       opts.time    变大多少秒（不写是 60；平时每拆一栋加 2 秒，最多加 20 秒）
+ *       opts.time    变大多少秒（不写是 60；平时每拆一栋加 1 秒，最多加 10 秒）
  *       opts.target  'A3'：先把奶娃放到这栋楼正门外 42 米（按一次跳就能砸中）、脸朝楼；不写就在原地变大。只想切楼不想挪人：加 place:false
  *       opts.onEnd   function(bill)：正常结束（缩回原样）时调用一次；中途切模式、中途被 reset 时 bill 是 null
  *   XGiant.abort()                   立刻退出并全部还原，不调用 onEnd，没在玩时调用也没事
@@ -21,7 +21,7 @@
  *      同款的楼（LY 八栋、A 区四栋、研究生中心七栋）只切一次，共用顶点。平时画原来的楼，一挨打就换成碎块。
  *   2. 每个顶点记着自己的块号，顶点着色器从一张小数据贴图（uCells，每栋楼占五行）里读这块的位置、旋转、缩放。
  *   3. use(b) 把一栋楼的数据换到手上，下面的 N、P、sim、HX……都指这一栋；on(b, f) 临时换一下再换回来。
- *   4. 塌法在 FAM 里：A3 先一边再全塌；大屋顶滑下来再倒墙；LY 整栋倒下去砸旁边的；食堂和音乐厅从中间塌；D 区一层压一层；B1 一段接一段。
+ *   4. 塌法在 FAM 里：A3 先一边再全塌；A 区先掉屋顶、再砸一下倒墙，别的大屋顶一下就滑下来倒掉；LY 整栋倒下去砸旁边的；食堂和音乐厅从中间塌；D 区一层压一层；B1 一段接一段。
  *   5. 塌完、不动了的楼不再计算，只画剩下的那几十块（settle）。同时在动的碎块有总上限（LOOSE_MAX）。
  *   6. 小碎片用 InstancedMesh，废墟堆是一张高度图，灰尘是一次绘制的公告板。这三样全校共用一份。
  *   7. 巨型期间整个 updateNaiwaMode 换成 giantFrame：任务、光圈、保安、上车、进门都停住；暂停和切后台时跟着游戏一起停。
@@ -80,18 +80,19 @@
      1. which buildings can come down, how each kind of them does it, and what it costs
      fam: a3 = one wing, then the rest · roof = the big roof slides off, then the walls open outward · tip = pushed over sideways, takes the next one along
           cave = the wide roof goes in the middle · stack = floor onto floor · row = one stretch after another, from the end that was hit · small = flat at one step
+     hp: a jump is worth 1, so 1.75 is two of them; every building that goes makes the next hit 12 % harder, and from the seventh on one is enough · two: the first hit brings the roof down
      dim: pieces along x, y, z on 高清 · wall: how high the floors inside go · fl: height of a storey · spread: how far the pieces may land outside the walls
      ==================================================================================================================== */
   const SPEC = [
     [/^A3/, {fam:'a3', key:'a3', dim:[10, 8, 8], hp:1.75, price:88e6, fl:3.6, own:true, joke:['图书馆的书（全部逾期）', 14000, 100]}],
-    [/^A[1245]$/, {fam:'roof', key:'a', dim:[8, 6, 8], price:42e6, wall:20.5, fl:3.7, joke:['投影仪 × 64（本来就连不上）', 64, 1850]}],
+    [/^A[1245]$/, {fam:'roof', key:'a', two:true, hp:1.75, dim:[8, 6, 8], price:42e6, wall:20.5, fl:3.7, joke:['投影仪 × 64（本来就连不上）', 64, 1850]}],
     [/^国际学术交流中心/, {fam:'roof', key:'ia', solo:true, dim:[6, 5, 5], price:23e6, wall:18, fl:4, nm:'国际学术交流中心', unit:'段', joke:['还没开始的茶歇 × 1', 1, 3888]}],
     [/^研究生/, {fam:'roof', key:'g', dim:[6, 5, 5], price:31e6, wall:14.5, fl:3.6, nm:'研究生中心', joke:['跑了三个月的实验数据（没备份）', 1, 90000]}],
-    [/^LY\d$/, {fam:'tip', key:'ly', dim:[5, 10, 5], price:66e6, wall:58, fl:3.6, spread:62, joke:['晾在阳台上的衣服 × 1,204', 1204, 38]}],
+    [/^LY\d$/, {fam:'tip', key:'ly', hp:1.75, dim:[5, 10, 5], price:66e6, wall:58, fl:3.6, spread:62, joke:['晾在阳台上的衣服 × 1,204', 1204, 38]}],
     [/^LY3/, {fam:'cave', key:'ly3', roofy:true, dim:[7, 3, 8], price:18e6, wall:15, fl:5, joke:['食堂今天的鸡腿 × 860', 860, 6.5]}],
-    [/^D\d$/, {fam:'stack', key:'d', solo:true, dim:[9, 5, 6], price:28e6, wall:20, fl:3.4, joke:['没写完的作业 × 312', 312, .5]}],
+    [/^D\d$/, {fam:'stack', key:'d', hp:1.75, solo:true, dim:[9, 5, 6], price:28e6, wall:20, fl:3.4, joke:['没写完的作业 × 312', 312, .5]}],
     [/^D6/, {fam:'cave', key:'d6', roofy:true, dim:[11, 3, 11], price:16e6, wall:11, fl:4.6, joke:['打到一半的奶茶 × 240', 240, 9.9]}],
-    [/^B1/, {fam:'row', key:'b1', grey:true, dim:[15, 4, 7], price:52e6, wall:19, fl:4.4, joke:['社团借走没还的桌子 × 77', 77, 260]}],
+    [/^B1/, {fam:'row', key:'b1', hp:1.75, grey:true, dim:[15, 4, 7], price:52e6, wall:19, fl:4.4, joke:['社团借走没还的桌子 × 77', 77, 260]}],
     [/音乐厅/, {fam:'cave', key:'hall', grey:true, dim:[7, 4, 6], price:47e6, wall:0, joke:['三角钢琴 × 1（刚调好音）', 1, 980000]}],
     [/^东门/, {fam:'small', key:'gate', dim:[2, 3, 5], price:1.2e6, wall:0, hp:.05, joke:['升降杆 × 1（本来就是开着的）', 1, 4500]}],
     [/^音乐岛/, {fam:'small', key:'isle', dim:[7, 3, 7], price:6e6, wall:0, hp:.2, low:1.7, joke:['天鹅的精神损失费', 1, 5200]}]
@@ -120,7 +121,7 @@
       const total = structures.filter(o => hit0[0].test(nameOf(o))).length;
       blds.push({id:blds.length, name:sp.nm ? sp.nm + (total > 1 ? sp.unit ? '第' + '一二三四'[k - 1] + sp.unit : ' ' + k + ' 号楼' : '') : nm0, sp, key, ST:s, F, root, BOX:q.box, HX:q.HX, HZ:q.HZ, TOP:q.box.max.y, rad:Math.hypot(q.HX, q.HZ), ready:false, original:true, still:false, a:null, cut:null, meshes:[], sim:newSim()}); yield;
     } }
-  function newSim(){ return {stage:0, D:0, tStage:0, next:'', nextT:0, nextP:null, sw:[0, 0, 0, 0], check:0, gone:0, tDown:0, tFell:0, fell:false, up:1, back:false, backT:0, wing:1, emit:[], heapOn:0, bodyPush:null, lights:1, lightsOut:0, busy:0, hf:0, top2:false, thuds:0, thT:0, tip:null, pan:null, chain:0}; }
+  function newSim(){ return {stage:0, D:0, tStage:0, next:'', nextT:0, nextP:null, sw:[0, 0, 0, 0], lean:[0, 0], check:0, gone:0, tDown:0, tFell:0, fell:false, up:1, back:false, backT:0, wing:1, emit:[], heapOn:0, bodyPush:null, lights:1, lightsOut:0, busy:0, hf:0, top2:false, thuds:0, thT:0, tip:null, pan:null, chain:0, roofT:0}; }
 
   /* ---------- the building at hand. Everything below that says N, P, sim, HX … means this one; on(b, f) does f with b at hand and puts the last one back ---------- */
   let B = null, ST, F, root, sim, HX, HZ, TOP, DIM, N = 0, C, E, layer, colOf, below, side4, isRoof, isWall, P, V, W, O, stt, T0, K1, sc, brk, crk, crkTo, crkT, dim, bnc, crushIt, sld, bk, data, src, colTop, gnd, GN, GS, hp, hs, hNoise, hPos, HN, HM, cw, cd, heapGeo, heapMesh;
@@ -646,7 +647,7 @@
   function cellsTick(h){
     if (sim.check && clk > sim.check){ sim.check = 0; supports(); }
     /* the whole block wobbles on its foundations after a hit */
-    const s = sim.sw; for (let k = 0; k < 2; k++){ s[k + 2] += (-s[k] * 46 - s[k + 2] * 2.1) * h; s[k] += s[k + 2] * h; }
+    const s = sim.sw; for (let k = 0; k < 2; k++){ s[k + 2] += ((sim.lean[k] - s[k]) * 46 - s[k + 2] * 2.1) * h; s[k] += s[k + 2] * h; }
     if (sim.tip) tipTick(h); if (sim.pan) panTick(h);
     let thuds = 0, live = 0; const old = looseAll > LOOSE_MAX;
     for (let i = 0; i < N; i++){
@@ -683,13 +684,15 @@
   const hpOf = b => b.sp.hp || .85;
   function hit(b, p, power, kd, dir){
     if (!alive(b)) return; on(b, () => {
-      wake(); sim.D += power; sim.dir = dir || sim.dir;
+      wake(); if (kd !== 'kick' && power < 5 && ((B.sp.two && sim.stage === 2) || (B.sp.fam === 'tip' && sim.stage === 1)) && clk - sim.tStage < 1.4) return;   /* one jump, one hit */
+      if (G.on) power *= 1 + Math.min(8, G.fury) * .12; sim.D += power; sim.dir = dir || sim.dir;
       const l = Math.hypot(p.x, p.z) || 1, k = Math.min(1, power * 1.6); sim.sw[2] -= p.x / l * 9 * k; sim.sw[3] -= p.z / l * 9 * k;
-      if (sim.stage === 0){ sim.stage = 1; sim.tStage = clk; if (B.sp.fam !== 'small') crackOpen(p); }
+      if (sim.stage === 0){ sim.stage = 1; sim.tStage = clk; if (B.sp.fam !== 'small') crackOpen(p); if (B.sp.fam === 'tip' && dir && power < 5){ sim.lean[0] = (dir.x * F.c - dir.z * F.s) * 6; sim.lean[1] = (dir.x * F.s + dir.z * F.c) * 6; } }   /* a tower that has been bumped once stands crooked */
       if (B.sp.fam === 'a3'){
         if (sim.stage === 1 && sim.D >= .8 && !sim.next){ sim.next = 'wing'; sim.nextT = Math.max(clk + .3, sim.tStage + (kd === 'fall' ? .2 : .7)); sim.nextP = {x:p.x, z:p.z}; }
         if (sim.stage === 2 && sim.D >= hpOf(b) && !sim.next){ sim.next = 'all'; sim.nextT = Math.max(clk + .12, sim.tStage + (kd === 'fall' ? 1.2 : 1.8)); sim.nextP = {x:p.x, z:p.z}; }
-      } else if (sim.D >= hpOf(b) && !sim.next){ sim.next = 'go'; sim.nextT = clk + (kd === 'fall' ? .02 : kd === 'sit' ? .16 : .3); sim.nextP = {x:p.x, z:p.z}; }
+      } else if (B.sp.two && sim.stage === 1 && sim.D < hpOf(b)){ if (sim.D >= .7 && !sim.next){ sim.next = 'roof'; sim.nextT = clk + (kd === 'fall' ? .02 : .2); sim.nextP = {x:p.x, z:p.z}; } }
+      else if (sim.D >= hpOf(b) && !sim.next){ sim.next = 'go'; sim.nextT = clk + (kd === 'fall' ? .02 : kd === 'sit' ? .16 : .3); sim.nextP = {x:p.x, z:p.z}; }
     });
   }
   function crackOpen(p){
@@ -735,17 +738,26 @@
     const k = clamp(HX * HZ / 1500, .3, 1.15); if (B.sp.fam !== 'small') em(.5, 5, pick(3, 6, 10) * k, () => plume(0, 0, HX * .75, HZ * .75)); em(2, 9, pick(1, 2, 3) * k, () => { const x = rr(-HX, HX), z = rr(-HZ, HZ); dust(x, heap(x, z), z, rr(-1, 1), rr(.5, 2), rr(-1, 1), 6, rr(16, 26), rr(5, 9), .26, .8, .5, 0); });
     FAM[B.sp.fam](p); B.sim.busy = clk + 4;
   }
+  function roofOff(p){
+    const wide = HX >= HZ; sim.roofT = clk; snd.crack(); snd.collapse(.6); shake(1.2);
+    for (let i = 0; i < N; i++){
+      if (stt[i] !== HOME || !(isRoof[i] || C[i * 3 + 1] > TOP * .74)) continue; const a = i * 3, u = wide ? C[a + 2] : C[a], side = u >= 0 ? 1 : -1, run = Math.abs(u) / (wide ? HZ : HX), v = 9 + 5 * run + R(); const vx = wide ? rr(-.6, .6) : side * v, vz = wide ? side * v : rr(-.6, .6);
+      loose(i, (side > 0 ? 0 : .22) + (1 - run) * .16 + R() * .05, vx, 1.4, vz, vz * .032 + rr(-.05, .05), 0, -vx * .032 + rr(-.05, .05), false); sld[i] = .75 + .25 * (1 - run);
+    }
+    for (let k = cnt(46); k > 0; k--) tileFall(p, 99);
+  }
+  /* the first half for the A blocks: the walls stay up, bare */
+  function roofDown(p){
+    sim.stage = 2; sim.tStage = clk; sim.next = ''; roofOff(p); slowmo(.4, .7); say('屋顶掉了！'); sim.lightsOut = clk + .3; const wide = HX >= HZ;
+    at1(.9, () => { snd.boom(.8); shake(1.4); em(0, 1.8, pick(7, 16, 26), () => { const q = R() < .5 ? 1 : -1; surge(wide ? 0 : q * HX, wide ? q * HZ : 0, wide ? HX : 6, wide ? 6 : HZ); }); });
+    for (let i = 0; i < N; i++) if (stt[i] === HOME) crkTo[i] = Math.max(crkTo[i], .7);
+  }
   const FAM = {
     a3(p){ bringDown(() => true, p, 170, 1.15); em(0, 3.4, pick(11, 26, 44), () => surge(0, 0, HX, HZ)); snd.collapse(1.2); slowmo(.42, .5); shake(2.4); },
-    /* the big roof slides off to both sides in one sheet, holds its breath, and the walls open like a flower */
+    /* the big roof slides off to both sides in one sheet, holds its breath, and the walls open like a flower. The A blocks (two) lose the roof to the first hit and the walls to the second */
     roof(p){
-      const wide = HX >= HZ; snd.crack(); snd.collapse(.6); shake(1.2);
-      for (let i = 0; i < N; i++){
-        if (stt[i] !== HOME || !(isRoof[i] || C[i * 3 + 1] > TOP * .74)) continue; const a = i * 3, u = wide ? C[a + 2] : C[a], side = u >= 0 ? 1 : -1, run = Math.abs(u) / (wide ? HZ : HX), v = 9 + 5 * run + R(); const vx = wide ? rr(-.6, .6) : side * v, vz = wide ? side * v : rr(-.6, .6);
-        loose(i, (side > 0 ? 0 : .22) + (1 - run) * .16 + R() * .05, vx, 1.4, vz, vz * .032 + rr(-.05, .05), 0, -vx * .032 + rr(-.05, .05), false); sld[i] = .75 + .25 * (1 - run);
-      }
-      for (let k = cnt(46); k > 0; k--) tileFall(p, 99);
-      at1(1.1, () => { bringDown(() => true, {x:0, z:0}, 60, 2.3); snd.collapse(.9); snd.boom(.7); shake(1.7); slowmo(.45, .4); em(0, 3, pick(9, 20, 34), () => surge(0, 0, HX, HZ)); });
+      const off = sim.roofT; if (!off) roofOff(p);
+      at1(off ? .05 : 1.1, () => { bringDown(() => true, off ? p : {x:0, z:0}, 60, 2.3); snd.collapse(.9); snd.boom(.7); shake(1.7); slowmo(.45, .4); em(0, 3, pick(9, 20, 34), () => surge(0, 0, HX, HZ)); });
     },
     /* pushed over whole; js: tipTick */
     tip(p){
@@ -833,7 +845,7 @@
     }
   }
   function backTick(){
-    let left = 0; sim.lights = Math.min(1, (clk - sim.backT) / 2.4); sim.sw.fill(0);
+    let left = 0; sim.lights = Math.min(1, (clk - sim.backT) / 2.4); sim.sw.fill(0); sim.lean.fill(0);
     for (let i = 0; i < N; i++){
       if (stt[i] === KEEP) continue; const a = i * 3, b = i * 8, k = clamp((clk - T0[i]) / .8, 0, 1), e = k <= 0 ? 0 : backOut(k); if (k < 1) left++;
       for (let q = 0; q < 3; q++) P[a + q] = lerp(bk[b + q], C[a + q], e); P[a + 1] += Math.sin(k * Math.PI) * 5;
@@ -1067,9 +1079,9 @@
         const x = lx(), z = lz(), y = nw.y - F.y;
         if (b.sp.fam === 'tip'){
           const c = touchAt(x, z, BODY_R); if (!c || y > topAt(c.x, c.z)) return; const d = away(b), p = {x:c.x, y:clamp(y + 14, 5, TOP - 8), z:c.z};
-          hit(b, p, 1.4, 'fall', d); breakWindows(p, 60, 90); j.vx = -d.x * 7; j.vz = -d.z * 7; j.v = Math.min(j.v, 6); snd.boom(1); shake(1.9); G.svx -= 4; ring(nw.x + d.x * 8, nw.y + 14, nw.z + d.z * 8, d, 4, 34, .6, .5); return;
+          hit(b, p, 1, 'fall', d); breakWindows(p, 60, 90); j.vx = -d.x * 7; j.vz = -d.z * 7; j.v = Math.min(j.v, 6); snd.boom(1); shake(1.9); G.svx -= 4; ring(nw.x + d.x * 8, nw.y + 14, nw.z + d.z * 8, d, 4, 34, .6, .5); return;
         }
-        if (up || y > TOP + 2 || clk < G.smashT) return; wake(); const n = smash({x, y:y + 1, z}, BODY_R + .5, 9, 0, 0); if (!n) return;
+        if (up || y > TOP + 2 || clk < G.smashT) return; wake(); if (b.sp.two && sim.stage < 2 && !sim.next) hit(b, {x, y, z}, .8, 'fall'); const n = smash({x, y:y + 1, z}, BODY_R + .5, 9, 0, 0); if (!n) return;
         G.smashT = clk + .05; j.v = Math.max(j.v, -34); shake(.4); if (!G.hit0){ G.hit0 = true; snd.boom(.7); snd.crack(); slowmo(.45, .25); } for (let k = 0; k < pick(1, 2, 2); k++) dust(x + rr(-9, 9), y + rr(0, 6), z + rr(-9, 9), rr(-14, 14), rr(1, 8), rr(-14, 14), 3, rr(9, 15), rr(1.5, 3), .42, 1.5, .5, R() < .4 ? 1 : 0);
       });
     }
@@ -1082,7 +1094,7 @@
     topple(x, z, 50, 62, 21); throwCars(x, z, 44, 15); scare(190); propsHit(x, z, 26);
     for (const b of G.nb){
       const d = distTo(b, x, z); if (d > 38 || !alive(b)) continue; const dir = away(b);
-      on(b, () => { const u = lx(), v = lz(), over = d < 5, p = {x:clamp(u, -HX, HX), y:9, z:clamp(v, -HZ, HZ)}; wake(); if (over && B.sp.fam !== 'tip'){ const q = B.sp.fam === 'roof' ? .7 : 1; smash({x:u, y:7, z:v}, 12 * q, 11, 0, 0); smash({x:u, y:20, z:v}, 9.5 * q, 7, 0, 0); } hit(b, p, over ? 1 : lerp(.62, .25, d / 38), 'sit', dir); if (over && sim.stage < 3) crackOpenMore(p); });
+      on(b, () => { const u = lx(), v = lz(), over = d < 5, p = {x:clamp(u, -HX, HX), y:9, z:clamp(v, -HZ, HZ)}; wake(); if (over && B.sp.fam !== 'tip'){ const q = B.sp.fam === 'roof' && !(sim.roofT && clk - sim.roofT > 2) ? .7 : 1; smash({x:u, y:7, z:v}, 12 * q, 11, 0, 0); smash({x:u, y:20, z:v}, 9.5 * q, 7, 0, 0); } hit(b, p, over ? 1 : lerp(.62, .25, d / 38), 'sit', dir); if (over && sim.stage < 3) crackOpenMore(p); });
     }
   }
   function doLaugh(){ if (G.st !== 'on' || G.jump || G.sit > 0 || (nw.state === 'laugh' && G.laughT < 9)) return; nw.state = 'laugh'; nw.t = 0; G.laughT = 0; snd.laugh(); pickSide(); }
@@ -1092,7 +1104,7 @@
     if (t0 < .55 && G.laughT >= .55){ scare(200); for (const b of G.nb){ if (b.sp.fam === 'small' || !alive(b) || distTo(b, nw.x, nw.z) > 85) continue; const d = away(b); on(b, () => { wake(); const p = {x:clamp(lx(), -HX, HX), y:18, z:clamp(lz(), -HZ, HZ)}; breakWindows(p, 95, 75); hit(b, p, .2, 'laugh', d); }); } for (const c of cars) if (Math.hypot(c.x - nw.x, c.z - nw.z) < 80){ sfx.horn(); break; } }
   }
   /* every building that goes makes him a little bigger, a little faster, and gives him a little more time */
-  function wow(){ G.fury = Math.min(12, G.fury + 1); if (!G.opt.intro && G.st === 'on' && G.bonus < 20){ G.bonus += 2; G.left += 2; hud.plus(); } }
+  function wow(){ G.fury = Math.min(12, G.fury + 1); if (!G.opt.intro && G.st === 'on' && G.bonus < 10){ G.bonus++; G.left++; hud.plus(); } }
 
   /* ---------- the little things: two lakeside pavilions, the one on the hill, the covered walk. No pieces of their own: one step and they are gone in a puff of tiles ---------- */
   const props = []; { const by = {}; for (const o of scene.children) o.traverse(q => { const n = q.isMesh && q.userData.info && q.userData.info.name; if (n === '连廊' || (n && /亭$/.test(n))){ (by[n] = by[n] || new Set()).add(o); } });
@@ -1171,7 +1183,7 @@
     for (let q = want; q < 1.2; q += .1){ const f = freeDist(tx, ty, tz, d, q, yaw), c = (q - want) * 62 + (d - f) * .8 + (f < 34 ? 120 : 0); if (c < best - .01){ best = c; p = q; near = Math.max(34, f); } if (c <= (q - want) * 62 + .01) break; }
     G.camP += (p - G.camP) * (1 - Math.exp(-dt * (G.st === 'grow' ? 12 : p > G.camP ? 6 : 1.1))); G.camF += (near / d - G.camF) * (1 - Math.exp(-dt * (near / d < G.camF ? 7 : 1.6)));
     const cp = Math.cos(G.camP), sp = Math.sin(G.camP); const e = d * G.camF; _t.set(tx + Math.sin(yaw) * e * cp, 0, tz + Math.cos(yaw) * e * cp); _t.y = Math.max(groundAt(_t.x, _t.z) + 5.5, ty + e * sp);
-    _w.set(tx, ty + 7 + down * 2, tz); G.up += ((clk - G.tipT < 2 ? 15 : 0) - G.up) * (1 - Math.exp(-dt * 2.4)); _w.y += G.up; return d;
+    _w.set(tx, ty + 7 + down * 2, tz); G.up += ((clk - G.tipT < 2 ? 15 * G.camF * G.camF : 0) - G.up) * (1 - Math.exp(-dt * 2.4)); _w.y += G.up; return d;
   }
   const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
   /* where the camera goes for a jump or a laugh: round to the side with the clearer view, so his face and the building are both in the picture. camYaw (what the keys steer by) is never touched */
@@ -1272,7 +1284,7 @@
         else if (q < 2.4){ const e = k * smooth(0, .3, q) * (1 - smooth(2, 2.4, q)); aR.rotation.set(lerp(aR.rotation.x, 0, e), 0, lerp(aR.rotation.z, -2.45 + Math.sin(tm * 11) * .4, e)); eR.rotation.x = lerp(eR.rotation.x, -.2, e); Bd.rotation.z = -.09 * e; NW.mouth.scale.y = lerp(NW.mouth.scale.y, .07, e); }
       }
       if (nw.state === 'laugh') NW.mouth.scale.y = Math.max(NW.mouth.scale.y, .1 + Math.abs(Math.sin(T * 13)) * .1);
-      for (const e of NW.eyes){ e.scale.x = 1.32; e.scale.y *= 1.32; e.scale.z = 1.25; } NW.belly.scale.z += -G.sx * .55; const s = NAI_S * G.k; NW.root.scale.set(s * (1 - G.sx * .5), s * (1 + G.sx), s * (1 - G.sx * .5));
+      for (const e of NW.eyes){ e.scale.x = 1.32; e.scale.y *= 1.32; e.scale.z = 1.25; } NW.belly.scale.z += Math.max(-.02, -G.sx) * .55; const s = NAI_S * G.k; NW.root.scale.set(s * (1 - G.sx * .5), s * (1 + G.sx), s * (1 - G.sx * .5));
       if (gfxNwBlob) gfxNwBlob.scale.setScalar(.0001); ownBlob.visible = !renderer.shadowMap.enabled; if (ownBlob.visible){ ownBlob.position.set(nw.x, groundAt(nw.x, nw.z) + .2, nw.z); ownBlob.scale.setScalar(G.k * 1.6); }
     }; }
 
@@ -1280,7 +1292,7 @@
      8. the simulation step, shared by the giant's frame and the normal one (the ruins outlive the giant)
      ==================================================================================================================== */
   function bldTick(h){   /* the building at hand */
-    if (sim.next && clk >= sim.nextT){ const n = sim.next, p = sim.nextP; if (n === 'wing') wingDown(p); else doom(p); }
+    if (sim.next && clk >= sim.nextT){ const n = sim.next, p = sim.nextP; if (n === 'wing') wingDown(p); else if (n === 'roof') roofDown(p); else doom(p); }
     /* "gone" is said when it is: nearly every piece is on the heap (or broken up) */
     if (sim.stage === 3 && !sim.fell && !sim.back){ let up = 0; for (let i = 0; i < N; i++) if (stt[i] === HOME || (stt[i] === LOOSE && P[i * 3 + 1] > 13)) up++; sim.up = up / N; if (up < N * .05 || clk - sim.tDown > 7){ sim.fell = true; sim.tFell = G.wonT = clk; if (B.sp.fam !== 'small'){ if (clk > (G.quiet || 0)) say(B.name.replace(/ .*|（.*/, '') + ' 没了！'); snd.boom(.6); shake(.7); } } }
     if (sim.lightsOut){ const q = clk - sim.lightsOut; sim.lights = q > 1.1 ? 0 : q > 0 ? (R() < .5 ? .15 : 1) : 1; if (q > 1.1) sim.lightsOut = 0; }
@@ -1332,7 +1344,8 @@
     body.giant #toast,body.giant #ntWrap,body.giant #qtalk{display:none!important}
     #gnCard{position:fixed;z-index:9;left:24px;bottom:24px;width:min(350px,calc(100% - 32px));box-sizing:border-box;padding:18px 20px 16px;background:var(--panel-solid);border-top:4px solid var(--tile);max-height:calc(100% - 48px);overflow:auto;animation:gnC .45s cubic-bezier(.2,1.5,.4,1)} #gnCard[hidden]{display:none} @keyframes gnC{from{transform:translateY(40px) scale(.85);opacity:0}}
     #gnCard .eyebrow{color:var(--tile);font-weight:800;letter-spacing:.06em;font-size:16px} #gnCard .rec{margin:-6px 0 8px;font-weight:700;color:var(--tile)} #gnCard li i{font-style:normal;font-size:11px;font-weight:700;color:#fff;background:var(--tile);border-radius:3px;padding:1px 5px;margin-right:6px} #gnCard li i:empty{display:none} #gnCard .hrow{display:flex;gap:8px;flex-wrap:wrap} #gnCard .btn:disabled{opacity:.55} #gnCard h2 small{display:block;font-size:15px;font-weight:600} #gnCard h2{white-space:nowrap;font:800 clamp(21px,6vw,28px)/1.25 var(--display);margin:6px 0 10px;font-variant-numeric:tabular-nums} #gnCard ul{list-style:none;margin:0 0 10px;padding:0;font-size:13.5px} #gnCard li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line)} #gnCard li b{font-variant-numeric:tabular-nums;white-space:nowrap} #gnCard p{margin:0 0 13px;font-size:12.5px;line-height:1.65;color:var(--muted)}
-    @media (max-width:700px){ #gnHud{top:calc(var(--safe-t,0px) + 58px)} #gnHud .t{font-size:28px} #gnCard{left:50%;margin-left:calc(min(350px,100% - 32px) / -2);bottom:calc(var(--safe-b,0px) + 14px);padding:14px 16px 12px} #gnCard li{padding:3px 0;font-size:13px} }`; document.head.appendChild(s); }
+    @media (max-width:700px){ #gnHud{top:calc(var(--safe-t,0px) + 58px)} #gnHud .t{font-size:28px} #gnCard{left:50%;margin-left:calc(min(350px,100% - 32px) / -2);bottom:calc(var(--safe-b,0px) + 14px);padding:14px 16px 12px} #gnCard li{padding:3px 0;font-size:13px} }
+    @media (max-height:520px) and (min-width:560px){ #gnCard:not([hidden]){display:grid;grid-template-columns:auto 1fr;column-gap:24px;width:min(620px,calc(100% - 32px));left:50%;margin-left:calc(min(620px,100% - 32px) / -2);bottom:12px;max-height:calc(100% - 24px);padding:12px 18px} #gnCard ul{grid-column:2;grid-row:1/4;margin:0 0 6px} #gnCard li{padding:3px 0;font-size:13px} #gnCard h2{margin:2px 0 8px} #gnCard .rec{margin:-4px 0 6px} #gnCard p:not(.rec),#gnCard .hrow{grid-column:1/-1} #gnCard p:not(.rec){margin:0 0 8px} }`; document.head.appendChild(s); }
   yield;
   const el = (id, h, cls) => { const d = document.createElement('div'); d.id = id; if (cls) d.className = cls; d.innerHTML = h || ''; document.body.appendChild(d); return d; };
   const short = v => v >= 1e8 ? (v / 1e8).toFixed(2) + ' 亿' : v >= 1e4 ? Math.round(v / 1e4).toLocaleString('en-MY') + ' 万' : Math.round(v).toLocaleString('en-MY');
@@ -1366,10 +1379,10 @@
   function card2(b){
     const v = Math.min(CAP, Math.floor(b.total / 1e4)), was = own(), rec = v > was; if (rec) try { localStorage.setItem(REC, JSON.stringify({best:v, n:b.count})); } catch(e){}
     const li = (k, n, s) => `<li><span><i>${k}</i>${n}</span><b>RM ${rm(s)}</b></li>`, rest = b.rows.filter(r => /^(窗户|树|停着的车|被吓跑)/.test(r.name)).slice(0, 3);
-    cardEl.innerHTML = `<div class="eyebrow">${b.title}</div><h2><small>${b.count ? `拆了 ${b.count} 栋${b.chain > 1 ? `，最多连着倒 ${b.chain} 栋` : ''}` : '一栋都没拆'}</small>RM ${rm(b.total)}</h2><p class="rec">${rec ? '个人新纪录' : '个人纪录 ' + big(was)}</p><ul>${b.best ? li('最贵', b.best.name, b.best.sum) : ''}${b.silly ? li('最离谱', b.silly.name, b.silly.sum) : ''}${rest.map(r => li('', r.name, r.sum)).join('')}</ul><p>${b.line}<br>开玩笑的，不扣你的钱，也不发钱。</p><div class="hrow"><button class="btn primary" type="button" data-a>再来一次</button><button class="btn" type="button" data-l>排行榜</button><button class="btn" type="button" data-x>知道了</button></div>`;
+    cardEl.innerHTML = `<div class="eyebrow">${b.title}</div><h2><small>${b.count ? `拆了 ${b.count} 栋${b.chain > 1 ? `，最多连着倒 ${b.chain} 栋` : ''}` : '一栋都没拆'}</small>RM ${rm(b.total)}</h2><p class="rec">${rec ? '个人新纪录' : was ? '个人纪录 ' + big(was) : '还没有个人纪录'}</p><ul>${b.best ? li('最贵', b.best.name, b.best.sum) : ''}${b.silly ? li('最离谱', b.silly.name, b.silly.sum) : ''}${rest.map(r => li('', r.name, r.sum)).join('')}</ul><p>${b.line}<br>开玩笑的，不扣你的钱，也不发钱。</p><div class="hrow"><button class="btn primary" type="button" data-a>再来一次</button><button class="btn" type="button" data-l>排行榜</button><button class="btn" type="button" data-x>知道了</button></div>`;
     cardEl.hidden = false; const q = s => cardEl.querySelector(s), again = q('[data-a]'), shut = () => { cardEl.hidden = true; canvas.focus({preventScroll:true}); };
     const ok = () => { again.disabled = !whole() || G.regrow; again.textContent = again.disabled ? '楼在长回来…' : '再来一次'; }; ok(); cardAgain = () => { if (!cardEl.hidden) ok(); };
-    again.addEventListener('click', () => { shut(); window.XGiant.start(); }); q('[data-x]').addEventListener('click', shut); if (window.XUI && XUI.openLeaderboard) q('[data-l]').addEventListener('click', () => XUI.openLeaderboard('giant')); else q('[data-l]').remove(); sfx.ding();
+    again.addEventListener('click', () => { shut(); window.XGiant.start(); }); q('[data-x]').addEventListener('click', shut); if (window.XUI && XUI.openLeaderboard) q('[data-l]').addEventListener('click', () => XUI.openLeaderboard('mini:giant')); else q('[data-l]').remove(); sfx.ding();
     if (v > 0 && window.XNet && XNet.online && XNet.miniSubmit) XNet.miniSubmit('giant', Math.max(v, own()));
   }
 
