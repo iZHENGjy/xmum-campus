@@ -18,13 +18,13 @@ const LOOK = window.LOOK = (() => {
   const mapRT = new THREE.WebGLRenderTarget(4, 2, {minFilter:THREE.LinearFilter, magFilter:THREE.LinearFilter, format:THREE.RGBAFormat, generateMipmaps:false});
   const hgtRT = new THREE.WebGLRenderTarget(4, 2, {minFilter:THREE.LinearFilter, magFilter:THREE.LinearFilter, format:THREE.RGBAFormat, generateMipmaps:false});   /* R: buildings, G: trees; height above the ground / 90 */
   const U = {
-    lookHgt:{value:share(hgtRT.texture)}, lookNoise:{value:null}, lookTime:{value:v4()}, lookHor:{value:v4()}, lookTop:{value:v4()}, lookLit:{value:v4()}, lookCloud:{value:null}, lookCld:{value:v4()},
+    lookHgt:{value:share(hgtRT.texture)}, lookNoise:{value:null}, lookTime:{value:v4()}, lookHor:{value:v4()}, lookTop:{value:v4()}, lookLit:{value:v4()}, lookCloud:{value:null}, lookLeaf:{value:null}, lookWind:{value:v4()}, lookCld:{value:v4()},
     lookMap:{value:share(mapRT.texture)},
     lookBox:{value:v4(BOX.x0, BOX.z0, 1 / BOX.w, 1 / BOX.h)},
     lookK:{value:v4()},                         /* x: 夜里灯光的强度  y: 接触阴影的强度  z: 太阳方向的暖雾  w: 地面湿的程度 */
     lookFlood:{value:v4(1, .8, .56, 1)}, lookLamp:{value:v4(1, .74, .42, 1)}
   };
-  const k = {ao:.7, lamp:.95, flood:1.05, haze:.55};
+  const k = {ao:.42, lamp:.95, flood:1.05, haze:.55};
 
   /* tiling soft noise: high thin cloud, the lid of an overcast sky, puddles */
   const noisePic = (() => {
@@ -59,6 +59,9 @@ const LOOK = window.LOOK = (() => {
       #else
         #define LOOK_STEPS 5
         #define LOOK_GROW 2.1
+      #endif
+      #ifdef LOOK_LEAF
+        uniform sampler2D lookLeaf;
       #endif
       #if defined( LOOK_HARD ) || defined( LOOK_WATER )
         uniform sampler2D lookHgt, lookNoise; uniform vec4 lookTime, lookHor, lookTop, lookLit;
@@ -110,6 +113,13 @@ const LOOK = window.LOOK = (() => {
         lkL += lookLamp.rgb * lkM.g * exp( - abs( lkH - 1.2 ) * 0.33 );
         reflectedLight.indirectDiffuse += material.diffuseColor * lkL * lookK.x;
       }
+    #endif
+    #if defined( LOOK_LEAF ) && NUM_DIR_LIGHTS > 0
+    {
+      /* soft wrap light, and a yellow-green glow when the sun is behind the leaves */
+      vec3 lfL = directionalLights[ 0 ].direction; float lfw = dot( normal, lfL ) * 0.5 + 0.5, lfb = max( - dot( normalize( vViewPosition ), lfL ), 0.0 );
+      reflectedLight.indirectDiffuse += material.diffuseColor * directionalLights[ 0 ].color * ( vec3( 0.17, 0.18, 0.10 ) * lfw * lfw + vec3( 0.30, 0.34, 0.08 ) * lfb * lfb * lfb );
+    }
     #endif`.replace('LOOK_AO_DIRECT', '( 0.35 + 0.65 * float( LOOK_FLAT ) )');
   C.lights_pars_begin += `
     #ifdef USE_SHADOWMAP
@@ -117,12 +127,44 @@ const LOOK = window.LOOK = (() => {
     #else
       #define LOOK_FLAT 1
     #endif`;
+  /* foliage that js/18-gfx.js does not sway already */
+  C.fog_pars_vertex += '\n#ifdef LOOK_SWAY\n uniform vec4 lookWind;\n#endif\n';
+  C.begin_vertex += `
+    #ifdef LOOK_SWAY
+    {
+      #ifdef USE_INSTANCING
+        float lyp = instanceMatrix[ 3 ].x * 0.37 + instanceMatrix[ 3 ].z * 0.23;
+      #else
+        float lyp = position.x * 0.37 + position.z * 0.23;
+      #endif
+      float lya = lookWind.y * ( LOOK_SWAY == 2 ? max( transformed.y - 3.2, 0.0 ) : clamp( transformed.y - 0.2, 0.0, 2.0 ) * 0.5 );
+      transformed.x += ( sin( lookWind.x * 1.3 + lyp + transformed.y * 0.4 ) + 0.4 * sin( lookWind.x * 3.7 + lyp * 2.0 + transformed.z * 1.7 ) ) * lya;
+      transformed.z += cos( lookWind.x * 1.07 + lyp * 1.3 + transformed.x * 0.3 ) * lya * 0.7;
+    }
+    #endif`;
   /* 流畅 pays for the map lookup with work nobody can see there: the highlight on rough ground and walls */
   C.lights_physical_pars_fragment = C.lights_physical_pars_fragment.replace(/#ifdef USE_SHEEN\s+reflectedLight\.directSpecular/, m => m.replace('#ifdef USE_SHEEN', `#if !defined( TONE_MAPPING ) && ( defined( LOOK_GROUND ) || defined( LOOK_WALL ) )
     #elif defined( USE_SHEEN )`));
   /* old plaster and old tiles (标准 / 高清): runs of rain down the walls, darker courses and odd tiles on the roofs */
   C.lights_physical_fragment = `
-    #if defined( LOOK_MAP ) && defined( TONE_MAPPING ) && ( defined( LOOK_WALL ) || defined( LOOK_ROOF ) )
+    #if defined( LOOK_MAP ) && defined( TONE_MAPPING ) && defined( LOOK_LEAF )
+    {
+      /* leaves (js/21-look-plants.js): a leafy picture laid on by world position tilts the surface and shades it, and eats a ragged edge into the outline.
+         LOOK_LEAF 1: the whole thing is foliage; 2: only its green parts (trunk and leaves in one model); 3: clipped hedges, flat sides, so no ragged edge */
+      #if LOOK_LEAF == 2
+        float lfk = smoothstep( 0.0, 0.05, diffuseColor.g - max( diffuseColor.r, diffuseColor.b ) );
+      #else
+        float lfk = 1.0;
+      #endif
+      vec3 lfW = lookWorld( vViewPosition ), lfN = inverseTransformDirection( geometryNormal, viewMatrix ), lfa = abs( lfN ); float lfd = length( vViewPosition ), lff = lfk * exp( - lfd * 0.012 );
+      bool lfy = lfa.y > 0.62, lfx = lfa.x > lfa.z; vec4 lft = texture2D( lookLeaf, ( lfy ? lfW.xz : lfx ? lfW.zy : lfW.xy ) * LOOK_LEAF_S ); vec2 lfr = lft.rg * 2.0 - 1.0;
+      #ifdef LOOK_RAG   /* 高清 only: discard costs nearly all of what the foliage costs */
+        if ( dot( geometryNormal, vViewPosition ) < lfd * 0.36 * ( 1.0 - lft.a ) * lfk ) discard;
+      #endif
+      normal = normalize( normal + ( viewMatrix * vec4( lfy ? vec3( lfr.x, 0.0, lfr.y ) : lfx ? vec3( 0.0, lfr.y, lfr.x ) : vec3( lfr.x, lfr.y, 0.0 ), 0.0 ) ).xyz * ( 0.75 * lff ) );
+      diffuseColor.rgb *= mix( vec3( 1.0 ), mix( vec3( 0.50, 0.60, 0.60 ), vec3( 1.30, 1.27, 1.04 ), lft.b ), 0.35 * lfk + 0.65 * lff );
+    }
+    #elif defined( LOOK_MAP ) && defined( TONE_MAPPING ) && ! defined( LOOK_SWAY ) && ( defined( LOOK_WALL ) || defined( LOOK_ROOF ) )
     {
       vec3 laW = lookWorld( vViewPosition ), laN = inverseTransformDirection( geometryNormal, viewMatrix );
       #ifdef LOOK_ROOF
@@ -445,7 +487,7 @@ const LOOK = window.LOOK = (() => {
     U.lookLamp.value.x = k.lamp; U.lookLamp.value.y = k.lamp * .74; U.lookLamp.value.z = k.lamp * .42;
     const c3 = (u, c, k3) => { u.value.x = c.r * k3; u.value.y = c.g * k3; u.value.z = c.b * k3; };
     U.lookTime.value.x = REDUCED ? 0 : T % 1000; U.lookTime.value.y = REDUCED ? 0 : wx.rain; c3(U.lookHor, skyU.hor.value, 1); c3(U.lookTop, skyU.top.value, 1);
-    const li = U.lookLit.value; li.x = hemi.color.r * hemi.intensity + sun.color.r * sun.intensity * .3; li.y = hemi.color.g * hemi.intensity + sun.color.g * sun.intensity * .3; li.z = hemi.color.b * hemi.intensity + sun.color.b * sun.intensity * .3; li.w = 1.2 / scene.fog.far; U.lookTime.value.w = skyU.cDrift.value;
+    const li = U.lookLit.value; li.x = hemi.color.r * hemi.intensity + sun.color.r * sun.intensity * .3; li.y = hemi.color.g * hemi.intensity + sun.color.g * sun.intensity * .3; li.z = hemi.color.b * hemi.intensity + sun.color.b * sun.intensity * .3; li.w = 1.2 / scene.fog.far; U.lookTime.value.w = skyU.cDrift.value; U.lookWind.value.x = U.lookTime.value.x; U.lookWind.value.y = REDUCED || !XQ.tier ? 0 : gfxU.wind.value;
     { const lo = skyU.low.value, a = U.lookCld.value, c = cloudMat.color, s = skyU.sunCol.value, f = (x, y) => x * ((.8 + .26 * y) * (1 - .85 * lo) + (y * 1.02 + .06) * .85 * lo) * .92; a.x = f(c.r, s.r); a.y = f(c.g, s.g); a.z = f(c.b, s.b); a.w = skyU.cK.value.x; }
     const oc = Math.max(wx.cloud, wx.storm, wx.rain * .7), sy = cur.d.y;
     skyU.low.value = Math.max(0, Math.min(1, (.62 - sy) / .4)) * Math.min(1, sun.intensity) * (1 - oc) * (cur.moon > .3 ? 0 : 1);
