@@ -28,6 +28,7 @@ function groundAt(x, z){
     if (Math.abs(v) < r.W / 2 && u > -r.L / 2 && u < r.L / 2) return r.H * (u + r.L / 2) / r.L;
   }
   for (const L of lakes) if (inPoly(x, z, L)) return -.9;
+  const ty = lkTierY(x, z); if (ty) return ty;   /* the grass tiers behind 音乐岛 (js/09-lakeside.js) */
   return typeof terrainY === 'function' ? terrainY(x, z) : 0;   /* hills: js/12-terrain.js */
 }
 

@@ -141,7 +141,7 @@ const XWeather = window.XWeather = (() => {
       hemi.intensity *= 1 - .2 * d; sun.intensity *= 1 - .75 * s;
       scene.fog.near *= 1 - .45 * s; scene.fog.far *= 1 - .3 * s;
       cloudMat.color.multiplyScalar(1 - .35 * s);
-      bulbMat.emissiveIntensity = Math.max(bulbMat.emissiveIntensity, s * 1.1); furLampMat.emissiveIntensity = bulbMat.emissiveIntensity;
+      bulbMat.emissiveIntensity = Math.max(bulbMat.emissiveIntensity, s * 1.1); furLampMat.emissiveIntensity = bulbMat.emissiveIntensity; LY3_GLASS.emissiveIntensity = bulbMat.emissiveIntensity * .55;
       for (const m of wallMats) m.emissiveIntensity = Math.max(m.emissiveIntensity, s * .55);
     }
     if (hz > .002){
