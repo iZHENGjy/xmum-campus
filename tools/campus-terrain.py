@@ -52,7 +52,7 @@ ia = lambda t, r: (-236.2 + r * math.sin(math.radians(t)), 8.3 + r * math.cos(ma
 for t in range(-28, 57, 6): p = ia(t, 121); pads.append(['IAEC', p[0], p[1], 17, 44, -t, 6])
 pads.append(['HILL', *FR['HILL'][:2], 34, 34, 0, 42])
 for i in range(7): pad('P%d' % i, 52, 48, None, r=-FR['P%d' % i][2])
-pads.append(['WLOT', -206, 198, 41, 19, 0, 1.9])   # the west car park
+pads.append(['WLOT', -211.5, 198, 41, 19, 0, 1.9])   # the west car park
 
 # ---- 3. the road network
 KEEP = {}   # id -> (kind, width)
@@ -108,6 +108,28 @@ for r in roads:
     if r['id'].endswith('42210'): r['p'] = [(577, 266)] + r['p'] if r['p'][0][1] > 200 else r['p'] + [(577, 266)]
     if r['id'].endswith('34077'): r['p'] = [(587, 266)] + r['p'] if r['p'][0][1] > 200 else r['p'] + [(587, 266)]
 
+# paths and the lake walk keep clear of the carriageways they run along, and paths clear of the lake walk (as mapped, some lie on the kerb): pushed out sideways, less and less toward their ends
+def clear(movers, others, rim):
+    for r in roads:
+        if r['kind'] not in movers: continue
+        P = [np.array(p, float) for p in r['p']]; n = len(P); s = np.r_[0, np.cumsum([math.dist(a, b) for a, b in zip(P, P[1:])])]; loop = math.dist(P[0], P[-1]) < .1; off = np.zeros((n, 2))
+        for k in range(n):
+            t = P[min(n - 1, k + 1)] - P[max(0, k - 1)]; t = t / (np.linalg.norm(t) or 1); best = None
+            for o in roads:
+                if o['kind'] not in others or o is r: continue
+                need = (r['w'] + o['w']) / 2 + rim[o['kind']]
+                for a, b in zip(o['p'], o['p'][1:]):
+                    a, b = np.array(a), np.array(b); l = np.linalg.norm(b - a) or 1; u = (b - a) / l; q = a + u * min(l, max(0, (P[k] - a) @ u)); d = np.linalg.norm(P[k] - q)
+                    if d < need and abs(u @ t) > .85 and d > .3 and (best is None or need - d > best[0]): best = (need - d, (P[k] - q) / d)
+            if best: off[k] = best[0] * best[1]
+        if not off.any(): continue
+        for it in range(6): off = np.array([off[k] if (k in (0, n - 1) and not loop) else .25 * off[k - 1 if k else n - 2] + .5 * off[k] + .25 * off[k + 1 if k < n - 1 else 1] for k in range(n)])
+        J = {(round(p[0], 1), round(p[1], 1)) for o in roads if o is not r for p in o['p']}   # points shared with another way stay
+        at = [s[k] for k in range(n) if (round(P[k][0], 1), round(P[k][1], 1)) in J] + ([] if loop else [s[0], s[-1]])
+        for k in range(n): f = min(1, min([abs(s[k] - q) for q in at] or [99]) / 14); off[k] *= f * f * (3 - 2 * f)
+        print('moved', r['kind'], r['id'][-6:], 'by up to', round(float(np.hypot(*off.T).max()), 1)); r['p'] = [tuple(p + o) for p, o in zip(P, off)]
+clear(('lake',), ('road', 'main'), dict(road=2.9, main=2.9)); clear(('path',), ('road', 'main', 'lake'), dict(road=2.6, main=2.6, lake=1.6))
+
 # ---- 4. road heights: one height per sample, shared where ways meet; close to the target, smooth, never steeper than GMAX
 key = {}; nodes = []
 def nid(p):
@@ -138,8 +160,8 @@ for k, (x, z) in enumerate(nodes):
     tgt[k] = S(nat, x, z)
     if S(azw, x, z) > .5: tgt[k], wt[k] = S(azh, x, z), 5
     for q in pads:
-        if padDist(q, x, z) < 3: tgt[k], wt[k] = q[6], 1
-    if z > 240 and x > -120: tgt[k], wt[k] = -.8, 1
+        if padDist(q, x, z) < 3: tgt[k], wt[k] = q[6], 6 if q[0] == 'LY3f' else 1
+    if z > 240 and x > -120: tgt[k], wt[k] = (-.8, 1) if x < 400 else (0, 3)
     if z >= 254: tgt[k], wt[k] = 0, 50
 for r in roads:
     if r['kind'] == 'lake':
@@ -147,6 +169,10 @@ for r in roads:
             if seg(*nodes[k]) < 9: tgt[k], wt[k] = WATER + .9, .3
     if r['id'].endswith('17095'):
         tgt[r['n'][0]], wt[r['n'][0]] = WATER + .5, 5
+for s in spots:   # a check point beside a road holds the road there
+    if s.get('uncertain') or s['n'] == 'LY1 前': continue
+    x, z = s['real'][0] + DX, s['real'][1] + DZ; d, k = min((math.dist(nodes[k], (x, z)), k) for k in range(N))
+    if d < 14 and wt[k] < 1: tgt[k], wt[k] = s['h'] - SEA, 1.5; print('held at', s['n'], round(d, 1))
 rows, cols, val, rhs = [], [], [], []; e = 0
 def eq(idx, co, b, w):
     global e
@@ -154,7 +180,7 @@ def eq(idx, co, b, w):
     rhs.append(b * w); e += 1
 edges = []
 for r in roads:
-    n = r['n']; k = {'main': 9, 'road': 5, 'prom': 5, 'path': 2.5, 'lake': 4}[r['kind']]
+    n = r['n']; k = {'main': 10, 'road': 6, 'prom': 5, 'path': 3, 'lake': 5}[r['kind']]
     for a, b, c in zip(n, n[1:], n[2:]):
         la, lb = math.dist(nodes[a], nodes[b]), math.dist(nodes[b], nodes[c])
         if la > .01 and lb > .01: eq((a, b, c), (4 / la, -4 / la - 4 / lb, 4 / lb), 0, k)
@@ -182,33 +208,30 @@ fix = np.full((NZ, NX), np.nan); pr = np.zeros((NZ, NX))
 def put(j, i, h, p):
     if p > pr[j, i]: fix[j, i], pr[j, i] = h, p
 acc, aw, flat, core = (np.zeros((NZ, NX)) for _ in range(4))
+RIM = {'main': 1.3, 'road': 1.3, 'lake': .35, 'path': 0, 'prom': 0}
+def corners(r):   # the corners of every grid triangle that the road, kerbs included, lies on: all of them take the road's height, so it is level from kerb to kerb and as smooth as its middle
+    out = set(); e = r['w'] / 2 + RIM[r['kind']] + .15
+    for (xa, za), (xb, zb) in zip(r['p'], r['p'][1:]):
+        l = math.dist((xa, za), (xb, zb)); m = max(1, math.ceil(l / .5)); nx, nz = (zb - za) / (l or 1), -(xb - xa) / (l or 1)
+        for t in range(m + 1):
+            for o in np.linspace(-e, e, 2 * math.ceil(e) + 1):
+                fx, fz = (xa + (xb - xa) * t / m + nx * o - X0) / C, (za + (zb - za) * t / m + nz * o - Z0) / C; i, j = int(fx), int(fz)
+                if 0 <= i < NX - 1 and 0 <= j < NZ - 1: out |= {(j, i + 1), (j + 1, i), (j, i) if fx - i + fz - j <= 1 else (j + 1, i + 1)}
+    return out
 for r in roads:
     half = r['w'] / 2 + (2.4 if r['kind'] != 'path' else 1.6)
+    mark = corners(r) if r['kind'] != 'prom' else set(); reach = max(half, r['w'] / 2 + RIM[r['kind']] + 5.8) if mark else half
     whole, bays = half, r['id'].endswith('96741')   # the four strips of bays by the courts lie level with their road
     for a, b in zip(r['n'], r['n'][1:]):
         half = 10.6 if bays and 505 < nodes[a][0] < 514 else whole
         (xa, za), (xb, zb) = nodes[a], nodes[b]; l2 = (xb - xa) ** 2 + (zb - za) ** 2 or 1
-        for j in range(max(0, math.ceil((min(za, zb) - half - Z0) / C)), min(NZ - 1, math.floor((max(za, zb) + half - Z0) / C)) + 1):
-            for i in range(max(0, math.ceil((min(xa, xb) - half - X0) / C)), min(NX - 1, math.floor((max(xa, xb) + half - X0) / C)) + 1):
+        for j in range(max(0, math.ceil((min(za, zb) - max(half, reach) - Z0) / C)), min(NZ - 1, math.floor((max(za, zb) + max(half, reach) - Z0) / C)) + 1):
+            for i in range(max(0, math.ceil((min(xa, xb) - max(half, reach) - X0) / C)), min(NX - 1, math.floor((max(xa, xb) + max(half, reach) - X0) / C)) + 1):
                 x, z = X0 + i * C, Z0 + j * C; t = max(0, min(1, ((x - xa) * (xb - xa) + (z - za) * (zb - za)) / l2)); d = math.hypot(x - xa - t * (xb - xa), z - za - t * (zb - za))
                 if d <= half and half > 10: flat[j, i] = 1
-                if r['kind'] not in ('path', 'prom') and d <= r['w'] / 2 + (1.6 if r['kind'] != 'lake' else .7): core[j, i] = 2 if r['kind'] == 'lake' else max(core[j, i], 1)
-                if d <= half: w = (1 / (.3 + d / half)) ** 4 * (.15 if r['kind'] == 'path' else 1); acc[j, i] += w * (hy[a] + (hy[b] - hy[a]) * t); aw[j, i] += w
-# every corner of a grid cell the lake walk's middle runs through keeps the walk's height, also where it lies in the water's edge: one low corner makes a dip in the walk
-for r in roads:
-    if r['kind'] == 'lake':
-        for (xa, za), (xb, zb) in zip(r['p'], r['p'][1:]):
-            m = max(1, math.ceil(math.dist((xa, za), (xb, zb)) / .5)); nx, nz = (zb - za), -(xb - xa); l = math.hypot(nx, nz) or 1
-            for t in range(m + 1):
-                for o in (-1.2, 0, 1.2):
-                    i, j = int((xa + (xb - xa) * t / m + nx / l * o - X0) / C), int((za + (zb - za) * t / m + nz / l * o - Z0) / C); core[j:j + 2, i:i + 2] = 2
-        for a, b in zip(r['n'], r['n'][1:]):   # their height: the nearest point of the walk
-            (xa, za), (xb, zb) = nodes[a], nodes[b]; l2 = (xb - xa) ** 2 + (zb - za) ** 2 or 1
-            for j in range(int((min(za, zb) - 6 - Z0) / C), int((max(za, zb) + 6 - Z0) / C) + 2):
-                for i in range(int((min(xa, xb) - 6 - X0) / C), int((max(xa, xb) + 6 - X0) / C) + 2):
-                    x, z = X0 + i * C, Z0 + j * C; t = max(0, min(1, ((x - xa) * (xb - xa) + (z - za) * (zb - za)) / l2)); d = math.hypot(x - xa - t * (xb - xa), z - za - t * (zb - za))
-                    if core[j, i] == 2 and 4.6 < d < 6: w = (1 / (.3 + d / 4.6)) ** 4; acc[j, i] += w * (hy[a] + (hy[b] - hy[a]) * t); aw[j, i] += w
-for j, i in zip(*np.nonzero(aw)): put(j, i, acc[j, i] / aw[j, i], 6.5 if core[j, i] == 2 else 5.5 if flat[j, i] else 3)
+                if (j, i) in mark and r['kind'] != 'path': core[j, i] = 2 if r['kind'] == 'lake' else max(core[j, i], 1)
+                if d <= half or ((j, i) in mark and d <= reach): w = (1 / (.3 + d / half)) ** 4 * (.15 if r['kind'] == 'path' else 1); acc[j, i] += w * (hy[a] + (hy[b] - hy[a]) * t); aw[j, i] += w
+for j, i in zip(*np.nonzero(aw)): put(j, i, acc[j, i] / aw[j, i], 6.5 if core[j, i] == 2 else 5.5 if flat[j, i] else 4.5 if core[j, i] else 3)
 for q in pads:
     R = math.hypot(q[3], q[4]) / 2 + 6
     for j in range(max(0, int((q[2] - R - Z0) / C)), min(NZ, int((q[2] + R - Z0) / C) + 2)):
@@ -231,6 +254,39 @@ for j in range(NZ):
 # rim: the south and east edges meet the old flat land; the north and west ones may stand above it (js/12-terrain.js carries them on outside)
 for i in range(NX): put(NZ - 1, i, 0, 20); put(0, i, max(0, nat[0, i] if np.isnan(fix[0, i]) else fix[0, i]), 20)
 for j in range(NZ): put(j, NX - 1, 0, 20); put(j, 0, max(0, nat[j, 0]), 20)
+# last touch on the corners under the roads: where two ways (or a way and a level pad) share a corner, the step is spread out along the way. Least squares over those corners: an even slope along the
+# middle and along both kerbs, hardly any fall across, close to the heights above; the worst places count more each round
+mine = ((pr == 3) | (pr == 4.5) | (pr == 6.5)) & (azw < .999); vid = -np.ones((NZ, NX), int); vid[mine] = np.arange(mine.sum()); h0 = fix[mine]; print('road corners', len(h0))
+def at_(x, z):   # the drawn ground at a point as [(j, i, weight) x 3]
+    fx, fz = (x - X0) / C, (z - Z0) / C; i, j = int(fx), int(fz)
+    if not (0 <= i < NX - 1 and 0 <= j < NZ - 1): return None
+    u, v = fx - i, fz - j; t = [(j, i, 1 - u - v), (j, i + 1, u), (j + 1, i, v)] if u + v <= 1 else [(j + 1, i + 1, u + v - 1), (j + 1, i, 1 - u), (j, i + 1, 1 - v)]
+    return None if any(np.isnan(fix[a, b]) for a, b, c in t) else t
+ro, co, va, rh, wq = [], [], [], [], []
+def row(parts, w):   # parts: [(at_(..), factor)]
+    if any(p is None for p, f in parts): return
+    k = len(rh); b = 0; hit = False
+    for p, f in parts:
+        for j, i, c in p:
+            if mine[j, i]: ro.append(k); co.append(vid[j, i]); va.append(c * f); hit = True
+            else: b -= c * f * fix[j, i]
+    rh.append(b); wq.append(w if hit else 0)
+for r in roads:
+    if r['kind'] == 'prom' or r['id'][-6:] in ('590725', '404007'): continue   # the two walks over the big lawn belong to the A zone
+    P = np.array(r['p']); s = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+    if s[-1] < 6: continue
+    t = np.linspace(0, s[-1], max(4, int(s[-1] / 2)) + 1); X, Z = np.interp(t, s, P[:, 0]), np.interp(t, s, P[:, 1]); q = np.gradient(X), np.gradient(Z); l = np.hypot(*q) + 1e-9; nx, nz = q[1] / l, -q[0] / l
+    ins, rim = r['w'] / 2, RIM[r['kind']]; lines = {o: [at_(x + a * o, z + b * o) for x, z, a, b in zip(X, Z, nx, nz)] for o in {0, ins, -ins, ins + rim, -ins - rim}}
+    for L_ in lines.values():
+        for k in range(2, len(t) - 2): row([(L_[k - 2], .25), (L_[k], -.5), (L_[k + 2], .25)], 4)
+    for k in range(len(t)):
+        for a in (1, -1):
+            row([(lines[a * ins][k], .3), (lines[0][k], -.3)], 1)
+            if rim: row([(lines[a * (ins + rim)][k], .6), (lines[a * ins][k], -.6)], 1)
+A_ = sparse.csr_matrix((va, (ro, co)), shape=(len(rh), len(h0))); rh, wq = np.array(rh), np.array(wq, float); hc = h0.copy(); KEEP_ = .08
+for it in range(6):
+    W_ = sparse.diags(wq); M_ = (A_.T @ W_ @ A_ + sparse.identity(len(h0)) * KEEP_).tocsc(); hc = spsolve(M_, A_.T @ (wq * rh) + KEEP_ * h0); e_ = np.abs(A_ @ hc - rh); wq *= np.clip(e_ / .03, 1, 2.5)
+fix[mine] = hc; print('corners moved: mean %.2f, 99%% %.2f, most %.2f m' % (np.abs(hc - h0).mean(), np.percentile(np.abs(hc - h0), 99), np.abs(hc - h0).max()))
 free = np.isnan(fix); idx = -np.ones((NZ, NX), int); idx[free] = np.arange(free.sum()); M = free.sum()
 lap = lambda A: np.pad(4 * A[1:-1, 1:-1] - A[:-2, 1:-1] - A[2:, 1:-1] - A[1:-1, :-2] - A[1:-1, 2:], 1)
 LN = lap(nat) * .8; ro, co, va, b = [], [], [], np.zeros(M)

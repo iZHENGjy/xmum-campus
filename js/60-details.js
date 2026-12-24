@@ -92,6 +92,7 @@ const PALETTE = ['#c0392b', '#2d5d8a', '#1f1f22', '#f0eee8', '#7f8c8d', '#d4a017
     for (let x = x0; x < x1 - .1; x += w) for (const [a, d, h, col] of [[.0, 5.55, .16, '#b9b2a6'], [w / 2, 4.7, .13, '#cfc9bd']]){ const len = a ? 1.6 : w + .05; tbox(kerb, len, h, .22, x + (a || w / 2), h / 2 + groundRaw(x + w / 2, near(x + w / 2) + d), near(x + w / 2) + d, col); }
     for (const k of cars) parked.push([x0 + (k + .5) * w, near(x0 + (k + .5) * w) + 2.5, 0]);
   }
+  for (let x = -193; x < -186.5; x += 1) for (const z of [192.4, 194.8]) quad(tar, x, x + 1, () => z, () => z + 2.4, .07);   /* the way into the west lot, from the loop road */
   lay(geo(tar), flatMat('#6e6b66', 4)); lay(geo(white), flatMat('#f1ede4', 8));
   { const m = new THREE.Mesh(geoMerge(kerb), decoMat); m.receiveShadow = true; scene.add(m); AZ.meshes.push(m); }
   [[-51.2, 33.2], [-20.1, 33.2], [21.1, 33.2]].forEach(([x, z]) => parked.push([CF.B1.nx + x, CF.B1.nz + z, Math.PI]));
@@ -100,11 +101,11 @@ const PALETTE = ['#c0392b', '#2d5d8a', '#1f1f22', '#f0eee8', '#7f8c8d', '#d4a017
   for (let k = 0; k <= 10; k++) L2.push([-220 + k * 3.2, 200, .14, 6]);
   /* west lot: level ground below the exchange centre, its way in on the east side off the loop road */
   const S2 = []; for (let k = 0; k < 10; k++) S2.push([-218.4 + k * 3.2, 202.6, 0]);
-  inFrame(campusFrame(-204, 200, -206, 198, 0), () => {
-    lot(-204, 200, 38, 14, L2, {side:'e', gap:[194.5, 199], stops:S2, drive:[-185, 194.5, -180.5, 199]});
+  inFrame(campusFrame(-204, 200, -211.5, 198, 0), () => {
+    lot(-204, 200, 38, 14, L2, {side:'e', gap:[194.5, 199], stops:S2, drive:[-185.4, 194.5, -184.8, 199]});
     const k = new THREE.Mesh(geoMerge(lotDeco), decoMat); k.receiveShadow = true; k.castShadow = true; scene.add(k); });
-  [[-220.4, 198], [-214, 198], [-201.2, 198], [-194.8, 198]].forEach(([x, z], i) => makeCar('sedan', PALETTE[(i + 3) % PALETTE.length], x, z, Math.PI));
-  addLabel('停车场', 440, 5, -41, true); addLabel('停车场', -206, 5, 198, true);
+  [[-225.9, 198], [-219.5, 198], [-206.7, 198], [-200.3, 198]].forEach(([x, z], i) => makeCar('sedan', PALETTE[(i + 3) % PALETTE.length], x, z, Math.PI));
+  addLabel('停车场', 440, 5, -41, true); addLabel('停车场', -211.5, 5, 198, true);
 })();
 
 /* ---------- fountain in the central lake ---------- */

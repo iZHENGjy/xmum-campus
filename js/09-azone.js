@@ -100,6 +100,18 @@ const AZ = (() => {
   const CORR = {x:105, z0:44.6, z1:10.5, w:5.2};   /* the one covered walk: from the back of A3 down the slope to the ring road, toward the bridge */
   return {H, SD, FB, TL, BL, R, E, NOTCH, BOX, raw, cover, part, near, prom, promZ, WALLS, FLIGHTS, CORR, H1, PW, ST0, ST1, FU0, FU1, arcZ, arcUV, arcP, level, flat:false, built:false, PATHS, lifted:[], roads:[], meshes:[], cols:[], cheeks:[]};
 })();
+/* paved by this file already (js/10-world.js draws no path there): the promenade, the strips and stands below it with their stairs, the plazas and granite in front of every block, the walks over the big
+   lawn and the brick paths between the blocks. arc: asked for the drive itself, which only stops at its own slabs */
+AZ.ST = {u0:-39, u1:258, n:8, ax:9, st:[-29, 29.7, 179.7, 240.6], sw:1.7};
+AZ.paved = (x, z, arc) => {
+  if (x < AZ.BOX.x0 || x > AZ.BOX.x1 || z < AZ.BOX.z0 || z > 262) return false;
+  const [u, d] = z > 120 ? AZ.arcUV(x, z) : [0, 1e9]; if (arc) return u > AZ.FU0 + .3 && u < AZ.FU1 - .3 && Math.abs(d) < 12;
+  if (u > AZ.FU0 && u < AZ.FU1 && d > -AZ.PW - 1 && d < AZ.PW + 2) return true;
+  if (u > AZ.ST.u0 - 1 && u < AZ.ST.u1 + 1 && d >= AZ.PW && d < AZ.ST1 + 1.5) return true;
+  if (Math.abs(x - AZ_AX) < 13 && z > 120) return true;
+  if (AZ.FLIGHTS.some(f => { const a = Math.abs((x - f.x) * f.tx + (z - f.z) * f.tz), b = (x - f.x) * f.nx + (z - f.z) * f.nz; return a < f.W / 2 + 1.5 && b > -14 && b < AZ.SD + 1; })) return true;
+  return AZ.PATHS.some(l => l.some((q, i) => i && segDist(x, z, l[i - 1], q) < 2.6));
+};
 /* height of the finished ground at a point of the zone's frame, above AZ_BASE (what everything in azBuild() stands on) */
 AZ.gnd = (x, z) => { const p = CF.A.to(x, z); return campusRaw(p[0], p[1]) - AZ_BASE; };
 const AZ_AX = 103;   /* the axis in the zone's frame: the middle of A3's stair, the statue, the gate */
@@ -128,14 +140,14 @@ function azBuild(){
   /* black-hole mode plays on a flat campus: put everything back down (and up again after) */
   { const base = updateOutskirts; updateOutskirts = function(dt, T){ base(dt, T); azSyncFlat(); azFountain(dt); }; }
   /* markers, labels and coins placed at y ≈ 0 by other files: kept on the ground, right before each render */
-  { const r0 = renderer.render.bind(renderer); renderer.render = function(s, c){ if (s === scene) azFollow(); return r0(s, c); }; }
+  { const r0 = renderer.render.bind(renderer); renderer.render = function(s, c){ if (s === scene){ azFollow(); campusCull(c); } return r0(s, c); }; }
 }
 function azBuildIn(){
   const {H, SD, FB, TL, R, NOTCH, FLIGHTS, WALLS} = AZ;
   /* ---- the ground: one vertex-coloured mesh on a 2 m grid (grass; everything paved is laid over it), with a hole over the garage bay ---- */
   /* the blocks standing on the top hide the ground under them: those cells are left out (a box per block, shrunk a little) */
   /* the stands: u ranges of the four blocks of seats, and the stairs between them (one in line with each block's plaza, the wide one on the axis) */
-  const ST = {u0:-39, u1:258, n:8, ax:9, st:[-29, 29.7, 179.7, 240.6], sw:1.7};
+  const ST = AZ.ST;
   const onStands = (x, z) => { if (z < 140) return false; const [u, d] = AZ.arcUV(x, z); return u > ST.u0 - .5 && u < ST.u1 + .5 && d > AZ.ST0 - 1 && d < AZ.ST1 + 1; };
   const inStands = (x, z) => { if (z < 140) return false; const [u, d] = AZ.arcUV(x, z); return u > ST.u0 && u < ST.u1 && d > AZ.ST0 + .2 && d < AZ.ST1 - .2; };   /* well under the tiers there: it must not show between them */
   const onProm = (x, z) => { if (z < 140) return false; const [u, d] = AZ.arcUV(x, z); return u > AZ.FU0 && u < AZ.FU1 && Math.abs(d) < AZ.PW - .3; };
@@ -147,16 +159,18 @@ function azBuildIn(){
   { const C = XQ.tier ? 2 : 3, x0 = AZ.BOX.x0, z0 = AZ.BOX.z0, nx = Math.ceil((AZ.BOX.x1 - x0) / C) + 1, nz = Math.ceil((AZ.BOX.z1 - z0) / C) + 1;   /* 3 m cells on 流畅 */
     const Y = new Float32Array(nx * nz), CV = new Uint8Array(nx * nz);
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++){ const x = x0 + i * C, z = z0 + j * C, k = j * nx + i; Y[k] = AZ.gnd(x, z); CV[k] = AZ.cover(x, z) > .02 ? 1 : 0; }
-    const pos = [], col = [], idx = [], map = new Int32Array(nx * nz).fill(-1), cGrass = new THREE.Color('#4c7334'), cGrass2 = new THREE.Color('#567d3a'), c = new THREE.Color();
+    const pos = [], col = [], nor = [], idx = [], map = new Int32Array(nx * nz).fill(-1), ex = CF.A.to(1, 0), e0 = CF.A.to(0, 0), ca = ex[0] - e0[0], sa = ex[1] - e0[1];
     const N = NOTCH, hole = (x, z) => x > N.x0 && x < N.x1 && z > N.z0 && z < N.z1;   /* the garage cut */
     const v = k => {
       if (map[k] >= 0) return map[k];
       const i = k % nx, j = (k - i) / nx, x = x0 + i * C, z = z0 + j * C;
       /* under a flight of steps the slope lies a little lower: it used to touch every inner corner and showed as a strip of grass on each step */
       const stair = FLIGHTS.some(f => { const u = (x - f.x) * f.tx + (z - f.z) * f.tz, s = (x - f.x) * f.nx + (z - f.z) * f.nz; return Math.abs(u) < f.W / 2 + .45 && s > -.1 && s < SD + .1; }) || onStands(x, z);
-      map[k] = pos.length / 3; pos.push(x, Y[k] + (inStands(x, z) ? -.42 : stair ? -.09 : onProm(x, z) ? -.08 : .03), z);
-      c.copy(cGrass).lerp(cGrass2, vnoise(x / 9, z / 9));
-      col.push(c.r, c.g, c.b); return map[k];
+      map[k] = pos.length / 3; pos.push(x, Y[k] + (inStands(x, z) ? -.42 : stair ? -.09 : onProm(x, z) ? -.08 : onRoad(...CF.A.to(x, z), -.5) ? -.16 : onRoad(...CF.A.to(x, z), .6) ? -.04 : .03), z);
+      /* colour and light go over into the campus ground round it without an edge (js/10-world.js). gx, gz: that ground's slope, turned into this frame */
+      const t = campusLand.userData.shade(...CF.A.to(x, z)), w = AZ.cover(x, z), hx = t[3] * ca + t[4] * sa, hz = t[4] * ca - t[3] * sa, at = (a, b) => Y[Math.max(0, Math.min(nz - 1, j + b)) * nx + Math.max(0, Math.min(nx - 1, i + a))];
+      const gx = hx + ((at(1, 0) - at(-1, 0)) / 2 / C - hx) * w, gz = hz + ((at(0, 1) - at(0, -1)) / 2 / C - hz) * w, l = Math.hypot(gx, 1, gz);
+      nor.push(-gx / l, 1 / l, -gz / l); col.push(t[0], t[1], t[2]); return map[k];
     };
     for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++){
       const a = j * nx + i, b = a + 1, cc = a + nx, d = cc + 1;
@@ -166,7 +180,7 @@ function azBuildIn(){
       if (hidden(xm - C / 2, zm - C / 2) && hidden(xm + C / 2, zm - C / 2) && hidden(xm - C / 2, zm + C / 2) && hidden(xm + C / 2, zm + C / 2)) continue;
       idx.push(v(a), v(cc), v(b), v(b), v(cc), v(d));
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
     const gm = regWet(M('#ffffff', {vertexColors:true, roughness:.92}), .55); gfxDetail(gm, gfxTex.grass, 1 / 3.2, 1 / 47, 1); gfxDefine(gm, 'XQ_DETAIL', XQ.cfg.detail);   /* the same blades and patches as the lawns round it (js/18-gfx.js) */
     const m = new THREE.Mesh(g, gm); m.receiveShadow = true; scene.add(m); AZ.meshes.push(m);
   }

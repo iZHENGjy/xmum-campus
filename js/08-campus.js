@@ -146,13 +146,37 @@ const CAMPUS_RING = (() => {
   return [].concat(sw, round('542223', sw[sw.length - 1], w[0], 1), w, nw.slice(1), round('542228', nw[nw.length - 1], n[0], 1), n, round('542211', n[n.length - 1], e[0], 1), e, e2, [[584, 278], [566, 289.5], [420, 290.5], [260, 290.5]]);
 })();
 
-/* near and far versions of the campus ground and its roads (js/10-world.js). Both switch by the same 128 m cells, so a road always lies on the ground version it was made for */
-const CAMPUS_CELL = 128, campusLods = new Map();   /* cell key -> {x0, z0, y, far, set:[f(far)]} */
-const campusCell = (x, z) => { const i = Math.floor((x - CG.x0) / CAMPUS_CELL), j = Math.floor((z - CG.z0) / CAMPUS_CELL), k = i + ',' + j; let c = campusLods.get(k); if (!c) campusLods.set(k, c = {x0:CG.x0 + i * CAMPUS_CELL, z0:CG.z0 + j * CAMPUS_CELL, far:null, set:[]}); return c; };
+/* near and far versions of the campus ground and its roads (js/10-world.js). Both switch by the same 128 m cells, so a road always lies on the ground version it was made for.
+   Everything of one material is ONE mesh for the whole campus: its index list is put together again from the cells in view, near or far version, when that set changes. */
+const CAMPUS_CELL = 128, campusLods = new Map();   /* cell key -> {x0, z0, far, on} */
+const campusCell = (x, z) => { const i = Math.floor((x - CG.x0) / CAMPUS_CELL), j = Math.floor((z - CG.z0) / CAMPUS_CELL), k = i + ',' + j; let c = campusLods.get(k); if (!c) campusLods.set(k, c = {x0:CG.x0 + i * CAMPUS_CELL, z0:CG.z0 + j * CAMPUS_CELL, far:null, on:false}); return c; };
+const campusBatches = [];
+/* geo: the vertices of every cell; parts: [{cell, near, far}], near / far = vertex numbers, three a triangle */
+function campusBatch(geo, parts){
+  geo.setIndex(new THREE.BufferAttribute(new Uint32Array(parts.reduce((n, p) => n + Math.max(p.near.length, p.far.length), 0)), 1).setUsage(THREE.DynamicDrawUsage));
+  geo.setDrawRange(0, 0); campusBatches.push({geo, parts}); campusBatches.dirty = true;
+}
+/* right before every render of the scene (whatever the camera): cells in view, with 45 m to spare so turning round does not rebuild the lists on every frame */
+const campusCull = (() => {
+  const F = new THREE.Frustum(), Mx = new THREE.Matrix4(), v = new THREE.Vector3(), R = CAMPUS_CELL * .708 + 14;
+  return cam => {
+    cam.updateMatrixWorld(); Mx.copy(cam.matrixWorld).invert().premultiply(cam.projectionMatrix); F.setFromProjectionMatrix(Mx);
+    let again = !!campusBatches.dirty;
+    for (const c of campusLods.values()){
+      if (c.r == null){ let lo = 1e9, hi = -1e9; const {C, nx, nz, Y} = CG, i0 = Math.round((c.x0 - CG.x0) / C), j0 = Math.round((c.z0 - CG.z0) / C), n = CAMPUS_CELL / C; for (let j = Math.max(0, j0); j <= Math.min(nz - 1, j0 + n); j++) for (let i = Math.max(0, i0); i <= Math.min(nx - 1, i0 + n); i++){ const y = Y[j * nx + i]; lo = Math.min(lo, y); hi = Math.max(hi, y); } if (lo > hi) lo = hi = 0; c.y = (lo + hi) / 2; c.r = Math.hypot(R, (hi - lo) / 2 + 3); }
+      v.set(c.x0 + CAMPUS_CELL / 2, c.y, c.z0 + CAMPUS_CELL / 2); let d = 1e9; for (const p of F.planes) d = Math.min(d, p.distanceToPoint(v) + c.r);
+      c.near = d > -45; if (d > 0 && !c.on || c.on && d < -130) again = true;
+    }
+    if (!again) return; campusBatches.dirty = false;
+    for (const c of campusLods.values()) c.on = c.near;
+    for (const {geo, parts} of campusBatches){ const a = geo.index.array; let n = 0; for (const p of parts) if (p.cell.on){ const l = p.cell.far ? p.far : p.near; a.set(l, n); n += l.length; }
+      geo.setDrawRange(0, n); geo.index.updateRange.offset = 0; geo.index.updateRange.count = n || 1; geo.index.needsUpdate = true; }
+  };
+})();
 function campusLod(p){
   const D = typeof XQ === 'object' && XQ.level === 'low' ? 60 : 150;
   for (const c of campusLods.values()){
     const d = Math.hypot(Math.max(c.x0 - p.x, 0, p.x - c.x0 - CAMPUS_CELL), Math.max(c.z0 - p.z, 0, p.z - c.z0 - CAMPUS_CELL), Math.max(0, p.y - 60)), far = d > (c.far ? D : D + 15);
-    if (far !== c.far){ c.far = far; for (const f of c.set) f(far); }
+    if (far !== c.far){ c.far = far; campusBatches.dirty = true; }
   }
 }

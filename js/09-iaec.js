@@ -225,9 +225,10 @@ function iaSignMat(){
 function iaecGarden(info){
   const {R, A, at, RF, aL, L0, L1, TE, TW} = IAEC, rr = mkRng(5050), F2 = [], H2 = [];
   const BR = ['#9c6455', '#955e50', '#a16858', '#905b4d'], SL = ['#a39e93', '#9c978c', '#a9a499', '#969186'];
-  const piece = (t0, t1, r0, r1, y, col) => { const c = [[t0, r1], [t1, r1], [t1, r0], [t0, r0]].map(([t, r]) => { const [x, z] = at(t, r); return [x, y, z]; }); iaQuad(F2, ...c, col, [0, 1, 0]); };
+  let offRoad = false;   /* the walks under the podium give way to the road that brushes past them */
+  const piece = (t0, t1, r0, r1, y, col) => { if (offRoad && [r0, r1].some(r => [t0, t1].some(t => onRoad(...at(t, r), -.2)))) return; const c = [[t0, r1], [t1, r1], [t1, r0], [t0, r0]].map(([t, r]) => { const [x, z] = at(t, r); return [x, y, z]; }); iaQuad(F2, ...c, col, [0, 1, 0]); };
   const ring = (t0, t1, r0, r1, y, cols, st, sr) => { const nt = Math.max(1, Math.round(Math.abs(t1 - t0) * r1 / st)), nr = Math.max(1, Math.round((r1 - r0) / sr)); for (let i = 0; i < nt; i++) for (let j = 0; j < nr; j++) piece(t0 + (t1 - t0) * i / nt, t0 + (t1 - t0) * (i + 1) / nt, r0 + (r1 - r0) * j / nr, r0 + (r1 - r0) * (j + 1) / nr, y, cols[(rr() * cols.length) | 0]); };
-  ring(TE, L0, RF + 2.25, RF + 5, .065, BR, 2.8, 1.4); ring(L1, TW, RF + 2.25, RF + 5, .065, BR, 2.8, 1.4);
+  offRoad = true; ring(TE, L0, RF + 2.25, RF + 5, .065, BR, 1.4, .7); ring(L1, TW, RF + 2.25, RF + 5, .065, BR, 1.4, .7); offRoad = false;
   ring(L0, L1, R + 3, RF + 17.5, .07, SL, 3, 3); for (const t of [L0, L1]) ring(t - .6 / RF, t + .6 / RF, RF + 2, RF + 17.5, .075, BR, 1.2, 2);
   ring(L0, L1, RF + 17.5, RF + 18.6, .075, BR, 2, 1.1);
   { const hw = 4.6 / (RF + 24); ring(aL - hw, aL + hw, RF + 18.6, RF + 31, .07, SL, 2.3, 2.6); for (const s of [-1, 1]) ring(aL + s * hw - .35 / RF, aL + s * hw + .35 / RF, RF + 18.6, RF + 31, .075, BR, 1, 2); }

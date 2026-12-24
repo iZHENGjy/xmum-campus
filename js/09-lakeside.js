@@ -212,9 +212,11 @@ function xmumBuild(){
   for (const s of [-1, 1]){ for (let k = 0; k < 8; k++) box(3.6, .9 + rr() * .25, 2.3, s * 24.8, .5, F + 20.6 + k * 2.25, ['#4d6b34', '#5c7a3c', '#496432'][(rr() * 3) | 0]);
     for (let k = 0; k < 20; k++) box(3, .05, .3, s * 29.3, .09, F + 19.6 + k * .95, '#d6b3a4'); box(.3, .16, 19.7, s * 32.1, .08, F + 28.6, '#cfc9bd'); }
   box(64.4, .16, .3, 0, .08, F + 38.6, '#cfc9bd');
-  const fm = new THREE.Mesh(geoMerge(flat), regWet(flatMat('#ffffff', 2, {vertexColors:true}), .4)); fm.receiveShadow = true; scene.add(fm);
-  const hm = new THREE.Mesh(geoMerge(H2), decoMat); hm.castShadow = hm.receiveShadow = true; scene.add(hm);
-  { const q = lkLoc(0, F + 18.1), c = addBox(q[0], q[1], 28.9, .7, L.rot); c.dead = true; LATE_COLS.push([c, undefined, {cols:[]}]); }
+  /* the real roads pass 34 m either side and 38 m south of the hall's front: the whole square is drawn in to the room between their kerbs */
+  const SX = .855, SZ = .86, o = lkLoc(0, F), fitIn = new THREE.Matrix4().makeTranslation(o[0], 0, o[1]).multiply(new THREE.Matrix4().makeRotationY(L.rot)).multiply(new THREE.Matrix4().makeScale(SX, 1, SZ)).multiply(new THREE.Matrix4().makeRotationY(-L.rot)).multiply(new THREE.Matrix4().makeTranslation(-o[0], 0, -o[1]));
+  const fm = new THREE.Mesh(geoMerge(flat).applyMatrix4(fitIn), regWet(flatMat('#ffffff', 2, {vertexColors:true}), .4)); fm.receiveShadow = true; scene.add(fm);
+  const hm = new THREE.Mesh(geoMerge(H2).applyMatrix4(fitIn), decoMat); hm.castShadow = hm.receiveShadow = true; scene.add(hm);
+  { const q = lkLoc(0, F + 18.1 * SZ), c = addBox(q[0], q[1], 28.9 * SX, .7, L.rot); c.dead = true; LATE_COLS.push([c, undefined, {cols:[]}]); }
 }
 
 /* ---------- planting: willowy shrubs along the water, big trees behind them, date palms on the park lawn, lamps along the brick paths ---------- */
