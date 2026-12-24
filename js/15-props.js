@@ -137,7 +137,7 @@ const streetSpots = [];
 })();
 
 /* ---------- south-gate bus stop (outside the fence, on the ring road) ---------- */
-const BUS_STOP = roadsideFrame(164, 236.4, 'main', 176, 250, 4.4);
+const BUS_STOP = roadsideFrame(164, 236.4, 'main', 214, 250, 4.4);
 propIn(BUS_STOP, () => {
   const x = 164, z = 236.4, C = '#c4502a', steel = '#3d4247', glass = '#a9c8d4';
   pBox(8, .14, 3.4, '#b7b0a4', x, .07, z);

@@ -11,7 +11,7 @@
 (() => {
   if (!window.XQuest || !window.XQD) return;
   const g = (f, d) => { try { const v = f(); return v === undefined ? d : v; } catch(e){ return d; } };
-  const A3 = [105, 128];   /* the plaza in front of the A3 steps, where the film stands everyone */
+  const A3 = campusAt([105, 128]);   /* the plaza in front of the A3 steps, where the film stands everyone */
 
   /* ---------- the trigger: on foot at the A3 steps, once ---------- */
   let busy = false;

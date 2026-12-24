@@ -26,14 +26,17 @@ const FOREST = [[-480, -160], [-440, -250], [-300, -290], [-170, -270], [-112, -
 /* the campus ground: the height grid itself. Cells that lie in one plane are joined into squares of 2, 4 or 8 (within 2 cm), what the A zone draws itself is left out, and a
    coarse dark sheet a little lower closes the hair-line gaps between squares of different size */
 const campusLand = (() => {
-  const {x0, z0, C, nx, nz, Y} = CG, col = new THREE.Color(), cs = ['#4c7334', '#5a8140', '#3f6a30', '#365c2c', '#8a6a48'].map(c => new THREE.Color(c)), T = 32, group = new THREE.Group();
-  const own = new Uint8Array(nx * nz), wood = new Float32Array(nx * nz);
+  const {x0, z0, C, nx, nz, Y} = CG, col = new THREE.Color(), cs = ['#5b8f40', '#6a9d49', '#4d8236', '#3a6a2e', '#9c7450', '#4f7a3b', '#3f6f2f', '#2b5124'].map(c => new THREE.Color(c)), T = 32, group = new THREE.Group(), cw = new THREE.Color();
+  const own = new Uint8Array(nx * nz), wood = new Float32Array(nx * nz), wild = new Float32Array(nx * nz);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++){ const x = x0 + i * C, z = z0 + j * C, k = j * nx + i;
     if (x > -110 && x < 370 && z > -90) own[k] = AZ.cover(...CF.A.from(x, z)) > .999 ? 1 : 0;
-    const h = Y[k], hills = smooth01(12, 26, h) * smooth01(-90, -170, x); wood[k] = Math.max(hills, inPoly(x, z, FOREST) ? .8 : 0); }
+    const h = Y[k], hills = smooth01(12, 26, h) * smooth01(-90, -170, x); wood[k] = Math.max(hills, inPoly(x, z, FOREST) ? .8 : 0);
+    /* past the hedge the ground takes the tones of the land outside (js/12-terrain.js), so the two meet without a line */
+    if (inPoly(x, z, CG.edge)) continue; let d = 1e9; for (let q = 0, p = CG.edge.length - 1; q < CG.edge.length; p = q++) d = Math.min(d, segDist(x, z, CG.edge[p], CG.edge[q])); wild[k] = smooth01(0, 45, d); }
   const shade = (i, j) => { const k = j * nx + i, x = x0 + i * C, z = z0 + j * C, gx = (Y[k + (i < nx - 1 ? 1 : 0)] - Y[k - (i ? 1 : 0)]) / 8, gz = (Y[k + (j < nz - 1 ? nx : 0)] - Y[k - (j ? nx : 0)]) / 8, sl = Math.hypot(gx, gz);
-    col.copy(cs[0]).lerp(cs[1], vnoise(x / 60 + 3, z / 60)).lerp(cs[2], vnoise(x / 23, z / 23 + 9) * .5).lerp(cs[3], wood[k] * .8).lerp(cs[4], smooth01(.5, .95, sl) * .35); return [-gx, 1, -gz]; };
-  const mat = regWet(M('#ffffff', {vertexColors:true, roughness:.95}), .55); if (typeof gfxDetail === 'function') gfxDetail(mat, gfxTex.grass, 1 / 3.2, 1 / 47, 1);
+    col.copy(cs[0]).lerp(cs[1], vnoise(x / 60 + 3, z / 60)).lerp(cs[2], vnoise(x / 23, z / 23 + 9) * .5).lerp(cs[3], wood[k] * .8).lerp(cs[4], smooth01(.5, .95, sl) * .35);
+    if (wild[k]){ const h = Y[k]; cw.copy(cs[5]).lerp(cs[6], smooth01(.5, 6, h)).lerp(cs[7], smooth01(6, 32, h) * .8 + smooth01(.2, .45, sl) * .2).multiplyScalar(.82 + .32 * vnoise(x / 95 + 9.1, z / 95 - 4.7)); col.lerp(cw, wild[k]); } return [-gx, 1, -gz]; };
+  const mat = regWet(M('#b4b4b4', {vertexColors:true, roughness:.95}), .6); group.userData.mat = mat;   /* js/18-gfx.js adds the grass */
   for (let tj = 0; tj < nz - 1; tj += T) for (let ti = 0; ti < nx - 1; ti += T){
     const pos = [], nor = [], cl = [], idx = [], map = new Map(), v = (i, j) => { const k = j * nx + i; let q = map.get(k); if (q == null){ q = pos.length / 3; map.set(k, q); const n = shade(i, j), l = Math.hypot(...n); pos.push(x0 + i * C, Y[k], z0 + j * C); nor.push(n[0] / l, n[1] / l, n[2] / l); cl.push(col.r, col.g, col.b); } return q; };
     const quad = (i, j, n) => { const a = v(i, j), b = v(i + n, j), c = v(i, j + n), d = v(i + n, j + n); idx.push(a, c, b, b, c, d); };
@@ -68,38 +71,44 @@ const brickKerbMat = regWet(flatMat('#bdb6a8', 4), .4);
 const KERBS = ROADS_W.filter(r => r.m === asphalt || (r.m === ringRoadMat && !r.hide)).map(r => ({w:r.w + (r.m === asphalt ? 2.6 : .7), m:r.m === asphalt ? kerbMat : brickKerbMat, deco:r.m !== asphalt, p:r.p}));
 for (const r of ROADS_W) LK.paths.push({p:r.p, w:r.w, lake:r.lake || r.m === ringRoadMat, bowl:!r.hide, near:(x, z) => { let d = 1e9; for (let i = 0; i < r.p.length - 1; i++) d = Math.min(d, segDist(x, z, r.p[i], r.p[i + 1])); return d - r.w / 2; }});   /* where the roads and paths really run (js/09-lakeside.js) */
 (function buildRoads(){
-  const byMat = new Map();
-  /* every strip is cut into 3 m lengths and laid on the ground (black-hole mode swaps in a flat copy); on a side slope it is also cut lengthwise, on lines counted from the
-     middle: asphalt and kerb then share their heights instead of poking through each other */
+  /* every road is one ribbon laid on the ground (black-hole mode swaps in a flat copy): a row of points across it every 4 m, mitred at the bends, a disc at each end where
+     ways meet. On a side slope a stretch is also cut lengthwise, on lines counted from the middle: asphalt and kerb then share their heights instead of poking through each
+     other. Split into 260 m cells so that what is out of view costs nothing */
+  const CELL = 260, byMat = new Map(), cell = (mat, x, z) => { let m = byMat.get(mat); if (!m) byMat.set(mat, m = new Map()); const k = Math.floor(x / CELL) + ',' + Math.floor(z / CELL); let a = m.get(k); if (!a) m.set(k, a = []); return a; };
   const slab = (x, z) => { const p = CF.A.from(x, z); return p[0] > AZ.FU0 - 5 && p[0] < AZ.FU1 + 3; };   /* the slabs of js/09-azone.js cover the middle of the promenade */
+  const disc = (mat, x, z, h) => { const out = cell(mat, x, z), y = groundRaw(x, z), K = h < 3 ? 10 : 16, rings = [0, 1, 2, 3].some(k => Math.abs(groundRaw(x + Math.cos(k * 1.57) * h, z + Math.sin(k * 1.57) * h) - y) > .05) ? Math.ceil(h / 2) : 1;
+    for (let k = 0; k < K; k++){ const c0 = Math.cos(k / K * 6.28319), s0 = Math.sin(k / K * 6.28319), c1 = Math.cos((k + 1) / K * 6.28319), s1 = Math.sin((k + 1) / K * 6.28319);
+      for (let q = 0; q < rings; q++){ const r0 = h * q / rings, r1 = h * (q + 1) / rings; out.push(x + c0 * r0, z + s0 * r0, x + c1 * r1, z + s1 * r1, x + c0 * r1, z + s0 * r1); if (q) out.push(x + c0 * r0, z + s0 * r0, x + c1 * r0, z + s1 * r0, x + c1 * r1, z + s1 * r1); } } };
   for (const r of KERBS.concat(ROADS_W)){
-    const pos = byMat.get(r.m) || []; byMat.set(r.m, pos); const h = r.w / 2;
-    for (let i = 0; i < r.p.length - 1; i++){
-      const [x0, z0] = r.p[i], [x1, z1] = r.p[i + 1], dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1, nx = -dz / l * h, nz = dx / l * h, n = Math.max(1, Math.ceil(l / 3));
-      if (!r.hide && !(r.arc && slab(x0, z0) && slab(x1, z1))) for (let k = 0; k < n; k++){
-        const ax = x0 + dx * k / n, az = z0 + dz * k / n, bx = x0 + dx * (k + 1) / n, bz = z0 + dz * (k + 1) / n;
-        const ya = groundRaw(ax + nx, az + nz), yb = groundRaw(ax - nx, az - nz), yc = groundRaw(bx + nx, bz + nz), yd = groundRaw(bx - nx, bz - nz), us = [-1];
-        if (Math.abs(ya + yd - yb - yc) > .04 || Math.abs((ya + yb) / 2 - groundRaw(ax, az)) > .03 || Math.abs((yc + yd) / 2 - groundRaw(bx, bz)) > .03) for (let o = -Math.floor((h - .3) / 1.5) * 1.5; o < h - .3; o += 1.5) us.push(o / h);
-        us.push(1);
-        for (let j = 0; j < us.length - 1; j++){ const u = us[j], v = us[j + 1];
-          pos.push(ax + nx * v, 0, az + nz * v, bx + nx * u, 0, bz + nz * u, ax + nx * u, 0, az + nz * u, ax + nx * v, 0, az + nz * v, bx + nx * v, 0, bz + nz * v, bx + nx * u, 0, bz + nz * u); }
-      }
-      if (!r.deco) roadSegs.push({a:r.p[i], b:r.p[i + 1], h});   /* a kerb under a brick path is only drawn */
+    const h = r.w / 2, p = r.p, N = p.length, kerb = KERBS.includes(r), rim = !kerb ? 0 : r.deco ? h - .6 : h - 1.6;
+    for (let i = 0; i < N - 1; i++) if (!kerb) roadSegs.push({a:p[i], b:p[i + 1], h}); else if (!r.deco) roadSegs.push({a:p[i], b:p[i + 1], h});   /* a kerb under a brick path is only drawn */
+    if (r.hide) continue;
+    const dir = i => { const l = Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]) || 1; return [(p[i + 1][0] - p[i][0]) / l, (p[i + 1][1] - p[i][1]) / l]; }, loop = Math.hypot(p[0][0] - p[N - 1][0], p[0][1] - p[N - 1][1]) < .1;
+    /* the normal at each point, for the piece before and the piece after it (two different ones, and a disc, where the bend is too sharp to mitre) */
+    const nb = [], na = [];
+    for (let i = 0; i < N; i++){ const d0 = i ? dir(i - 1) : loop ? dir(N - 2) : dir(0), d1 = i < N - 1 ? dir(i) : loop ? dir(0) : d0, c = d0[0] * d1[0] + d0[1] * d1[1];
+      if (c < .5){ nb.push([-d0[1], d0[0]]); na.push([-d1[1], d1[0]]); if (!(r.arc && slab(...p[i]))) disc(r.m, ...p[i], h); }
+      else { const mx = -d0[1] - d1[1], mz = d0[0] + d1[0], l2 = 2 / (mx * mx + mz * mz); nb.push([mx * l2, mz * l2]); na.push(nb[i]); } }
+    const cols = [-h]; for (let o = -Math.floor((h - .3) / 2) * 2; o < h - .3; o += 2) if (!rim || Math.abs(o) > rim) cols.push(o); cols.push(h);
+    for (let i = 0; i < N - 1; i++){
+      if (r.arc && slab(...p[i]) && slab(...p[i + 1])) continue;
+      const l = Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]), n = Math.max(1, Math.ceil(l / 4)), A = na[i], B = nb[i + 1];
+      const pt = (t, o) => [p[i][0] + (p[i + 1][0] - p[i][0]) * t + (A[0] + (B[0] - A[0]) * t) * o, p[i][1] + (p[i + 1][1] - p[i][1]) * t + (A[1] + (B[1] - A[1]) * t) * o];
+      for (let k = 0; k < n; k++){ const t0 = k / n, t1 = (k + 1) / n, G = (t, o) => groundRaw(...pt(t, o)), ya = G(t0, h), yb = G(t0, -h), yc = G(t1, h), yd = G(t1, -h);
+        const fine = Math.abs(ya + yd - yb - yc) > .06 || Math.abs((ya + yb) / 2 - G(t0, 0)) > .03 || Math.abs((yc + yd) / 2 - G(t1, 0)) > .03, us = fine ? cols : [-h, h], out = cell(r.m, ...pt(t0, 0));
+        const strip = (u, v) => out.push(...pt(t0, v), ...pt(t1, u), ...pt(t0, u), ...pt(t0, v), ...pt(t1, v), ...pt(t1, u));
+        if (rim){ strip(-h, -rim); strip(rim, h); } else for (let j = 0; j < us.length - 1; j++) strip(us[j], us[j + 1]); }
     }
-    if (!r.hide) for (const [x, z] of r.p){ if (r.arc && slab(x, z)) continue;
-      const y = groundRaw(x, z), rings = Math.max(...[0, 1, 2, 3].map(k => Math.abs(groundRaw(x + Math.cos(k * 1.57) * h, z + Math.sin(k * 1.57) * h) - y))) > .05 ? Math.ceil(h / 1.8) : 1, K = h < 3 ? 8 : 12;
-      for (let k = 0; k < K; k++){ const c0 = Math.cos(k / K * 6.28319), s0 = Math.sin(k / K * 6.28319), c1 = Math.cos((k + 1) / K * 6.28319), s1 = Math.sin((k + 1) / K * 6.28319);
-        for (let q = 0; q < rings; q++){ const r0 = h * q / rings, r1 = h * (q + 1) / rings;
-          pos.push(x + c0 * r0, 0, z + s0 * r0, x + c1 * r1, 0, z + s1 * r1, x + c0 * r1, 0, z + s0 * r1); if (q) pos.push(x + c0 * r0, 0, z + s0 * r0, x + c1 * r0, 0, z + s1 * r0, x + c1 * r1, 0, z + s1 * r1); } } }
+    if (!loop) for (const q of [p[0], p[N - 1]]) if (!(r.arc && slab(...q))) disc(r.m, ...q, h);
   }
-  byMat.forEach((pos, mat) => {
-    const flat = Float32Array.from(pos), lift = Float32Array.from(pos); let any = false;
-    for (let i = 0; i < lift.length; i += 3){ const y = groundRaw(lift[i], lift[i + 2]); if (y){ lift[i + 1] = y; any = true; } }
-    const g = new THREE.BufferGeometry(), attr = new THREE.Float32BufferAttribute(lift, 3); g.setAttribute('position', attr);
-    const n = new Float32Array(pos.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
-    if (any){ g.computeVertexNormals(); const nn = g.attributes.normal.array; for (let i = 0; i < nn.length; i += 3) if (nn[i + 1] < 0){ nn[i] = -nn[i]; nn[i + 1] = -nn[i + 1]; nn[i + 2] = -nn[i + 2]; } AZ.roads.push({attr, flat, lift}); }   /* the strips are drawn both ways round: keep every normal pointing up */
+  for (const [mat, cells] of byMat) for (const xz of cells.values()){
+    const n = xz.length / 2, flat = new Float32Array(n * 3), lift = new Float32Array(n * 3), nor = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++){ const x = xz[i * 2], z = xz[i * 2 + 1], y = groundRaw(x, z), gx = (groundRaw(x + 1.5, z) - groundRaw(x - 1.5, z)) / 3, gz = (groundRaw(x, z + 1.5) - groundRaw(x, z - 1.5)) / 3, l = Math.hypot(gx, 1, gz);
+      flat[i * 3] = lift[i * 3] = x; flat[i * 3 + 2] = lift[i * 3 + 2] = z; lift[i * 3 + 1] = y; nor[i * 3] = -gx / l; nor[i * 3 + 1] = 1 / l; nor[i * 3 + 2] = -gz / l; }
+    const g = new THREE.BufferGeometry(), attr = new THREE.BufferAttribute(lift.slice(), 3); g.setAttribute('position', attr); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); AZ.roads.push({attr, flat, lift});
+    g.computeBoundingSphere(); g.boundingSphere.radius += 25;   /* room for the flat copy */
     const m = new THREE.Mesh(g, mat); m.position.y = .045; m.receiveShadow = true; scene.add(m);
-  });
+  }
 })();
 function segDist(x, z, a, b){
   const dx = b[0] - a[0], dz = b[1] - a[1];

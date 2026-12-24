@@ -45,6 +45,8 @@ function campusMix(x, z){
 function campusNew(x, z){ if (z > 264 || x < -640 || x > 640) return [x, z]; const m = campusMix(x, z); return [m[0], m[1]]; }
 const campusTurn = (x, z) => z > 264 ? 0 : -campusMix(x, z)[2] * Math.PI / 180;   /* how far a thing at an old place turns with it (added to a heading or a rotation.y) */
 
+const campusAt = a => { const [x, z] = campusNew(a[0], a[1]); return a.length > 2 ? [x, z, a[2] + campusTurn(a[0], a[1])] : [x, z]; };   /* the same for a point [x, z] or [x, z, heading] */
+
 /* ---------- running old builders in a frame ----------
    inFrame(F, fn): fn builds something in old coordinates; everything it added (meshes, colliders, footprints, labels, light pools, infos) is then carried over.
    Tree and lamp sets are mapped as they are created (instanced() in js/10-world.js calls frameSpots). */
@@ -123,3 +125,22 @@ function campusY(x, z){ return AZ.flat || !inCampus(x, z) ? 0 : campusRaw(x, z);
 const azY = campusY;   /* the name the A zone's code uses */
 const groundRaw = (x, z) => inCampus(x, z) ? campusRaw(x, z) : 0;   /* the finished ground whatever the mode (what builders stand things on) */
 const WATER_Y = CG.water;   /* the lake's surface */
+
+/* the nearest point of a real road to (x, z): {x, z, h: the road's direction, w: its width, d: how far away, nx, nz: unit vector across it}. kinds: a string of the kinds wanted */
+function roadNear(x, z, kinds){
+  let best = null, bd = 1e9;
+  for (const r of CG.roads){ if (!(kinds || 'road main').includes(r.kind)) continue;
+    for (let i = 1; i < r.p.length; i++){ const [ax, az] = r.p[i - 1], [bx, bz] = r.p[i], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)), px = ax + dx * t, pz = az + dz * t, d = Math.hypot(x - px, z - pz);
+      if (d < bd){ bd = d; const l = Math.sqrt(l2); best = {x:px, z:pz, h:Math.atan2(dx, dz), w:r.w, d, nx:dz / l, nz:-dx / l}; } } }
+  return best;
+}
+/* a car parked at the kerb of the road nearest to an old place: [x, z, heading] */
+const kerbNear = (x, z, kinds) => { const [nx, nz] = campusNew(x, z), r = roadNear(nx, nz, kinds), o = r.w / 2 - 1.3; return [r.x + r.nx * o, r.z + r.nz * o, r.h]; };
+/* once round the campus on Jalan / Persiaran Sunsuria: the real ring, in the order it is driven (the outer carriageways) */
+const CAMPUS_RING = (() => {
+  const W = id => CG.roads.find(r => r.id === id).p, thin = (p, n) => p.filter((_, i) => i % n === 0 || i === p.length - 1);
+  const round = (id, a, b, out) => { const p = W(id), c = p.reduce((s, q) => [s[0] + q[0] / p.length, s[1] + q[1] / p.length], [0, 0]), R = Math.hypot(p[0][0] - c[0], p[0][1] - c[1]), t0 = Math.atan2(a[1] - c[1], a[0] - c[0]); let t1 = Math.atan2(b[1] - c[1], b[0] - c[0]); if (out > 0){ while (t1 < t0) t1 += Math.PI * 2; } else while (t1 > t0) t1 -= Math.PI * 2;
+    const n = Math.max(2, Math.ceil(Math.abs(t1 - t0) / .35)), o = []; for (let i = 1; i < n; i++){ const t = t0 + (t1 - t0) * i / n; o.push([c[0] + Math.cos(t) * R, c[1] + Math.sin(t) * R]); } return o; };
+  const sw = thin(W('086479'), 9), w = W('542226').slice().reverse(), nw = thin(W('542227').slice().reverse(), 7), n = thin(W('590720'), 12), e = thin(W('542212'), 6), e2 = thin(W('134077'), 6);
+  return [].concat(sw, round('542223', sw[sw.length - 1], w[0], 1), w, nw.slice(1), round('542228', nw[nw.length - 1], n[0], 1), n, round('542211', n[n.length - 1], e[0], 1), e, e2, [[584, 278], [566, 289.5], [420, 290.5], [260, 290.5]]);
+})();

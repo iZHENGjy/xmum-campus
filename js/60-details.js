@@ -50,12 +50,13 @@ knockSets.push({kind:'bin', spots:bins, ims:[instanced(binGeo, M('#ffffff', {rou
 /* ---------- parking lots (every car can be driven) ---------- */
 function clearArea(cx, cz, hw, hd){
   for (const set of knockSets) set.spots.forEach((o, i) => {
-    if (Math.abs(o.x - cx) < hw && Math.abs(o.z - cz) < hd){ o.down = true; o.hidden = true; o.s = 0; setKnock(set, i, false, 0, 0); }
+    const [ox, oz] = FRAME ? FRAME.from(o.x, o.z) : [o.x, o.z];   /* inside inFrame() (js/08-campus.js) the area is given in that frame */
+    if (Math.abs(ox - cx) < hw && Math.abs(oz - cz) < hd){ o.down = true; o.hidden = true; o.s = 0; setKnock(set, i, false, 0, 0); }
   });
 }
 /* a lot: asphalt, painted bays, a low kerb all round with a gap where the driveway (dx0..dx1 or dz0..dz1 on side 'n'/'s'/'e'/'w') meets it,
    concrete wheel stops at the head of each bay ([x, z, ry] in stops); the driveway itself is asphalt out to the road */
-const lotDeco = [];
+let lotDeco = [];
 function lot(cx, cz, w, d, lines, o){
   o = o || {};
   clearArea(cx, cz, w / 2 + 2, d / 2 + 2);
@@ -91,8 +92,8 @@ const PALETTE = ['#c0392b', '#2d5d8a', '#1f1f22', '#f0eee8', '#7f8c8d', '#d4a017
 })();
 
 /* ---------- fountain in the central lake ---------- */
-const FOUNT = P(1385, 405);
-(function(){
+const FOUNT = P(1385, 405), FOUNT_Y = WATER_Y - .1;
+inFrame(CF_HERE, () => {
   const [x, z] = FOUNT;
   const ring = new THREE.Mesh(new THREE.TorusGeometry(4.6, .35, 8, 40), granite); ring.rotation.x = Math.PI / 2; ring.position.set(x, .15, z); scene.add(ring);
   const spout = new THREE.Mesh(new THREE.CylinderGeometry(.35, .6, 1.6, 12), granite); spout.position.set(x, .7, z); scene.add(spout);
@@ -105,11 +106,11 @@ const FOUNT = P(1385, 405);
   }
   const jet = new THREE.Mesh(geoMerge(W), new THREE.MeshBasicMaterial({color:'#e6f6ff', transparent:true, opacity:.45, depthWrite:false, side:THREE.DoubleSide}));
   jet.position.set(x, 0, z); scene.add(jet);
-})();
+}, FOUNT_Y);
 let fountAcc = 0;
 function updateFountain(dt){
   fountAcc += dt * 26;
-  while (fountAcc > 1){ fountAcc--; const a = rnd() * 6.283; spawnPart('dust', FOUNT[0], 7.5, FOUNT[1], .9, {vx:Math.cos(a) * 2.2, vy:3 + rnd() * 2, vz:Math.sin(a) * 2.2, g:9, life:1.3, op:.7, grow:.8, color:'#e9f7ff'}); }
+  while (fountAcc > 1){ fountAcc--; const a = rnd() * 6.283; spawnPart('dust', FOUNT[0], 7.5 + (AZ.flat ? 0 : FOUNT_Y), FOUNT[1], .9, {vx:Math.cos(a) * 2.2, vy:3 + rnd() * 2, vz:Math.sin(a) * 2.2, g:9, life:1.3, op:.7, grow:.8, color:'#e9f7ff'}); }
 }
 
 /* ---------- students walking around ---------- */
@@ -145,7 +146,7 @@ const npcForeIm = npcIm(npcForeGeo, new THREE.MeshStandardMaterial({roughness:.7
 const SHIRTS = ['#c0392b', '#2d5d8a', '#f1c40f', '#ecf0f1', '#27ae60', '#8e44ad', '#e67e22', '#34495e', '#ff8fab', '#16a085'], SKIN = ['#f1c9a5', '#d9a37c', '#a8734f', '#e8b98f'];
 const PANTS = ['#2e3a52', '#1f1f22', '#55657a', '#b5a07a', '#3c5a8a'], SKIRTS = ['#2e3a52', '#8e2b3a', '#d8c7a1', '#3d6b5a', '#1f1f22'], HAIRS = ['#1d1814', '#2a1d16', '#3b2a1e', '#1d1814'];
 const UMBS = ['#c0392b', '#2d5d8a', '#f0c419', '#2d8a6e', '#8e44ad', '#ff8fab', '#34495e', '#e67e22'];
-const npcPaths = ROADS_W.slice(1).map(r => ({p:r.p, off:r.m === asphalt ? r.w / 2 + 1.3 : r.m === paving ? r.w / 2 - 1.4 : .6}));
+const npcPaths = ROADS_W.slice(1).filter(r => r.kind && r.kind !== 'main').map(r => ({p:r.p, off:r.m === asphalt ? r.w / 2 + 1.3 : r.m === paving ? r.w / 2 - 1.4 : .6}));
 const npcs = [];
 const _col = new THREE.Color();
 for (let i = 0; i < NPC_WALK; i++){
@@ -156,7 +157,7 @@ for (let i = 0; i < NPC_WALK; i++){
 /* small groups chatting on the plazas (their own random stream, so the shared sequence is unchanged) */
 const npcGroups = [];
 (function(){
-  const rr = mkRng(2468), spots = [[94, 127], [146, 127], [44, -139], [70, -140], [366, -124], [420, 7], [150, 190], [200, 125]];
+  const rr = mkRng(2468), spots = [[94, 127], [146, 127], [44, -139], [70, -140], [366, -124], [420, 7], [150, 190], [200, 125]].map(p => campusNew(p[0], p[1]));
   const sizes = [3, 2, 2, 2, 3, 2, 0, 2];   /* members per group, 16 in all */
   spots.forEach(([gx, gz], k) => {
     const n = sizes[k], g = {x:gx, z:gz, r:.5 + n * .14, talk:0, next:1 + rr() * 3};

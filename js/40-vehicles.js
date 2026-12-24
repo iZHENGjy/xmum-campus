@@ -2,9 +2,11 @@
 'use strict';
 /* ---------- ramps ---------- */
 const rampMat = M('#e1b12c', {roughness:.6});
+/* the lake ramp stays by the lake, the others stand on the real road nearest to where they were (third step: give them proper places) */
+const rampPlace = (x0, z0, h0) => { const [x, z, h] = campusAt([x0, z0, h0]); if (x0 === 350) return [x, z, h]; const r = roadNear(x, z); return [r.x, r.z, Math.cos(r.h - h) < 0 ? r.h + Math.PI : r.h]; };
 const RAMPS = [[350, -5, -Math.PI / 2, 11, 6, 3.2],   /* the lake ramp: on the east shore, off the east road (the lake ring road now runs where it used to be) */
   [360, 150, Math.PI, 11, 6, 3.2], [192, 190, Math.PI / 2, 12, 7, 3], [-564, 30, Math.PI, 11, 7, 3.2]].map(([x0, z0, h0, L, W, H]) => {
-  const [x, z] = campusNew(x0, z0), h = h0 + campusTurn(x0, z0), r = {x, z, y:groundRaw(x, z), fx:Math.sin(h), fz:Math.cos(h), L, W, H};
+  const [x, z, h] = rampPlace(x0, z0, h0), r = {x, z, y:groundRaw(x, z), fx:Math.sin(h), fz:Math.cos(h), L, W, H};
   const sh = new THREE.Shape(); sh.moveTo(-L / 2, 0); sh.lineTo(L / 2, 0); sh.lineTo(L / 2, H); sh.closePath();
   const g = new THREE.ExtrudeGeometry(sh, {depth:W, bevelEnabled:false}); g.translate(0, 0, -W / 2);
   const m = new THREE.Mesh(g, rampMat); m.position.set(x, r.y, z); if (r.y) AZ.lifted.push({g:m, y:r.y}); m.rotation.y = Math.atan2(-r.fz, r.fx); m.castShadow = m.receiveShadow = true; scene.add(m);
@@ -388,14 +390,14 @@ function nwRingOn(c, shape){
   if (!c.ringM){ c.ringM = new THREE.Mesh(g, CAR_MAT.trim); c.body.add(c.ringM); }
   c.ringM.geometry = g; c.ringM.visible = true;
 }
-makeCar('sedan', '#c0392b', 104, 197, Math.PI);
-makeCar('bus', '#f4f1ea', ...P(1080, 855), Math.PI / 2);
-makeCar('sedan', '#2d5d8a', ...P(1300, 855), Math.PI / 2);
-makeCar('sedan', '#1f1f22', ...P(1000, 258), -Math.PI / 2);
-makeCar('sedan', '#f0eee8', ...P(1580, 620), Math.PI);
-makeCar('cart', '#3f8a5a', ...P(1060, 668), Math.PI / 2);
-makeCar('cart', '#f0eee8', ...P(1530, 250), 0);
-makeCar('cart', '#3f8a5a', ...P(300, 730), Math.PI / 2);
+makeCar('sedan', '#c0392b', ...kerbNear(104, 232));
+makeCar('bus', '#f4f1ea', ...kerbNear(45, 240));
+makeCar('sedan', '#2d5d8a', ...kerbNear(190, 236));
+makeCar('sedan', '#1f1f22', ...kerbNear(12, -108, 'road'));
+makeCar('sedan', '#f0eee8', ...kerbNear(360, 108, 'road'));
+makeCar('cart', '#3f8a5a', ...campusAt([48, 138, Math.PI / 2]));
+makeCar('cart', '#f0eee8', ...kerbNear(330, -112, 'road'));
+makeCar('cart', '#3f8a5a', ...kerbNear(-408, 175, 'road'));
 function carCircles(c, x, z, h){
   const n = c.kind === 'bus' ? 3 : 2, fx = Math.sin(h), fz = Math.cos(h), half = c.T.L / 2 - c.T.W / 2, out = [];
   for (let i = 0; i < n; i++){ const o = n === 1 ? 0 : -half + 2 * half * i / (n - 1); out.push([x + fx * o, z + fz * o]); }
@@ -601,7 +603,7 @@ function shoreNear(x, z){
     const px = x + Math.cos(a / 16 * 6.283) * r, pz = z + Math.sin(a / 16 * 6.283) * r;
     if (!footBlocked(px, pz)) return [px, pz];
   }
-  return [114, 200];
+  return campusNew(114, 200);
 }
 function footAction(k){
   if (driving || nw.state === 'fly' || nw.state === 'flop') return;

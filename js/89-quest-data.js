@@ -46,7 +46,7 @@ window.XQD = (() => {
 
   /* ---------- 人机奶娃（角色都是虚构的） ---------- */
   /* 南门：校碑在门外中轴线上（x≈96, z≈258，铁门关着）；小满站在门里中轴线东边一点（新玩家开场后就出生在她旁边，x 96 z 242），面朝南门。 */
-  D.npcs.xiaoman = {name:'小满学姐', short:'小满', color:'#3f8fe6', place:'南门', at:[101, 238.5, 0],
+  D.npcs.xiaoman = {name:'小满学姐', short:'小满', color:'#3f8fe6', place:'南门', at:campusAt([101, 238.5, 0]),
     look:{skin:'classic', outfit:'shirt', neck:'badge', head:'buns'}, shape:'slim',
     chat:['迷路了就按 M 看地图，我画得可清楚了。', '今天的外卖单多不多？D6 那边最旺。', '有事就来南门找我，我天天在这儿。']};
 
@@ -82,7 +82,7 @@ window.XQD = (() => {
         hint:{pc:'<kbd>W</kbd><kbd>S</kbd> 油门刹车，<kbd>A</kbd><kbd>D</kbd> 转向，跟着箭头开进橙色光圈接单', touch:'推摇杆开车，跟着红箭头开进橙色光圈，挑一单', flash:'#joy'},
         tip:'这一章只派校园里的单，时间多给一半，慢慢开也来得及。', guide:'earn',
         nudge:'跟着红箭头开，食堂门口的橙色光圈就是取餐点，停进去就能挑单。'},
-      {id:'c1_a3', opt:true, text:'去 A3 大台阶认认路', rm:20, at:[105, 120], r:0, isNew:true,
+      {id:'c1_a3', opt:true, text:'去 A3 大台阶认认路', rm:20, at:campusAt([105, 120]), r:0, isNew:true,
         done:Q => Q.near(105, 124, 14),
         hint:{pc:'A3 是学校正中间那栋最高的楼', touch:'A3 是学校正中间那栋最高的楼'},
         tip:'A3 是学校正中间那栋最高的楼，从南门沿着中轴线一直往北就到了。', guide:'keys'},
@@ -153,7 +153,7 @@ window.XQD = (() => {
     const c = tune.cars[k];
     return Object.keys(c.fit).some(s => { const it = TN.byKey[s + '.' + c.fit[s]]; return !!it && !!it.tier && it.tier !== 'n' && c.own.includes(it.key); });
   }), false);
-  const SHOWROOM_AT = () => G(() => [SHOWROOM[0], SHOWROOM[1]], [42, 196]);
+  const SHOWROOM_AT = () => G(() => [SHOWROOM[0], SHOWROOM[1]], campusAt([42, 196]));
   const stationDoor = () => G(() => XTrain.station.door, {x:950, z:520});
   /* KLIA 里的步骤：还在校园这边时指向 Salak Tinggi 站门口（先坐车过去），到了 KLIA 里就交给那边自己的指引 */
   const toKlia = () => G(() => XTrain.inside, null) === 'klia' ? null : (d => [d.x, d.z])(stationDoor());
@@ -177,11 +177,11 @@ window.XQD = (() => {
 
   /* ---------- 人机奶娃：坐标都在浏览器里用 hitsBuilding(x, z, 1) / footBlocked 验过，站在路边、不挡门口的圈 ---------- */
   /* D6 食堂外卖取餐点（js/50-missions.js PICKUPS，342, −146.4）东北边几步，面朝取餐点 */
-  D.npcs.laozhou = {name:'站长老周', short:'老周', color:'#e67e22', place:'D6 食堂外卖点', at:[347, -141, -Math.PI / 2],
+  D.npcs.laozhou = {name:'站长老周', short:'老周', color:'#e67e22', place:'D6 食堂外卖点', at:campusAt([347, -141, -Math.PI / 2]),
     look:{skin:'orange', outfit:'redvest', head:'melon'}, shape:'chubby',
     chat:['单子又爆了，你还站在这儿聊天？', '下雨天单价高，别怕湿。', '送晚了别找借口，顾客只看时间。']};
   /* A3 大台阶东边（台阶顶上，潜入委托的两个蓝圈在 x 91 / 105、z 128，离她 7 米以上） */
-  D.npcs.juanjuan = {name:'卷卷', short:'卷卷', color:'#8e6bd8', place:'A3 图书馆大台阶', at:[112, 121, 0],
+  D.npcs.juanjuan = {name:'卷卷', short:'卷卷', color:'#8e6bd8', place:'A3 图书馆大台阶', at:campusAt([112, 121, 0]),
     look:{skin:'white', face:'glasses', back:'bag', hand:'coffee'}, shape:'std',
     chat:['我今天背了三章，忘了两章半……', '图书馆四楼的空调最冷，适合清醒。', '你说，DDL 是第一生产力还是第一杀手？']};
   /* Al-Hajeera 嘛嘛档：外卖取餐圈（130, 313.2）北边、顶棚西边的大排档里 */
@@ -229,7 +229,7 @@ window.XQD = (() => {
     ],
     reward:{rm:300, parts:{rim:4, lacq:4, turbo:2}, note:'一包改装道具：轮毂坯件、赛车漆料、涡轮'},
     steps:[
-      {id:'c2_early8', text:'开车跑一次早八冲刺', rm:30, at:G(() => GX_ACTS.find(a => a.id === 'early8').start.slice(0, 2), [-48, -109.2]), r:0,
+      {id:'c2_early8', text:'开车跑一次早八冲刺', rm:30, at:G(() => GX_ACTS.find(a => a.id === 'early8').start.slice(0, 2), campusAt([-48, -109.2])), r:0,
         done:Q => Q.ach('early8'),
         hint:{pc:'开车进蓝色光圈开始，跟着指南针在时限内冲到终点', touch:'开车进蓝色光圈开始，跟着指南针冲到终点'},
         tip:'早八冲刺的起点在 LY 宿舍区西边，从宿舍一路冲到教学楼，迟到了也能重来。', guide:'earn',
@@ -284,7 +284,7 @@ window.XQD = (() => {
         done:Q => Q.flag('guide2'),
         hint:{pc:'按 <kbd>P</kbd> 打开游戏指南，往后翻一页', touch:'点「暂停」，再点「指南」，往左滑一页', flash:'#gxPauseBtn'},
         tip:'第一页就是这本日记，往后翻是各种玩法的说明。', guide:'hello'},
-      {id:'c1_swing', opt:true, text:'去音乐岛旁边荡一次秋千', rm:20, at:[-26, -58], r:5,
+      {id:'c1_swing', opt:true, text:'去音乐岛旁边荡一次秋千', rm:20, at:campusAt([-26, -58]), r:5,
         done:Q => Q.ach('swing'),
         hint:{pc:'走到秋千旁按 <kbd>F</kbd> 坐上去，按住 <kbd>空格</kbd> 越荡越高', touch:'走到秋千旁点「上车」坐上去，按住「荡」越荡越高', flash:'#act-f'},
         tip:'秋千在音乐岛西边的草坪上，荡高了松手能飞出去。',
@@ -317,17 +317,17 @@ window.XQD = (() => {
     ],
     reward:{rm:400, parts:{bp_wide:1}, note:'一张宽体套件配方（第 5 章用得上）'},
     steps:[
-      {id:'c3_hw1', text:'赶 DDL 交作业', rm:40, at:G(() => [HW_START.x, HW_START.z], [91, 128.1]), r:0,
+      {id:'c3_hw1', text:'赶 DDL 交作业', rm:40, at:G(() => [HW_START.x, HW_START.z], campusAt([91, 128.1])), r:0,
         done:Q => Q.ach('hw1'),
         hint:{pc:'走进 A3 门口的蓝圈按 <kbd>F</kbd> 接「交作业」，在倒计时内送到指定教室', touch:'走进 A3 门口的蓝圈点「接」，在倒计时内送到指定教室', flash:'#act-f'},
         tip:'教学楼里有保安巡逻，被看见了就跑，水枪能把他们淋得停一下。', guide:'earn',
         nudge:'交作业的蓝圈在 A3 正门西边，F 接委托。'},
-      {id:'c3_exam', text:'抢救期末卷', rm:60, at:G(() => [EX_START.x, EX_START.z], [105, 128.1]), r:0,
+      {id:'c3_exam', text:'抢救期末卷', rm:60, at:G(() => [EX_START.x, EX_START.z], campusAt([105, 128.1])), r:0,
         done:Q => Q.ach('exam'),
         hint:{pc:'A3 正门的红圈按 <kbd>F</kbd> 接「抢救期末卷」，跟着指南针拿到卷子，再跑回 A3', touch:'A3 正门的红圈点「接」，跟着指南针拿到卷子，再跑回 A3', flash:'#act-f'},
         tip:'第一次做不用找钥匙：卷子就在教室的讲台抽屉里。被保安看见就蹲下躲到课桌旁边，拿到卷子以后原路跑出来最稳。', guide:'earn',
         nudge:'期末卷是 A3 正门口的红圈（蓝圈是别的委托），进去以后翻发金光的讲台抽屉。'},
-      {id:'c3_arcade', text:'去 B1 游戏厅玩一局投篮或端盘子', rm:30, at:G(() => [ARC_DOOR.x, ARC_DOOR.z], [432, 11]), r:0,
+      {id:'c3_arcade', text:'去 B1 游戏厅玩一局投篮或端盘子', rm:30, at:G(() => [ARC_DOOR.x, ARC_DOOR.z], campusAt([432, 11])), r:0,
         done:() => played('hoops') || played('canteen'),
         hint:{pc:'B1 学生活动中心门口的粉圈按 <kbd>F</kbd> 进游戏厅，挑投篮或食堂端盘子', touch:'B1 学生活动中心门口的粉圈点一下进游戏厅，挑投篮或端盘子', flash:'#act-f'},
         tip:'游戏厅在 B1 学生活动中心，投篮和端盘子拿金牌还掉改装零件。', guide:'earn',
@@ -719,7 +719,7 @@ window.XQD = (() => {
     look:{skin:'blue', head:'policecap', outfit:'redvest'}, shape:'slim',
     chat:['不能加油哦，泵是坏的，便利店可以。', '冰水要不要？天气这么热。', '晚上这条路很多人飙车，你小心。']};
   /* 第 8 章的新生：平时站在南门小满旁边，第 8 章做任务时跟着你走（js/89-quest.js 的 follow） */
-  D.npcs.adou = {name:'新生阿豆', short:'阿豆', color:'#f08a3c', place:'南门', appear:8, at:[97.5, 240.5, 0],
+  D.npcs.adou = {name:'新生阿豆', short:'阿豆', color:'#f08a3c', place:'南门', appear:8, at:campusAt([97.5, 240.5, 0]),
     follow:() => !!(window.XQuest && XQuest.ch === 8 && (XQuest.ph === 'steps' || XQuest.ph === 'report')),
     look:{skin:'orange', back:'bag', neck:'badge'}, shape:'std',
     chat:['学长，那栋最高的是 A3 对吧？我记住了！', '学长开车好稳，我以后也要学。', '学长，拉茶真的好甜……再来一杯。']};
@@ -765,9 +765,9 @@ window.XQD = (() => {
       gift:{lydorm:[['juanjuan', '我们来帮你搬！……搬完了能在新家吃顿饭吗？'], ['aming', '圆桌带走 lah，以后火锅局在你家开。']]}},
     rice:{title:'罗丝阿姨的米', from:'rose', to:{name:'Taman Warisan Megah 8 号门口', at:[117.2, 412]},
       items:[{id:'rice', name:'一袋 10 公斤的米', icon:'🍚', rm:0, shops:['kipmart']}]},
-    durian:{title:'给老周的猫山王', from:'durian', refund:'老周把钱给你了，还说「下次挑熟一点的」', to:{name:'D6 外卖点（老周）', at:[344, -143], npc:'laozhou'},
+    durian:{title:'给老周的猫山王', from:'durian', refund:'老周把钱给你了，还说「下次挑熟一点的」', to:{name:'D6 外卖点（老周）', at:campusAt([344, -143]), npc:'laozhou'},
       items:[{id:'du', name:'一颗猫山王', icon:'🍈', rm:40, shops:['pasar'], cold:420, spoil:'在车里熏太久了，老周说不要'}]},
-    supper:{title:'给卷卷的夜宵', from:'kumar', refund:'卷卷把钱转给你了', to:{name:'A3 大台阶（卷卷）', at:[110, 123], npc:'juanjuan'},
+    supper:{title:'给卷卷的夜宵', from:'kumar', refund:'卷卷把钱转给你了', to:{name:'A3 大台阶（卷卷）', at:campusAt([110, 123]), npc:'juanjuan'},
       items:[{id:'teh', name:'拉茶', icon:'🧋', rm:3, shops:['mamak'], cold:360, spoil:'凉了'}, {id:'roti', name:'Roti Canai', icon:'🫓', rm:2, shops:['mamak'], cold:360, spoil:'凉了'}]},
     ice:{title:'给 Ben 师傅的冰水', from:'adi', refund:'Ben 师傅把钱给你了', to:{name:'汽车游乐园一园入口（Ben）', at:[-903, 249], npc:'ben'},
       items:[{id:'ice', name:'一箱冰水', icon:'🧊', rm:12, shops:['petrol'], cold:300, spoil:'冰都化了'}]}
@@ -827,7 +827,7 @@ window.XQD = (() => {
   );
 
   /* ---------- 第 3 章：陪卷卷在 A3 图书馆自习一整天（过场 library：大窗外的天从白天变成粉红色） ---------- */
-  const libAt = [112, 116.5];
+  const libAt = campusAt([112, 116.5]);
   { const c3 = D.chapters.find(c => c.n === 3), i = c3.steps.findIndex(s => s.id === 'c3_exam');
     c3.replayCine = 'library';
     c3.steps.splice(i + 1, 0, {id:'c3_study', text:'陪卷卷在 A3 图书馆自习一整天', rm:40, isNew:true, at:libAt, r:5,
@@ -915,14 +915,14 @@ window.XQD = (() => {
     ],
     reward:{rm:600, title:'靠谱学长 / 学姐', note:'称号「靠谱学长 / 学姐」'},
     steps:[
-      {id:'c8_a3', calmNear:true, text:'带阿豆走到 A3 大台阶', rm:40, at:[105, 120], r:7,
+      {id:'c8_a3', calmNear:true, text:'带阿豆走到 A3 大台阶', rm:40, at:campusAt([105, 120]), r:7,
         done:Q => Q.near(105, 120, 9) && Q.withMe('adou'),
         hint:{pc:'阿豆跟在你后面走；开车也行，他会坐上来', touch:'阿豆跟在你后面走；开车也行，他会坐上来'},
         tip:'阿豆走得慢，回头看看他跟上没有。', nudge:'沿着中轴线往北走，阿豆会跟着你。'},
-      {id:'c8_d6', hint:{pc:'走回 D6 食堂的外卖点，阿豆跟着你；开车他会坐上来', touch:'走回 D6 食堂的外卖点，阿豆跟着你；开车他会坐上来'}, calmNear:true, text:'带阿豆去 D6 食堂认认外卖点', rm:40, at:[342, -146.4], r:6,
+      {id:'c8_d6', hint:{pc:'走回 D6 食堂的外卖点，阿豆跟着你；开车他会坐上来', touch:'走回 D6 食堂的外卖点，阿豆跟着你；开车他会坐上来'}, calmNear:true, text:'带阿豆去 D6 食堂认认外卖点', rm:40, at:campusAt([342, -146.4]), r:6,
         done:Q => Q.near(342, -146.4, 9) && Q.withMe('adou'),
         tip:'老周在那儿。阿豆有点怕他。'},
-      {id:'c8_swing', hint:{pc:'去音乐岛西边的秋千，阿豆跟着你', touch:'去音乐岛西边的秋千，阿豆跟着你'}, calmNear:true, text:'带阿豆去音乐岛的秋千', rm:40, at:[-26, -58], r:5,
+      {id:'c8_swing', hint:{pc:'去音乐岛西边的秋千，阿豆跟着你', touch:'去音乐岛西边的秋千，阿豆跟着你'}, calmNear:true, text:'带阿豆去音乐岛的秋千', rm:40, at:campusAt([-26, -58]), r:5,
         done:Q => Q.near(-26, -58, 8) && Q.withMe('adou'),
         tip:'就是你第一天荡过的那架秋千。'},
       {id:'c8_mamak', hint:{pc:'出南门去 Bell 嘛嘛档的露天座位，阿豆跟着你', touch:'出南门去 Bell 嘛嘛档的露天座位，阿豆跟着你'}, calmNear:true, text:'带阿豆去嘛嘛档喝一杯拉茶', rm:40, at:[127, 330], r:5,

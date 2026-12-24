@@ -2,7 +2,7 @@
 'use strict';
 /* ---------- modes ---------- */
 let mode = 'orbit', focusGoal = null;
-const player = {x:96, z:238, yaw:0, pitch:0.05};
+const player = {x:campusNew(96, 238)[0], z:campusNew(96, 238)[1], yaw:0, pitch:0.05};
 let camYaw = 0, camPitch = .32, camDist = 9;
 const orbitSave = {pos:camera.position.clone(), tgt:controls.target.clone()};
 const help = $('#help'), mini = $('#mini'), joyEl = $('#joy'), acts = $('#acts'), gstat = $('#gstat'), promptEl = $('#prompt');
@@ -174,7 +174,7 @@ function updateWalk(dt){
   if (stuck || !blocked(player.x + mx, player.z)) player.x += mx;
   if (stuck || !blocked(player.x, player.z + mz)) player.z += mz;
   const moving = l > .05; if (moving && !REDUCED) bobT += dt * (run ? 13 : 9);
-  camera.position.set(player.x, 1.7 + groundAt(player.x, player.z) * (groundAt(player.x, player.z) > 0 ? 1 : 0) + (moving && !REDUCED ? Math.sin(bobT) * .05 : 0), player.z);
+  camera.position.set(player.x, 1.7 + groundAt(player.x, player.z) + (moving && !REDUCED ? Math.sin(bobT) * .05 : 0), player.z);
   camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
   fitShadow(Math.round(player.x / 20) * 20, Math.round(player.z / 20) * 20, 170);
   checkCPs(player.x, player.z);
@@ -271,8 +271,8 @@ function drawMini(cx, cz, yaw, o){
   mg.lineCap = 'round'; mg.lineJoin = 'round';
   for (const r of ROADS_W){ mg.strokeStyle = r.m === asphalt ? '#cfcac0' : '#e6dcc8'; mg.lineWidth = Math.max(1.5, r.w * k); mg.beginPath(); r.p.forEach(([x, z], i) => i ? mg.lineTo(X(x), Z(z)) : mg.moveTo(X(x), Z(z))); mg.stroke(); }
   mg.fillStyle = '#3f8fb0'; for (const L of lakes){ mg.beginPath(); L.forEach(([x, z], i) => i ? mg.lineTo(X(x), Z(z)) : mg.moveTo(X(x), Z(z))); mg.fill(); }
-  mg.fillStyle = '#b9563d'; mg.beginPath(); mg.ellipse(X(FIELD.x), Z(FIELD.z), FIELD.rx * k, FIELD.rz * k, 0, 0, 7); mg.fill();
-  mg.fillStyle = '#4f9a45'; mg.beginPath(); mg.ellipse(X(FIELD.x), Z(FIELD.z), FIELD.rx * k * .78, FIELD.rz * k * .78, 0, 0, 7); mg.fill();
+  { const oval = (R, a) => { mg.beginPath(); for (let i = 0; i <= 40; i++){ const t = i / 40 * Math.PI * 2, lx = Math.cos(t) * R, lz = Math.sin(t) * R + (Math.sin(t) >= 0 ? a : -a), c = Math.cos(FIELD.ry), n = Math.sin(FIELD.ry), x = FIELD.x + lx * c + lz * n, z = FIELD.z - lx * n + lz * c; i ? mg.lineTo(X(x), Z(z)) : mg.moveTo(X(x), Z(z)); } mg.fill(); };
+    mg.fillStyle = '#b9563d'; oval(FIELD.R, FIELD.a); mg.fillStyle = '#4f9a45'; oval(FIELD.R - FIELD.lanes * FIELD.lw, FIELD.a); }
   for (const f of footprints){
     if (f.dead) continue;
     mg.fillStyle = f.color || '#c4522c';

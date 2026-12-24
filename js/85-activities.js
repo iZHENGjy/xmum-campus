@@ -19,7 +19,7 @@ const GX_ACTS = [
     medal:[36, 44, 52], limit:60, pay:[60, 40, 25], intro:'07:59 从 LY 宿舍出发，08:00 前冲到 A3，路线自己找'},
   {id:'drift', type:'drift', name:'田径场漂移', color:'#c46bff', start:[FIELD.x - 30, FIELD.z], dur:40,
     medal:[4500, 3000, 1500], pay:[70, 45, 25], intro:'40 秒内在田径场里漂移攒分，按住空格甩尾'},
-  {id:'jump', type:'jump', name:'飞跃挑战', color:'#ffc93c', start:[150, 190], dur:60,
+  {id:'jump', type:'jump', name:'飞跃挑战', color:'#ffc93c', start:campusNew(150, 190), dur:60,
     medal:[55, 40, 25], pay:[60, 40, 20], intro:'60 秒内冲任意黄色跳台，飞得最远的一跳算成绩'}
 ];
 for (const a of GX_ACTS){ a.mark = gxMarker(a.color, 1); a.mark.position.set(a.start[0], .1, a.start[1]); a.lbl = addLabel(a.name, a.start[0], 7.5, a.start[1], true); }
@@ -67,7 +67,7 @@ function gxPaxSpot(px, pz){
   for (let k = 0; k < 60; k++){
     const sg = roadSegs[(rnd() * roadSegs.length) | 0], t = rnd();
     const x = sg.a[0] + (sg.b[0] - sg.a[0]) * t, z = sg.a[1] + (sg.b[1] - sg.a[1]) * t, d = Math.hypot(x - px, z - pz);
-    if (d < 70 || d > 230 || Math.abs(x) > 585 || z < -265 || z > 210) continue;
+    if (d < 70 || d > 230 || Math.abs(x) > 600 || z < -545 || z > 236) continue;
     if (hitsBuilding(x, z, 4) || lakes.some(L => inPoly(x, z, L))) continue;
     if (PICKUPS.some(p => Math.hypot(p.x - x, p.z - z) < 25) || GX_ACTS.some(a => Math.hypot(a.start[0] - x, a.start[1] - z) < 25)) continue;
     return [x, z];

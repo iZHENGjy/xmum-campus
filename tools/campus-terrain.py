@@ -45,7 +45,7 @@ for k, y in dict(LY1=3, LY2=3, LY4=-1.8, LY5=-2, LY6=None, LY7=None, LY8=None, L
 pad('LY3', 62, 70, 3, r=-7.7); pads.append(['LY3f', 65, -243, 68, 46, -7.7, 3])
 for k, y in dict(D1=-2, D2=-2, D3=-2, D4=-2, D5=None).items(): pad(k, 52, 52, y)
 pads += [['D6', *FR['D6'][:2], 56, 56, 43, -2], ['B1', *FR['B1'][:2], 128, 62, .5, -2.6], ['COURTS', *FR['COURTS'][:2], 118, 58, 0, -4], ['FIELD', *FR['FIELD'][:2], 112, 176, 11.2, -6]]
-pads.append(['AUDI', *FR['AUDI'][:2], 42, 48, -33.9, 3.7])
+pads += [['AUDI', *FR['AUDI'][:2], 46, 48, -33.9, 2.6], ['AUDIP', FR['AUDI'][0] + 17.3, FR['AUDI'][1] + 25.7, 52, 44, -33.9, 2.6]]   # the hall and its forecourt
 ia = lambda t, r: (-236.2 + r * math.sin(math.radians(t)), 8.3 + r * math.cos(math.radians(t)))
 for t in range(-28, 57, 6): p = ia(t, 121); pads.append(['IAEC', p[0], p[1], 17, 44, -t, 6])
 pads.append(['HILL', *FR['HILL'][:2], 34, 34, 0, 42])

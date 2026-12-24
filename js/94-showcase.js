@@ -118,7 +118,7 @@ try {
 const scWrite = () => { try { localStorage.setItem(SC_KEY, JSON.stringify(Object.assign({cfg:SCX.cfg}, SCX.save))); } catch(e){} };
 
 /* ---------- the plaza ---------- */
-const scRoot = new THREE.Group(); scRoot.position.set(SC_X, 0, SC_Z); scRoot.rotation.y = SC_ROT; scene.add(scRoot);
+const scRoot = new THREE.Group(); scRoot.position.set(SC_X, AUDI_Y, SC_Z); AZ.lifted.push({g:scRoot, y:AUDI_Y}); scRoot.rotation.y = SC_ROT; scene.add(scRoot);
 const scTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = ANISO; return t; };
 /* the carpet sits a little above the forecourt's setts and wins the depth test against them (their offset is -10 / -40) */
 const scCarpet = M('#8e1d22', {roughness:.95, polygonOffset:true, polygonOffsetFactor:-14, polygonOffsetUnits:-56});

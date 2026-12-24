@@ -28,7 +28,7 @@ let smPrompt = '';
 
 /* ================================================================== the swing ================================================================== */
 const SW_MIN = .5, SW_MAX = 1.32, SW_SIT = .62, SW_PUMP = .4;   /* launch needs this much swing (rad) · most it can swing · seat to 奶娃's feet · push while held */
-const SW = {x:-26, z:-58, h:1.18, H:5, L:3.6, G:16, th:0, om:0, on:false, was:false, skip:false, ptr:false, ptrId:-1, lx:0, ly:0, mv:0, fly:null, said:false, cam:null, cue:false, top:false, trail:0};
+const SW = {x:campusNew(-26, -58)[0], z:campusNew(-26, -58)[1], h:1.18 + campusTurn(-26, -58), H:5, L:3.6, G:16, th:0, om:0, on:false, was:false, skip:false, ptr:false, ptrId:-1, lx:0, ly:0, mv:0, fly:null, said:false, cam:null, cue:false, top:false, trail:0};
 const swFx = Math.sin(SW.h), swFz = Math.cos(SW.h);
 const swG = new THREE.Group(), swPivot = new THREE.Group();
 (() => {
@@ -163,7 +163,7 @@ window.addEventListener('pointermove', e => {
 { const up = e => { if (e.pointerId === SW.ptrId) SW.ptr = false; }; window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); }
 
 /* ================================================================== monkeys ================================================================== */
-const MK_HILL = {x:-188, z:-175, r:30, clear:23}, MK_START = {x:-171, z:-175}, MK_N = TOUCH ? 8 : 10;   /* r = how far the battle spreads · clear = the clearing on top */
+const MK_HILL = {x:HILL.mx, z:HILL.mz, r:30, clear:23}, MK_START = {x:HILL.mx + 17, z:HILL.mz}, MK_N = TOUCH ? 8 : 10;   /* r = how far the battle spreads · clear = the clearing on top */
 const MK = {pool:[], fruits:[], homes:[], cover:[], trees:[], bars:[], bag:null, farT:0, war:null, loot:null, raidCd:6, anger:0, rage:0, slow:0, hitCd:0, throwCd:0, chain:0, chainT:0, roamT:22, rearm:false, told:false, lx:0, lz:0, pvx:0, pvz:0, prev:''};
 const mkMat = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.9, flatShading:true});
 const mkMatBig = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.9, flatShading:true, color:'#b4927a'});
