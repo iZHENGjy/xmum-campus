@@ -1,32 +1,69 @@
-/* XMUM 校园漫游 · 巨型奶娃（样品：一只 35 米高的奶娃 + 一栋会塌的 A3）
+/* XMUM 校园漫游 · 巨型奶娃：奶娃模式里按 B（手机点「变大」）变成 35 米高，把楼踩塌；结束后楼、树、车、路人全部还原。
  *
- * 只在离线测试页和预览版、而且网址带 ?giant 时才工作；正式版里这个文件第一段就退出，什么都不建、什么都不包。
- *   本地：/test/offline.html?giant      预览版：/preview/?giant
- * 玩法：奶娃模式里按 B（手机点「变大」）→ 变大 45 秒：走路踩 · 空格跳起来坐下 · R 大笑震碎窗户 → 缩回 → 结算卡 → A3 自己长回来。
+ * 给别的文件用的接口（window.XGiant，只有它算数，别的字段是测试用的）：
+ *   XGiant.prepare('A3') → Promise   提前把楼切好、材质编译好。分帧做，不会卡住画面；可以重复调用，做过的直接返回。
+ *                                    不调用也行，start() 会自己补，但刚变大的一两秒里楼还踩不动。
+ *   XGiant.start(opts)   → true / false（现在不能变大，比如在车上、在室内、楼还在长回来）
+ *       opts.intro   true：开局模式。不弹结算卡、不进冷却、不记纪录，也不弹「先下车」这类提示，由调用方接手
+ *       opts.time    变大多少秒（不写是 45）
+ *       opts.target  'A3'：先把奶娃放到这栋楼正门外 42 米（按一次跳就能砸中）、脸朝楼；不写就在原地变大。只想切楼不想挪人：加 place:false
+ *       opts.onEnd   function(bill)：正常结束（缩回原样）时调用一次；中途切模式、中途被 reset 时 bill 是 null
+ *   XGiant.abort()                   立刻退出并全部还原，不调用 onEnd，没在玩时调用也没事
+ *   XGiant.on / XGiant.ready         正在变大（含准备中）/ 楼已经切好
+ *   bill = {total: 总额（林吉特，数字）, rows: [{name: '树 × 32', sum: 20800}, …], line: '校方回复：…'}
+ *       金额只是玩笑，不动钱包。
+ *
+ * 加载时只放一个按钮和这几个函数，其余全在第一次用到时才分帧建。
  *
  * 做法：
- *   1. A3 的真实网格（structures 里登记的那几组）在加载时按泰森多边形切成几百块，贴图坐标跟着切，拼回去和原楼一样。
- *      平时画原来的楼；一挨打就换成这套碎块。每个顶点记着自己的块号，顶点着色器从一张小数据贴图（uCells）里读这块的位置、旋转、缩放。
+ *   1. 楼的真实网格（structures 里登记的那几组）按泰森多边形切成几百块，贴图坐标跟着切，拼回去和原楼一样。平时画原来的楼，一挨打就换成碎块。
+ *      每个顶点记着自己的块号，顶点着色器从一张小数据贴图（uCells）里读这块的位置、旋转、缩放。
  *   2. 楼的位置、朝向、大小都从登记信息和包围盒里读，不写死坐标。碰撞、小地图用的数据不改（巨型奶娃自己另算碰撞）。
  *   3. 小碎片（瓦、墙板、水泥块、楼板、玻璃、书和纸）用 InstancedMesh，落地弹、滚、停；废墟堆是一张高度图，塌多少长多高。
- *   4. 灰尘：一次绘制的公告板，位置由着色器按解析式算，CPU 只在冒灰的那一刻写一次；噪声啃边、按太阳方向算明暗，贴地处淡出。
+ *   4. 灰尘：一次绘制的公告板，位置由着色器按解析式算；噪声啃边、按太阳方向算明暗，贴地处淡出。
  *   5. 巨型期间整个 updateNaiwaMode 换成 giantFrame：任务、光圈、保安、上车、进门都停住；暂停和切后台时跟着游戏一起停。
- *   6. 切模式（gx.leave）立刻 hardReset()：楼、树、车、路人、奶娃大小全部还原。
- * 没做：闹大值、奖励、存档、联机、别的楼。 */
+ *   6. 切模式（gx.leave）立刻 hardReset()：全部还原。
+ *   7. 藏原楼用 js/98-perf.js 的 XPerfHide()，合批不用拆。 */
 'use strict';
 (() => {
-  const QS = new URLSearchParams(location.search);
-  if (!QS.has('giant') || !(window.XMUM_PREVIEW === true || window.XMUM_FIREBASE === null)) return;
   const ST = structures.find(s => s.info && /^A3/.test(s.info.name || '')); if (!ST || !ST.fps.length) return;
+  let core = null;
 
-  const TIME = 45, TALL = 35, BIG = TALL / (1.825 * NAI_S), BODY_R = 8.2;
+  /* ---------- the thin outer layer: the button, the key and the interface. Nothing else exists until it is asked for ---------- */
+  const it = build(); let pending = null, loading = null, cutting = null;
+  const pump = (step, ms) => new Promise((ok, no) => { const go = () => { try { const t = performance.now(); let q; do q = step(); while (!q && performance.now() - t < ms); if (q && q !== 'wait') ok(); else setTimeout(go, 6); } catch(e){ no(e); } }; go(); });
+  /* the engine itself (textures, pools, sounds, the giant), then one building cut into pieces */
+  function engine(){ return loading || (loading = pump(() => { const q = it.next(); if (q.done) core = q.value; return q.done; }, 7).then(() => { const D = Object.getOwnPropertyDescriptors(core); for (const k in D) if (k in window.XGiant) delete D[k]; Object.defineProperties(window.XGiant, D); })); }
+  function prepare(what){ return engine().then(() => cutting || (cutting = pump(() => core.cutStep(), 8))).then(() => true); }
+  function canStart(o){
+    if (pending || (core && (core.G.on || core.G.st !== 'off'))) return '';
+    if (mode !== 'naiwa' || (!o.intro && (gx.paused || (window.XCine && XCine.on)))) return '现在不行';
+    if (driving) return '先下车再变大'; if (indoorNow()) return '到室外再变大'; if (gx.busy() || (typeof RC !== 'undefined' && RC.st && RC.st !== 'idle')) return '先把手上的挑战做完';
+    if (!o.intro){ if (document.body.classList.contains('q-talking')) return '先听对方把话说完'; if (nw.state !== 'idle' || nw.air) return '站稳了再变大'; }
+    return core ? core.canStart() : 'ok';
+  }
+  function start(o){
+    o = o && !(o instanceof Event) ? o : {}; const w = canStart(o); if (w !== 'ok'){ if (w && !o.intro) toast(w, '', 1400); return false; }
+    if (core){ core.start(o); if (!core.ready) prepare(); return true; }
+    pending = o; btn.disabled = true; engine().then(() => { if (pending !== o) return; pending = null; btn.disabled = false; if (canStart(o) === 'ok'){ core.start(o); prepare(); } else if (o.onEnd) o.onEnd(null); }); return true;
+  }
+  function abort(){ pending = null; btn.disabled = false; if (core){ core.G.opt = {}; core.reset(); } }
+  const btn = document.createElement('button'); btn.id = 'gnBtn'; btn.type = 'button'; btn.innerHTML = '<b>变大</b><kbd>B</kbd>'; acts.appendChild(btn); btn.addEventListener('pointerdown', e => { e.preventDefault(); ac(); start(); });
+  { const s = document.createElement('style'); s.textContent = '#gnBtn{grid-column:1/-1;border-color:#e2502f!important} #gnBtn:disabled{opacity:.55} body:not([data-mode=naiwa]) #gnBtn{display:none}'; document.head.appendChild(s); }
+  window.addEventListener('keydown', e => { if (e.code !== 'KeyB' || e.repeat || mode !== 'naiwa' || gx.paused || e.target.tagName === 'INPUT' || document.querySelector('dialog[open]')) return; start(); }, true);
+  window.XGiant = {prepare, start, abort, get on(){ return !!pending || !!(core && core.G.on); }, get ready(){ return !!(core && core.ready); }};
+  /* everything below is built the first time somebody turns big (or somebody calls prepare()), a few milliseconds at a time: `yield` marks where it may stop and go on in the next slice */
+  function* build(){
+
+  const TALL = 35, BIG = TALL / (1.825 * NAI_S), BODY_R = 8.2;
   const R = Math.random, rr = (a, b) => a + R() * (b - a), clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, k) => a + (b - a) * k;
   const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
   const backOut = k => { const c = 1.9; k -= 1; return 1 + (c + 1) * k * k * k + c * k * k; };
   const Q = XQ.tier, pick = (a, b, c) => Q === 0 ? a : Q === 1 ? b : c;   /* sizes of the pools are fixed when the page loads */
 
   /* ---------- the building's own frame: origin on the ground in the middle of A3, axes along its walls ---------- */
-  ST.groups.forEach(g => { g.updateMatrixWorld(true); g.userData.xpDyn = true; });   /* xpDyn: js/98-perf.js leaves these meshes out of its static batches, so hiding A3 never rebuilds one */
+  ST.groups.forEach(g => g.updateMatrixWorld(true));
+  const showReal = on => { ST.groups.forEach(g => { g.visible = on; }); if (window.XPerfHide) XPerfHide(ST.groups, !on); };
   const FP = ST.fps[0], F = {x:FP.x, z:FP.z, y:ST.groups[0].userData.base.y, rot:FP.rot || 0};
   F.c = Math.cos(F.rot); F.s = Math.sin(F.rot);
   const toX = (x, z) => F.x + x * F.c + z * F.s, toZ = (x, z) => F.z - x * F.s + z * F.c;
@@ -37,7 +74,7 @@
 
   /* ground heights round A3 in its frame, sampled once (groundAt walks lakes and ramps: too slow for hundreds of pieces a frame) */
   const GN = 60, GS = 4, gnd = new Float32Array((GN + 1) * (GN + 1));
-  for (let j = 0; j <= GN; j++) for (let i = 0; i <= GN; i++){ const x = (i - GN / 2) * GS, z = (j - GN / 2) * GS; gnd[j * (GN + 1) + i] = groundAt(toX(x, z), toZ(x, z)) - F.y; }
+  for (let j = 0; j <= GN; j++, j % 6 || (yield)) for (let i = 0; i <= GN; i++){ const x = (i - GN / 2) * GS, z = (j - GN / 2) * GS; gnd[j * (GN + 1) + i] = groundAt(toX(x, z), toZ(x, z)) - F.y; }
   function ground(x, z){
     const u = clamp(x / GS + GN / 2, 0, GN - .001), v = clamp(z / GS + GN / 2, 0, GN - .001), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * (GN + 1) + i;
     return (gnd[k] * (1 - a) + gnd[k + 1] * a) * (1 - b) + (gnd[k + GN + 1] * (1 - a) + gnd[k + GN + 2] * a) * b;
@@ -181,6 +218,7 @@
     for (let i = 3; i < d.length; i += 4) d[i] = 255;
     const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
   })();
+  yield;
   /* tiling cloud noise for the dust: r = soft billows, g = finer wisps */
   const cloudTex = (() => {
     const n = 128, d = new Uint8Array(n * n * 4), rn = mkRng(5), lat = {};
@@ -192,6 +230,7 @@
     }
     const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
   })();
+  yield;
   /* the wall texture with its windows smashed: black holes with jagged glass left round the edge */
   function brokenWalls(src){
     const im = src.image, c = cnv(im.width, g => g.drawImage(im, 0, 0)), g = c.getContext('2d'), n = im.width, cell = n / 4, rn = mkRng(88);
@@ -222,6 +261,7 @@
     });
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = ANISO; return t;
   })();
+  yield;
   /* small pieces share one 2 x 2 sheet: roof tiles | a window in its wall / concrete | plaster over brick */
   const bitsTex = (() => {
     const c = cnv(512, g => {
@@ -236,6 +276,8 @@
     const t = new THREE.CanvasTexture(c); t.anisotropy = ANISO; return t;
   })();
 
+  yield;
+  let warm = false;   /* true while warmUp() draws everything once */
   const U = {cells:{value:null}, n:{value:1}, sway:{value:new THREE.Vector2()}, top:{value:TOP}, crack:{value:crackTex}};
   const VS_HEAD = `
     attribute float aCell; uniform sampler2D uCells; uniform float uCellN; uniform vec2 uSway; uniform float uTop;
@@ -272,7 +314,7 @@
      ==================================================================================================================== */
   let N = 0, meshes = [], C, E, P, V, W, O, stt, T0, K1, sc, colOf, layer, below, side4, isRoof, isWall, brk, crk, crkTo, crkT, dim, bnc, crushIt, bk, tex, data, ready = false, original = true;
   const HOME = 0, LOOSE = 1, REST = 2, DEAD = 3, BACK = 4;
-  function finishCut(){
+  function* finishCut(){
     const map = new Int32Array(NS).fill(-1); for (let s = 0; s < NS; s++) if (area[s] > .5) map[s] = N++;
     C = new Float32Array(N * 3); E = new Float32Array(N * 3); P = new Float32Array(N * 3); V = new Float32Array(N * 3); W = new Float32Array(N * 3); O = new Float32Array(N * 4); bk = new Float32Array(N * 8);
     for (const k of ['T0', 'K1', 'sc', 'brk', 'crk', 'crkTo', 'crkT', 'dim']){ const a = new Float32Array(N); if (k === 'T0') T0 = a; else if (k === 'K1') K1 = a; else if (k === 'sc') sc = a; else if (k === 'brk') brk = a; else if (k === 'crk') crk = a; else if (k === 'crkTo') crkTo = a; else if (k === 'crkT') crkT = a; else dim = a; }
@@ -285,16 +327,16 @@
       [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b], k) => { if (X + a >= 0 && X + a < DIM[0] && Z + b >= 0 && Z + b < DIM[2]) side4[i * 4 + k] = map[sid(X + a, Y, Z + b)]; });
     }
     data = new Float32Array(N * 16); tex = new THREE.DataTexture(data, N, 4, THREE.RGBAFormat, THREE.FloatType); tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false;
-    U.cells.value = tex; U.n.value = N;
+    U.cells.value = tex; U.n.value = N; yield;
     const depth = patch(new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking, side:THREE.DoubleSide}), false);
     for (const b of buckets.values()){
       const n = b.cell.length, g = new THREE.BufferGeometry(), at = (name, o, k) => { const a = new Float32Array(n * k); for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) a[i * k + j] = b.v[i * VN + o + j]; g.setAttribute(name, new THREE.BufferAttribute(a, k)); };
       at('position', 0, 3); if (b.kind !== 'wash') at('normal', 3, 3); if (b.kind !== 'solid' && b.kind !== 'eave') at('uv', 6, 2); if (b.kind === 'solid' || b.kind === 'wash' || b.kind === 'wall') at('color', 8, 3);
       const cl = new Float32Array(n); for (let i = 0; i < n; i++) cl[i] = map[b.cell[i]] < 0 ? 0 : map[b.cell[i]]; g.setAttribute('aCell', new THREE.BufferAttribute(cl, 1));
-      const m = b.src.clone(); if (b.kind !== 'wash') m.side = THREE.DoubleSide;
+      const m = b.src.clone(); m.defines = Object.assign({}, m.defines, b.src.defines); if (b.kind !== 'wash') m.side = THREE.DoubleSide;
       patch(m, b.kind !== 'wash', b.kind === 'wall', b.kind === 'wall' ? brokenWalls(b.src.map) : null);
       const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.userData.xp = true; o.castShadow = b.kind === 'solid' || b.kind === 'wall' || b.kind === 'roof'; o.receiveShadow = b.kind !== 'wash'; o.customDepthMaterial = depth; if (b.kind === 'wash') o.renderOrder = 2;
-      root.add(o); meshes.push({o, b, src:b.src}); b.v = b.cell = null;
+      root.add(o); o.visible = false; meshes.push({o, b, src:b.src}); b.v = b.cell = null; yield;
     }
     buckets.clear(); planeCache.length = 0;
     homeAll(); upload();
@@ -322,10 +364,10 @@
   /* sim.t = seconds of simulated time (slow motion and pauses included) */
   const sim = {t:0, stage:0, D:0, tStage:0, next:'', nextT:0, nextP:null, moving:false, sw:[0, 0, 0, 0], check:0, gone:0, tDown:0, back:false, backT:0, wing:1, emit:[], heapOn:0, heapDirty:false, bodyPush:null, lights:1};
   function wake(){   /* swap the real A3 for its pieces */
-    if (!original) return; original = false; ST.groups.forEach(g => { g.visible = false; }); for (const m of meshes) m.o.visible = true; root.visible = true; sim.moving = true;
+    if (!original) return; original = false; showReal(false); for (const m of meshes) m.o.visible = true; root.visible = true; sim.moving = true;
   }
   function sleep(){
-    original = true; ST.groups.forEach(g => { g.visible = true; }); for (const m of meshes) m.o.visible = false;
+    original = true; showReal(true); for (const m of meshes) m.o.visible = false;
     ST.lbls.forEach(L => { L.dead = false; }); ST.fps.forEach(f => { if ('_gc' in f){ f.color = f._gc; delete f._gc; } });
     Object.assign(sim, {stage:0, D:0, next:'', moving:false, fell:false, gone:0, back:false, check:0, lights:1}); sim.sw.fill(0); sim.emit.length = 0; homeAll(); upload(); heapClear();
   }
@@ -375,6 +417,7 @@
   }
 
   /* ---------- the heap: a height map that grows where pieces land ---------- */
+  yield;
   const HN = pick(26, 40, 50), HM = pick(22, 34, 44), HW = HX * 2 + 30, HD = HZ * 2 + 30, hp = new Float32Array(HN * HM), hs = new Float32Array(HN * HM), hNoise = new Float32Array(HN * HM), hJx = new Float32Array(HN * HM), hJz = new Float32Array(HN * HM);
   const cw = HW / (HN - 1), cd = HD / (HM - 1), HZ0 = 3;   /* HZ0: the heap reaches a little further out at the front, where the columns fall */
   for (let k = 0; k < hNoise.length; k++){ hNoise[k] = rs() * 1.5 - .6; hJx[k] = (rs() - .5) * cw * .7; hJz[k] = (rs() - .5) * cd * .7; }
@@ -404,6 +447,7 @@
   }
   function heapClear(){ hp.fill(0); hs.fill(0); for (let k = 0; k < HN * HM; k++) hPos[k * 3 + 1] = -2; heapGeo.attributes.position.needsUpdate = true; heapMesh.visible = false; }
 
+  yield;
   /* ---------- small pieces ---------- */
   const uvBox = (g, f) => { const n = g.attributes.position.count, u = new Float32Array(n * 2), p = g.attributes.position; for (let i = 0; i < n; i++){ const q = f(p.getX(i), p.getY(i), p.getZ(i), i); u[i * 2] = q[0]; u[i * 2 + 1] = q[1]; } g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); return g; };
   const sheet = (q, u, v) => [(q % 2) * .5 + .015 + (u - Math.floor(u)) * .47, (q < 2 ? .5 : 0) + .015 + (v - Math.floor(v)) * .47];   /* q: 0 tiles, 1 window, 2 concrete, 3 plaster */
@@ -484,6 +528,7 @@
     at('chunk', 2.7, .45, 1.5); at('slab', .5, .8, 1.35); at('book', layer[i] > 0 && layer[i] < DIM[1] - 2 ? .7 : 0, .8, 1.4); at('paper', .8, .8, 1.4);
   }
 
+  yield;
   /* ---------- one step of the building ---------- */
   function cellsTick(h){
     if (sim.check && sim.t > sim.check){ sim.check = 0; supports(); }
@@ -587,6 +632,7 @@
   /* ====================================================================================================================
      4. dust: one draw call, moved by the shader
      ==================================================================================================================== */
+  yield;
   const DN = Math.round(pick(90, 210, 380) * (TOUCH ? .7 : 1)), THIN = TOUCH ? .66 : .6, DA = {a:4, b:4, c:4, d:4}, dGeo = new THREE.InstancedBufferGeometry(), dAt = {};
   dGeo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); dGeo.setIndex([0, 1, 2, 0, 2, 3]); dGeo.instanceCount = DN;
   for (const k in DA){ dAt[k] = new THREE.InstancedBufferAttribute(new Float32Array(DN * 4), 4); dAt[k].setUsage(THREE.DynamicDrawUsage); dGeo.setAttribute('d' + k, dAt[k]); }
@@ -644,6 +690,7 @@
   }
   const _c2 = new THREE.Color(), _c3 = new THREE.Color(), _c4 = new THREE.Color();
 
+  yield;
   /* ---------- rings, footprints, the crater ---------- */
   const ringTex = new THREE.CanvasTexture(cnv(256, g => { const q = g.createRadialGradient(128, 128, 70, 128, 128, 127); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(.72, 'rgba(255,255,255,.35)'); q.addColorStop(.9, 'rgba(255,255,255,1)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 256, 256); }));
   const rings = [], ringG = new THREE.PlaneGeometry(2, 2);
@@ -655,6 +702,7 @@
   const footTex = new THREE.CanvasTexture(cnv(128, g => { g.fillStyle = '#fff'; g.filter = 'blur(2px)'; for (const [x, y, a, b, r] of [[64, 78, 26, 38, 0], [38, 30, 11, 18, -.25], [64, 24, 12, 19, 0], [90, 30, 11, 18, .25]]){ g.beginPath(); g.ellipse(x, y, a, b, r, 0, 7); g.fill(); } }));
   const footIM = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), decal(footTex, '#241c12', .5), 26); footIM.frustumCulled = false; footIM.userData.xp = true; footIM.instanceMatrix.array.fill(0); footIM.renderOrder = 1; scene.add(footIM); footIM.visible = false;
   let footI = 0;
+  yield;
   const craterTex = new THREE.CanvasTexture(cnv(256, g => {
     const rn = mkRng(9), gr = g.createRadialGradient(128, 128, 0, 128, 128, 70); gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(.6, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#fff'; g.lineCap = 'round';
     const run = (x, y, a, w, n) => { for (let k = 0; k < n; k++){ const l = 6 + rn() * 9; a += (rn() - .5) * .9; const X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(X, Y); g.stroke(); x = X; y = Y; w *= .86; if (rn() < .22 && w > 1) run(x, y, a + (rn() < .5 ? .8 : -.8), w * .7, n - k - 2); } };
@@ -666,6 +714,7 @@
   /* ====================================================================================================================
      5. sound: everything synthesised, through one limiter
      ==================================================================================================================== */
+  yield;
   let bus = null;
   function sb(){ const a = ac(); if (!a) return null; if (!bus || bus.context !== a){ const c = a.createDynamicsCompressor(); c.threshold.value = -16; c.ratio.value = 9; c.attack.value = .002; c.release.value = .22; bus = a.createGain(); bus.gain.value = .9; bus.connect(c).connect(a.destination); } return a; }
   function nz(t, dur, vol, f0, f1, type, rate, q){   /* a burst of filtered noise; rate < 1 makes it heavier */
@@ -693,7 +742,8 @@
   /* ====================================================================================================================
      6. the giant
      ==================================================================================================================== */
-  const G = {on:false, st:'off', t:0, left:TIME, k:1, slow:1, slowTo:1, slowT:0, vy:0, jump:null, sit:0, sx:0, svx:0, stepN:0, cd:0, laughT:0, touch:0, trauma:0, camP:0, camD:62, cam0:null, camK:0, score:null, stuckT:0, noise:0, look:0, orb:0, orbTo:0, idle:0, smashT:0, endT:0, card:false, hit0:false};
+  yield;
+  const G = {on:false, st:'off', t:0, left:45, time:45, opt:{}, k:1, slow:1, slowTo:1, slowT:0, vy:0, jump:null, sit:0, sx:0, svx:0, stepN:0, cd:0, laughT:0, touch:0, trauma:0, camP:0, camD:62, cam0:null, camK:0, score:null, stuckT:0, noise:0, look:0, orb:0, orbTo:0, idle:0, smashT:0, endT:0, card:false, hit0:false};
   const newScore = () => ({a3:0, win:0, tree:0, lamp:0, car:0, npc:0}); G.score = newScore();
   const shake = v => { if (!REDUCED) G.trauma = Math.min(3, G.trauma + v); };
   const slowmo = (k, s) => { if (REDUCED) return; G.slowTo = k; G.slowT = s; };
@@ -701,8 +751,8 @@
 
   /* what stops a giant: other buildings (8 m and up) and the founder's statue. Lamps, hedges, walls and pavilions he steps over */
   const solids = [], tops = [];
-  { const b = new THREE.Box3();
-    for (const s of structures){ if (s === ST || !s.cols.length || !s.groups.length) continue; b.makeEmpty(); for (const g of s.groups) b.expandByObject(g); const h = b.max.y - (s.groups[0].position.y || 0), nm = s.info && s.info.name || ''; if (h < 8 && !/陈嘉庚/.test(nm)) continue; for (const c of s.cols){ if (c.t ? c.r < 1.3 : Math.min(c.hx, c.hz) < 1.3) continue; solids.push(c); tops.push(b.max.y); } } }
+  { const b = new THREE.Box3(), _bb = new THREE.Box3();
+    let k = 0; for (const s of structures){ if (s === ST || !s.cols.length || !s.groups.length) continue; if (++k % 4 === 0) yield; b.makeEmpty(); for (const g of s.groups) g.traverse(o => { if (!o.isMesh || !o.geometry.attributes.position) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); if (o.isInstancedMesh) return; b.union(_bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); }); const h = b.max.y - (s.groups[0].position.y || 0), nm = s.info && s.info.name || ''; if (h < 8 && !/陈嘉庚/.test(nm)) continue; for (const c of s.cols){ if (c.t ? c.r < 1.3 : Math.min(c.hx, c.hz) < 1.3) continue; solids.push(c); tops.push(b.max.y); } } }
   const inCol = (c, x, z, r) => { const dx = x - c.cx, dz = z - c.cz; if (c.t) return dx * dx + dz * dz < (c.r + r) * (c.r + r); return Math.abs(dx * c.c - dz * c.s) < c.hx + r && Math.abs(dx * c.s + dz * c.c) < c.hz + r; };
   const stopped = (x, z) => { if (outOfMap(x, z, 4)) return true; for (const c of solids) if (!c.dead && inCol(c, x, z, 5.6)) return true; return false; };
   /* how high A3 still stands at a point of its frame */
@@ -739,6 +789,7 @@
   function stampCars(x, z, r){ for (const c of cars){ if (c === driving) continue; if (Math.hypot(c.x - x, c.z - z) > r + 1) continue; const k = keepCar(c); if (k.flat < 1) continue; k.flat = .2; c.root.scale.y = .2; snd.glass(.7); if (soundOn) sfx.horn(); dustW(c.x, c.y + 1, c.z, 0, 2, 0, 3, 9, 1.4, .5, 1.5, .3, 0, c.y); } }
   function carsBack(){ carsHit.forEach((k, c) => { c.root.scale.y = 1; if (c === driving) return; Object.assign(c, {x:k.x, z:k.z, h:k.h, hp:k.hp, vx:0, vz:0, vy:0, air:false, lastVy:0, pitch:0, steer:0, y:groundAt(k.x, k.z)}); c.root.position.set(c.x, c.y, c.z); c.root.rotation.set(0, c.h, 0); }); carsHit.clear(); }
 
+  yield;
   /* ---------- people run, hands on their heads; nobody is ever touched ---------- */
   const fleeing = new Set();
   { const base = npcStep; npcStep = function(n, dt){ if (!n._fl){ base(n, dt); return; } const f = n._fl, h = dt * (G.on ? G.slow : 1);
@@ -801,18 +852,12 @@
   }
 
   /* ---------- start, finish ---------- */
-  function canStart(){
-    if (G.on || G.st !== 'off') return '';
-    if (mode !== 'naiwa' || gx.paused || (window.XCine && XCine.on)) return '现在不行';
-    if (document.body.classList.contains('q-talking')) return '先听对方把话说完'; if (driving) return '先下车再变大'; if (indoorNow()) return '到室外再变大'; if (gx.busy() || (typeof RC !== 'undefined' && RC.st && RC.st !== 'idle')) return '先把手上的挑战做完';
-    if (sim.back || !original) return 'A3 还在长回来，等一下'; if (nw.state !== 'idle' || nw.air) return '站稳了再变大';
-    return 'ok';
-  }
+  const canStart = () => sim.back || !original ? 'A3 还在长回来，等一下' : 'ok';
   const hidden = [];
-  function start(){
-    const w = canStart(); if (w !== 'ok'){ if (w) toast(w, '', 1400); return false; }
-    finishNow(); loadOn(); despawnChasers(); heat = 0; closeShop(); cardEl.hidden = true; G.score = newScore();
-    Object.assign(G, {on:true, st:'grow', t:0, left:TIME, k:1, slow:1, slowTo:1, slowT:0, jump:null, sit:0, sx:0, svx:0, trauma:0, touch:null, camK:0, camP:-.1, camD:62, mv:0, endT:0, step0:0, look:0, orb:0, orbTo:0, idle:0, pitch0:camPitch, hit0:false});
+  function start(o){
+    if (o.target && o.place !== false){ const X = toX(0, HZ + 42), Z = toZ(0, HZ + 42); Object.assign(nw, {x:X, z:Z, y:groundAt(X, Z), h:Math.atan2(F.x - X, F.z - Z), state:'idle', air:false, vy:0, spd:0}); camYaw = F.rot; camPitch = .32; }
+    G.opt = o; G.time = o.time || 45; loadOn(); despawnChasers(); heat = 0; closeShop(); cardEl.hidden = true; G.score = newScore();
+    Object.assign(G, {on:true, st:'grow', t:0, left:G.time, k:1, slow:1, slowTo:1, slowT:0, jump:null, sit:0, sx:0, svx:0, trauma:0, touch:null, camK:0, camP:-.1, camD:62, mv:0, endT:0, step0:0, look:0, orb:0, orbTo:0, idle:0, pitch0:camPitch, hit0:false});
     G.cam0 = {p:camera.position.clone(), l:camLook.clone(), fov:camera.fov}; nw.spd = 0;
     hidden.length = 0; for (const o of scene.children) if (o.userData.ring && o.visible){ hidden.push(o); o.visible = false; } for (const p of PICKUPS) if (p.m.visible){ hidden.push(p.m); p.m.visible = false; } for (const c of CPS) if (c.g.visible){ hidden.push(c.g); c.g.visible = false; } if (destMark.visible){ hidden.push(destMark); destMark.visible = false; }
     document.body.classList.add('giant'); hud.box.hidden = false; btn.hidden = true; updateActs(); snd.grow(); flash(.5); scare(60); return true;
@@ -828,7 +873,7 @@
     for (const o of hidden) o.visible = true; hidden.length = 0; carsBack(); calm(); footIM.visible = false; footIM.instanceMatrix.array.fill(0); footIM.instanceMatrix.needsUpdate = true; crater.visible = false;
     camPitch = G.pitch0 != null ? G.pitch0 : .32; document.body.classList.remove('giant'); hud.box.hidden = true; btn.hidden = false; updateActs(); G.endT = sim.t;
   }
-  function hardReset(){ if (G.on) small(); treesClear(); if (N) sleep(); bitsClear(); sim.back = false; dUntil = 0; dMesh.visible = false; for (const q of rings) q.m.visible = false; for (let i = 0; i < DN; i++) dAt.a.setW(i, -999); dDirty = true; cardEl.hidden = true; root.visible = false; clearTimeout(cardT); }
+  function hardReset(){ const f = G.on && G.opt.onEnd; if (G.on) small(); if (f){ G.opt = {}; f(null); } treesClear(); if (N) sleep(); bitsClear(); sim.back = false; dUntil = 0; dMesh.visible = false; for (const q of rings) q.m.visible = false; for (let i = 0; i < DN; i++) dAt.a.setW(i, -999); dDirty = true; cardEl.hidden = true; root.visible = false; clearTimeout(cardT); }
 
   /* ---------- camera: far back and low, over his shoulder; rises only as much as it must to see over the buildings ---------- */
   const _t = new THREE.Vector3(), _w = new THREE.Vector3(), near = [];
@@ -893,7 +938,7 @@
     } else if (G.st === 'shrink'){
       const k = clamp(G.t / 1.5, 0, 1); G.k = BIG * Math.pow(1 / BIG, k * k * (3 - 2 * k)) * (1 + Math.sin(G.t * 34) * .05 * (1 - k)); nw.y = groundAt(nw.x, nw.z);
       if (G.hop){ const q = G.hop, e = k * k * (3 - 2 * k); nw.x = lerp(q.x0, q.x1, e); nw.z = lerp(q.z0, q.z1, e); nw.y = lerp(q.y0, groundAt(q.x1, q.z1), e) + Math.sin(k * Math.PI) * 17; if (k >= 1) nw.h = F.rot + Math.PI; }
-      placeCam(dt, 1 - smooth(.3, 1, k)); if (k >= 1){ dustRing(nw.x, nw.z, pick(5, 8, 12), 8, 1.5, 6, 1.6, .6); small(); cardLater(); return; }
+      placeCam(dt, 1 - smooth(.3, 1, k)); if (k >= 1){ dustRing(nw.x, nw.z, pick(5, 8, 12), 8, 1.5, 6, 1.6, .6); small(); const f = G.opt.onEnd; if (!G.opt.intro) cardLater(); if (f) f(bill()); return; }
     } else giantMove(h, dt);
     if (G.st === 'on'){ G.left -= dt; if (G.left <= 0){ G.left = 0; if (!G.jump && G.sit <= 0 && G.slow > .8) finish(); } placeCam(dt, 1); }
     NW.root.position.set(nw.x, nw.y, nw.z); NW.root.rotation.y = nw.h + G.look;
@@ -982,7 +1027,6 @@
   const KEYS_OFF = {KeyE:1, KeyQ:1, KeyG:1, KeyC:1, KeyJ:1, KeyZ:1, KeyV:1, KeyY:1, KeyX:1, KeyT:1, KeyH:1};
   window.addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' || document.querySelector('dialog[open]')) return;
-    if (e.code === 'KeyB' && !e.repeat && mode === 'naiwa' && !gx.paused){ start(); return; }
     if (G.on && KEYS_OFF[e.code]) e.stopImmediatePropagation();
   }, true);
 
@@ -997,39 +1041,71 @@
     #gnSay.go{animation:gnS 1.5s cubic-bezier(.2,1.5,.4,1) both} @keyframes gnS{0%{opacity:0;transform:translate(-50%,-50%) scale(.3) rotate(-7deg)}14%{opacity:1;transform:translate(-50%,-50%) scale(1.12) rotate(-3deg)}22%,72%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(-3deg)}100%{opacity:0;transform:translate(-50%,-80%) scale(1) rotate(-3deg)}} @keyframes gnP{to{transform:scale(1.14)}}
     #gnFlash{position:fixed;inset:0;z-index:5;background:#fff6dc;opacity:0;pointer-events:none}
     body.giant #compass,body.giant #combo,body.giant #act-f,body.giant #act-q,body.giant #act-w,body.giant #act-soc,body.giant #act-n,body.giant #gstat,body.giant #help,body.giant #radio,body.giant #joinHint,body.giant .topbar,body.giant #hstat,body.giant #mini,body.giant #labels,body.giant #card,body.giant #gPickTip,body.giant #lpRow,body.giant #gxach,body.giant #gxcall,body.giant #qhint,body.giant #qphone,body.giant #prompt,body.giant .lbl.minor,body.giant .lbl.gn{display:none!important}
-    body.giant #toast,body.giant #ntWrap{display:none!important} #gnBtn{grid-column:1/-1;border-color:#e2502f!important} body:not([data-mode=naiwa]) #gnBtn{display:none}
+    body.giant #toast,body.giant #ntWrap,body.giant #qtalk{display:none!important}
     #gnCard{position:fixed;z-index:9;left:24px;bottom:24px;width:min(350px,calc(100% - 32px));box-sizing:border-box;padding:18px 20px 16px;background:var(--panel-solid);border-top:4px solid var(--tile);max-height:calc(100% - 48px);overflow:auto;animation:gnC .45s cubic-bezier(.2,1.5,.4,1)} #gnCard[hidden]{display:none} @keyframes gnC{from{transform:translateY(40px) scale(.85);opacity:0}}
     #gnCard .eyebrow{color:var(--tile);font-weight:700;letter-spacing:.2em;font-size:12px} #gnCard h2 small{display:block;font-size:15px;font-weight:600} #gnCard h2{white-space:nowrap;font:800 clamp(21px,6vw,28px)/1.25 var(--display);margin:6px 0 10px;font-variant-numeric:tabular-nums} #gnCard ul{list-style:none;margin:0 0 10px;padding:0;font-size:13.5px} #gnCard li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line)} #gnCard li b{font-variant-numeric:tabular-nums;white-space:nowrap} #gnCard p{margin:0 0 13px;font-size:12.5px;line-height:1.65;color:var(--muted)}
     @media (max-width:700px){ #gnHud{top:calc(var(--safe-t,0px) + 58px)} #gnHud .t{font-size:28px} #gnCard{left:50%;margin-left:calc(min(350px,100% - 32px) / -2);bottom:calc(var(--safe-b,0px) + 14px);padding:14px 16px 12px} #gnCard li{padding:3px 0;font-size:13px} }`; document.head.appendChild(s); }
+  yield;
   const el = (id, h, cls) => { const d = document.createElement('div'); d.id = id; if (cls) d.className = cls; d.innerHTML = h || ''; document.body.appendChild(d); return d; };
   const hud = {box:el('gnHud', '<span class="t">45</span><div class="hp"><i></i></div><small></small>'), say:el('gnSay'), last:'', tick(){
     const s = Math.ceil(G.left), a = sim.fell ? 'A3：已经没了' : sim.stage === 3 ? 'A3 撑不住了！' : sim.stage === 0 ? (TOUCH ? '摇杆走路踩 · 坐下 · 大笑' : 'WASD 走路踩 · 空格 跳起来坐下 · R 大笑') : 'A3 还能撑', hp2 = clamp(1 - sim.D / 1.9, 0, 1) * (sim.stage === 3 ? 0 : 1) + (sim.stage === 3 && !sim.fell ? .22 * sim.up : 0), key = s + a + hp2.toFixed(2);
     if (key === this.last) return; this.last = key; const t = this.box.children[0]; t.textContent = s; t.classList.toggle('low', s <= 10); this.box.children[1].firstChild.style.transform = `scaleX(${hp2})`; this.box.children[2].textContent = a; }};
   hud.box.hidden = true;
   const flashEl = el('gnFlash'); const flash = v => { if (REDUCED) return; flashEl.style.transition = 'none'; flashEl.style.opacity = v; void flashEl.offsetWidth; flashEl.style.transition = 'opacity .5s'; flashEl.style.opacity = 0; };
-  const btn = document.createElement('button'); btn.id = 'gnBtn'; btn.type = 'button'; btn.innerHTML = '<b>变大</b><kbd>B</kbd>'; acts.appendChild(btn); btn.addEventListener('pointerdown', e => { e.preventDefault(); ac(); start(); });
   const cardEl = el('gnCard', '', 'panel'); cardEl.hidden = true; cardEl.setAttribute('role', 'dialog'); let cardT = 0;
   const rm = v => v.toLocaleString('en-MY', {minimumFractionDigits:2, maximumFractionDigits:2});
   function cardLater(){ clearTimeout(cardT); cardT = setTimeout(() => { if (mode === 'naiwa' && !G.on) card2(); }, 1500); }
-  function card2(){
+  /* what it all came to: {total, rows: [{name, n, sum}], line}. Only a joke: nothing is ever taken from the wallet */
+  function bill(){
     const s = G.score, part = s.a3 ? 1 : N ? sim.gone / N : 0, rows = [];
     if (part > .01) rows.push([s.a3 ? 'A3 百姓大楼 × 1（整栋）' : `A3 百姓大楼 × ${Math.round(part * 100)}%`, 88000000 * part]); if (s.win) rows.push([`窗户 × ${s.win}`, s.win * 380]); if (part > .3) rows.push(['图书馆的书（全部逾期）', 1000000 * .2 * 7]);
     if (s.tree) rows.push([`树 × ${s.tree}`, s.tree * 650]); if (s.lamp) rows.push([`路灯、长椅 × ${s.lamp}`, s.lamp * 1200]); if (s.car) rows.push([`停着的车 × ${s.car}`, s.car * 46000]); if (s.npc) rows.push([`被吓跑的同学 × ${s.npc}（奶茶赔礼）`, s.npc * 9.9]);
     const sum = rows.reduce((a, r) => a + r[1], 0), line = s.a3 ? '校方回复：系统显示这栋楼「维护中」，明天早八照常上课。' : part > .3 ? '校方回复：剩下那半边先当露天图书馆用。' : sum > 0 ? '校方回复：下次变大请提前三个工作日填表。' : '校方回复：谢谢你什么都没碰。';
-    cardEl.innerHTML = `<div class="eyebrow">变身结束</div><h2><small>本次损失</small>RM ${rm(sum)}</h2><ul>${rows.map(r => `<li><span>${r[0]}</span><b>RM ${rm(r[1])}</b></li>`).join('')}</ul><p>${line}<br>账单已寄给奶娃，奶娃不识字。（开玩笑的，不扣你的钱）</p><div class="hrow"><button class="btn primary" type="button">知道了</button></div>`; cardEl.hidden = false; const b = cardEl.querySelector('button'); b.addEventListener('click', () => { cardEl.hidden = true; canvas.focus({preventScroll:true}); }); sfx.ding();
+    return {total:Math.round(sum * 100) / 100, rows:rows.map(r => ({name:r[0], sum:Math.round(r[1] * 100) / 100})), line};
+  }
+  function card2(){
+    const {total, rows, line} = bill();
+    cardEl.innerHTML = `<div class="eyebrow">变身结束</div><h2><small>本次损失</small>RM ${rm(total)}</h2><ul>${rows.map(r => `<li><span>${r.name}</span><b>RM ${rm(r.sum)}</b></li>`).join('')}</ul><p>${line}<br>账单已寄给奶娃，奶娃不识字。（开玩笑的，不扣你的钱）</p><div class="hrow"><button class="btn primary" type="button">知道了</button></div>`; cardEl.hidden = false; const b = cardEl.querySelector('button'); b.addEventListener('click', () => { cardEl.hidden = true; canvas.focus({preventScroll:true}); }); sfx.ding();
   }
 
-  /* ---------- build in small slices while the title screen is up; finish at once if he is asked for earlier ---------- */
-  const job = cutJob(); let warm = 0, cutMs = 0;
-  function finishNow(){ if (ready) return; const t = performance.now(); while (!job.next().done); done(); cutMs += performance.now() - t; }
-  function done(){ if (ready) return; finishCut(); ready = true; for (const m of meshes) m.o.visible = false; warmUp(); }
-  /* draw every new material once, out of sight, so nothing compiles or uploads in the middle of the collapse */
-  function warmUp(){
-    warm = 2; const vis = [root, dMesh, heapMesh, footIM, crater, ownBlob].concat(meshes.map(m => m.o), Object.values(kinds).map(k => k.im), rings.map(r => r.m)), was = vis.map(o => o.visible); sc.fill(0); upload(); vis.forEach(o => { o.visible = true; });
-    const end = () => { if (--warm > 0){ requestAnimationFrame(end); return; } vis.forEach((o, i) => { o.visible = was[i]; }); sc.fill(1); upload(); root.visible = false; }; requestAnimationFrame(() => requestAnimationFrame(end));
-  }
-  function slice(){ if (ready) return; const t = performance.now(); let r; do r = job.next(); while (!r.done && performance.now() - t < 9); cutMs += performance.now() - t; if (r.done) done(); else setTimeout(slice, 12); }
-  setTimeout(slice, 900);
+  /* ---------- cutting, a slice at a time ---------- */
+  const job = (function*(){ yield* cutJob(); yield* finishCut(); warm = true; yield* warmUp(); warm = false; })(); let cutMs = 0;
+  function cutStep(){ if (ready) return true; const t = performance.now(), q = job.next(); if (q.done) ready = true; cutMs += performance.now() - t; return ready || q.value; }
 
-  window.XGiant = {load, start, parts:{dust:dMesh, dustGeo:dGeo, kinds, cells:() => meshes.map(m => m.o), heap:heapMesh}, finish, jump:doJump, laugh:doLaugh, reset:hardReset, G, sim, hit:hitA3, get ready(){ return ready; }, get info(){ return {cells:N, cutMs:Math.round(cutMs), original, home:N ? stt.filter(v => v === HOME).length : 0, trees:trees.list.length, cars:carsHit.size, flee:fleeing.size, bits:Object.fromEntries(Object.entries(kinds).map(([k, v]) => [k, v.st.reduce((a, s) => a + (s ? 1 : 0), 0)])), tris:meshes.map(m => [m.b.kind, m.o.geometry.attributes.position.count / 3])}; }};
+  /* ---------- new materials, without a pause ----------
+     three.js r128 asks the driver for a new program's uniforms the moment it has linked it, and that waits until the driver is done: up to 0.4 s each. So every program is linked
+     first, that first question is refused (the program stays in three.js's own list), and it is only drawn when the driver says it has finished in the background. */
+  const GL = renderer.getContext(), PAR = GL.getExtension('KHR_parallel_shader_compile'), LATER = {};
+  function linkOnly(o, mat, depth){
+    const programs = renderer.info.programs, n = programs.length, chk = renderer.debug.checkShaderErrors, lights = [], S = Object.create(scene); let made = null;
+    scene.traverseVisible(l => { if (l.isLight) lights.push(l); }); S.traverseVisible = f => lights.forEach(f); S.traverse = f => f({material:mat, geometry:o.geometry, isInstancedMesh:o.isInstancedMesh, instanceColor:o.instanceColor}); if (depth) S.fog = S.environment = null;
+    const rt = renderer.getRenderTarget(); if (depth) renderer.setRenderTarget(sun.shadow.map);
+    renderer.debug.checkShaderErrors = false; GL.getProgramParameter = function(p, w){ if (w === GL.ACTIVE_UNIFORMS) throw LATER; return WebGL2RenderingContext.prototype.getProgramParameter.call(GL, p, w); };
+    try { renderer.compile(S, camera); } catch(e){ if (e !== LATER) throw e; } finally { delete GL.getProgramParameter; renderer.debug.checkShaderErrors = chk; if (depth) renderer.setRenderTarget(rt); }
+    if (programs.length > n) made = programs[programs.length - 1].program; return made;
+  }
+  function* warmUp(){
+    const all = [...meshes.map(m => m.o), dMesh, heapMesh, footIM, crater, ownBlob, ...Object.values(kinds).map(k => k.im), ...rings.map(q => q.m)], seen = new Set(), todo = [], made = [], T1 = performance.now(), late = ms => performance.now() - T1 > ms;
+    if (PAR && window.WebGL2RenderingContext && GL instanceof WebGL2RenderingContext){
+      for (const o of all){ for (const [m, d] of [[o.material, false], [o.castShadow && o.customDepthMaterial, true]]) if (m && !seen.has(m)){ seen.add(m); todo.push([o, m, d]); } }
+      /* inside a real frame: the same target, tone and lights as the real drawing, so the program made is the one that will be asked for */
+      const before = scene.onBeforeRender; scene.onBeforeRender = function(r, sc2, cam){ before.apply(this, arguments); if (cam === camera && todo.length){ const [o, m, d] = todo.shift(); if (!d || sun.shadow.map) { const p = linkOnly(o, m, d); if (p) made.push(p); } } };
+      while (todo.length && !late(6000)) yield 'wait';
+      scene.onBeforeRender = before;
+      while (made.some(p => !GL.getProgramParameter(p, PAR.COMPLETION_STATUS_KHR)) && !late(9000)) yield 'wait';
+      for (const p of made) if (!GL.getProgramParameter(p, GL.LINK_STATUS)) console.error('72-giant: a shader does not link', GL.getProgramInfoLog(p));
+    }
+    /* then draw everything once, two things a frame and shrunk to nothing, so the vertices and textures are on the card too */
+    if (!original) return;
+    sc.fill(0); upload(); root.visible = true;
+    for (let k = 0; k < all.length && !late(12000); k += 2){
+      const now = all.slice(k, k + 2), was = now.map(o => o.visible), f = renderer.info.render.frame; now.forEach(o => { o.visible = true; }); renderer.shadowMap.needsUpdate = renderer.shadowMap.enabled;
+      while (renderer.info.render.frame < f + 2 && !late(12000)) yield 'wait';
+      now.forEach((o, i) => { if (original || !meshes.some(m => m.o === o)) o.visible = was[i]; });
+    }
+    sc.fill(1); upload(); if (original) root.visible = false;
+  }
+
+  return {load, canStart, start, cutStep, bill, parts:{dust:dMesh, dustGeo:dGeo, kinds, cells:() => meshes.map(m => m.o), heap:heapMesh}, finish, jump:doJump, laugh:doLaugh, reset:hardReset, G, sim, hit:hitA3, get ready(){ return ready; }, get info(){ return {cells:N, cutMs:Math.round(cutMs), original, home:N ? stt.filter(v => v === HOME).length : 0, trees:trees.list.length, cars:carsHit.size, flee:fleeing.size, bits:Object.fromEntries(Object.entries(kinds).map(([k, v]) => [k, v.st.reduce((a, s) => a + (s ? 1 : 0), 0)])), tris:meshes.map(m => [m.b.kind, m.o.geometry.attributes.position.count / 3])}; }};
+  }
 })();
