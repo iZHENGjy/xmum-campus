@@ -85,10 +85,12 @@ body.gi-bill #joy,body.gi-on #gnHud,body.gi-on #acts,body.gi-on #qhint,body.gi-o
   skip.addEventListener('click', e => { e.stopPropagation(); if (st === 'giant' || st === 'wait') wake(); });
   bill.addEventListener('click', () => { if (st === 'bill') wake(); });
 
-  const canSit = () => { const Z = GI().G; return Z.st === 'on' && !Z.jump && Z.sit <= 0; };
-  function sit(){ const G = GI(); if (!G) return; sits++; btn.classList.remove('pulse'); if (canSit()){ G.jump(); want = 0; } else want = performance.now() + 1500; }
+  /* js/72-giant.js puts G, sim, jump and hit on XGiant once its engine is built (before that, start() is only pending) */
+  const core = () => { const G = GI(); return G && G.G && G.sim ? G : null; };
+  const canSit = () => { const C = core(); if (!C) return false; const Z = C.G; return Z.st === 'on' && !Z.jump && Z.sit <= 0; };
+  function sit(){ const C = core(); sits++; btn.classList.remove('pulse'); if (C && canSit()){ C.jump(); want = 0; } else want = performance.now() + 1500; }
   /* A3 down for sure: one hit a frame, so it still falls in its own two steps (one wing, then the rest), dust and sound and all */
-  function bringDown(){ const G = GI(); if (!G) return; if (G.collapse) { G.collapse(); return; } if (G.sim.stage < 3 && !G.sim.next) G.hit({x:0, y:9, z:0}, 1, 'sit'); }
+  function bringDown(){ const C = core(); if (!C) return; if (C.collapse){ C.collapse(); return; } if (C.sim.stage < 3 && !C.sim.next) C.hit({x:0, y:9, z:0}, 1, 'sit'); }
 
   /* ---------- the steps ---------- */
   function take(){
@@ -99,32 +101,42 @@ body.gi-bill #joy,body.gi-on #gnHud,body.gi-on #acts,body.gi-on #qhint,body.gi-o
   }
   function begin(again){
     replaying = again; st = 'wait'; t = 0; inputT = 0; sits = 0; fellT = -1; times.click = performance.now(); times.ctrl = times.bill = times.film = 0;
-    if (!again) g(() => XQuest.flag('giantDream'));
     hour0 = g(() => XClock.hour(), null); g(() => XClock.set(18.25));   /* golden hour: the best light on A3 */
     standAtA3(); ui(true); btn.hidden = true; say('……');
     g(() => { if (GI().prepare) GI().prepare('A3'); });
     loop();
   }
-  /* waits (walking about, small) until A3 is cut, at most 4 s; then grows */
+  /* waits (walking about, small) until A3 is cut (XGiant.prepare, started on the title page), at most 4 s; then grows */
   function tryGrow(){
     const G = GI(); if (!G) return false;
     if (!G.ready && t < 4) return false;
+    if (G.on) return false;                               /* already asked, the engine is still being built: start() is pending */
     /* the camera starts far behind and above him, so the growing is seen whole: a small Naiwa in front of A3, then a giant (js/72-giant.js glides from here) */
     g(() => { const fx = Math.sin(nw.h), fz = Math.cos(nw.h), y = groundAt(nw.x, nw.z); camera.position.set(nw.x - fx * 46, y + 17, nw.z - fz * 46); camLook.set(nw.x + fx * 6, y + 9, nw.z + fz * 6); camera.lookAt(camLook); camPos.copy(camera.position); });
-    let ok = false;
-    if (G.start.length || G.prepare) ok = !!G.start({intro:true, time:TIME, target:'A3'});   /* the intro mode of js/72-giant.js, when it has one */
-    else ok = !!G.start();
-    if (!ok){ standAtA3(); return false; }
+    /* intro mode: no card, no cool-down, no record; place:false = he stays where standAtA3 put him (the wide camera above is set for that spot) */
+    const ok = !!G.start({intro:true, time:TIME, target:'A3', place:false, onEnd});
+    if (!ok){ giveUp(); return false; }                   /* can't be a giant right now (js/72-giant.js says why only to itself): the opening as before */
+    if (!replaying) g(() => XQuest.flag('giantDream'));
     st = 'giant'; t = 0; inputT = 0; say('对准 A3，坐下去！'); btn.hidden = false;
     return true;
   }
+  /* js/72-giant.js: called once when he has shrunk back by himself (his 20 s ran out first), or with null when a mode switch or a reset ended him */
+  function onEnd(b){
+    /* null comes from inside gx.leave(), before setMode() has changed `mode`: look once it has */
+    if (!b){ setTimeout(() => { if (st === 'giant' || st === 'wait') (mode === 'naiwa' ? wake : cleanup)(); }, 0); return; }
+    if (st === 'giant') showBill(b);
+  }
+  /* he could not grow: no dream, and nothing to wake up from: the opening film as before */
+  function giveUp(){ cleanup(); g(() => XQuest.playIntro(false)); }
   function tick(dt){
-    const G = GI(); if (!G) { cleanup(); return; }
+    let G = GI(); if (!G) { cleanup(); return; }
     if (mode !== 'naiwa'){ cleanup(); return; }           /* switched mode: js/72-giant.js has put everything back; the film waits for the next time in 奶娃 mode */
-    if (st === 'wait'){ t += dt; if (!g(() => gx.paused, false)) tryGrow(); return; }
+    if (st === 'wait'){ t += dt; if (!g(() => gx.paused, false)) tryGrow(); if (t > 10) giveUp(); return; }   /* 10 s and still not a giant: never a black wait */
     if (st !== 'giant') return;
-    const Z = G.G, sim = G.sim;
-    if (!Z.on){ wake(); return; }                         /* something else ended him: go on with the story */
+    const C = core(); if (!C){ t += dt; if (t > 10) giveUp(); return; }   /* start() accepted, the engine is still being built */
+    const Z = C.G, sim = C.sim;
+    if (!G.on){ if (Z.st === 'off') wake(); return; }      /* something else ended him: go on with the story */
+    G = C;
     if (g(() => XGuide.on, false)){ g(() => XGuide.close()); g(() => XGuide.closeMap()); }   /* P / M pressed by chance: the guide and the map wait until he is awake */
     if (g(() => gx.paused, false)) return;                /* paused, or the tab is in the background: the dream waits too */
     if (want && performance.now() < want && canSit()){ want = 0; G.jump(); }
@@ -152,18 +164,25 @@ body.gi-bill #joy,body.gi-on #gnHud,body.gi-on #acts,body.gi-on #qhint,body.gi-o
 
   /* ---------- the bill: what the dream cost ---------- */
   const rm = v => v.toLocaleString('en-MY', {minimumFractionDigits:2, maximumFractionDigits:2});
-  function showBill(){
-    if (st !== 'giant') return;
-    st = 'bill'; times.bill = performance.now(); document.body.classList.add('gi-bill'); btn.hidden = true; skip.hidden = true; line.hidden = true;
-    const s = g(() => GI().G.score, {}) || {}, all = !!(s.a3 || g(() => GI().sim.stage === 3, false));
+  /* the same bill as a normal turn as a giant (js/72-giant.js bill(): {total, rows:[{name, sum}], line}); our own rows only if it has none */
+  function ownBill(){
+    const s = g(() => core().G.score, {}) || {}, all = !!(s.a3 || g(() => core().sim.stage === 3, false));
     const rows = [[all ? 'A3 百姓大楼 × 1（整栋）' : 'A3 百姓大楼（半栋）', all ? 88000000 : 44000000], ['图书馆的书（全部逾期）', 1400000]];
     if (s.win) rows.push([`窗户 × ${s.win}`, s.win * 380]);
     if (s.tree) rows.push([`树 × ${s.tree}`, s.tree * 650]);
     if (s.lamp) rows.push([`路灯、长椅 × ${s.lamp}`, s.lamp * 1200]);
     if (s.car) rows.push([`停着的车 × ${s.car}`, s.car * 46000]);
     if (s.npc) rows.push([`被吓跑的同学 × ${s.npc}（奶茶赔礼）`, s.npc * 9.9]);
-    const sum = rows.reduce((a, r) => a + r[1], 0);
-    bill.innerHTML = `<div class="b"><div class="k">损失账单</div><h2><small>你刚刚坐塌了 A3，一共</small>RM <span class="n">0.00</span></h2><ul>${rows.map(r => `<li><span>${r[0]}</span><b>RM ${rm(r[1])}</b></li>`).join('')}</ul><p>校方回复：系统显示 A3「维护中」，明天早八照常上课。</p><button type="button" class="go">……嗯？</button></div>`;
+    return {total:rows.reduce((a, r) => a + r[1], 0), rows:rows.map(r => ({name:r[0], sum:r[1]})), line:'校方回复：系统显示 A3「维护中」，明天早八照常上课。'};
+  }
+  const esc = v => String(v).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'})[c]);
+  function showBill(b){
+    if (st !== 'giant') return;
+    st = 'bill'; times.bill = performance.now(); document.body.classList.add('gi-bill'); btn.hidden = true; skip.hidden = true; line.hidden = true;
+    if (!b || !b.rows) b = g(() => core().bill(), null);
+    if (!b || !b.rows || !b.rows.length) b = ownBill();
+    const sum = +b.total || 0;
+    bill.innerHTML = `<div class="b"><div class="k">损失账单</div><h2><small>你刚刚坐塌了 A3，一共</small>RM <span class="n">0.00</span></h2><ul>${b.rows.map(r => `<li><span>${esc(r.name)}</span><b>RM ${rm(+r.sum || 0)}</b></li>`).join('')}</ul><p>${esc(b.line || '')}</p><button type="button" class="go">……嗯？</button></div>`;
     bill.hidden = false;
     const n = bill.querySelector('.n'), t0 = performance.now();
     const up = () => { if (bill.hidden) return; const k = Math.min(1, (performance.now() - t0) / 1100); n.textContent = rm(sum * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(up); };
@@ -176,7 +195,7 @@ body.gi-bill #joy,body.gi-on #gnHud,body.gi-on #acts,body.gi-on #qhint,body.gi-o
     if (st === 'film' || !st) return;
     st = 'wake'; btn.hidden = skip.hidden = line.hidden = true; white.classList.add('on');
     setTimeout(() => {
-      const G = GI(); g(() => { if (G.abort) G.abort(); else G.reset(); });
+      g(() => GI().abort());
       bill.hidden = true; document.body.classList.remove('gi-bill'); ui(false);
       if (hour0 != null) g(() => XClock.set(hour0)); hour0 = null;
       film();
@@ -193,7 +212,7 @@ body.gi-bill #joy,body.gi-on #gnHud,body.gi-on #acts,body.gi-on #qhint,body.gi-o
   function cleanup(){
     cancelAnimationFrame(raf); ui(false); bill.hidden = true; document.body.classList.remove('gi-bill'); white.classList.remove('on');
     if (hour0 != null) g(() => XClock.set(hour0)); hour0 = null;
-    g(() => { const G = GI(); if (G && G.G.on){ if (G.abort) G.abort(); else G.reset(); } });
+    g(() => { if (GI().on) GI().abort(); });
     st = ''; replaying = false;
   }
 
@@ -226,7 +245,8 @@ body.gi-bill #joy,body.gi-on #gnHud,body.gi-on #acts,body.gi-on #qhint,body.gi-o
   const lockCss = document.createElement('style'); lockCss.textContent = 'body.gi-lock #gnBtn{display:none!important}'; document.head.appendChild(lockCss);
 
   /* get A3 ready while the title page is up (js/72-giant.js cuts it in small slices; prepare() when it has one) */
-  if (GI() && GI().prepare && isNew()) g(() => GI().prepare('A3'));
+  /* XQuest's save is read a moment after load: ask then, while the title page is still up */
+  setTimeout(() => { if (GI() && can() && isNew() && !dreamt()) g(() => GI().prepare('A3').catch(() => 0)); }, 400);
 
   window.XGiantIntro = {take, replay, get on(){ return !!st; }, get st(){ return st; }, times};
 })();
