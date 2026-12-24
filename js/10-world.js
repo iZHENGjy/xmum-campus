@@ -81,7 +81,12 @@ for (const r of ROADS_W) LK.paths.push({p:r.p, w:r.w, lake:r.lake || r.m === rin
       if (!r.hide) for (let k = 0; k < n; k++){
         if (r.arc && x0 > AZ.FU0 - 5 && x1 < AZ.FU1 + 3) continue;   /* the slabs of js/09-azone.js cover the middle of the promenade */
         const ax = x0 + dx * k / n, az = z0 + dz * k / n, bx = x0 + dx * (k + 1) / n, bz = z0 + dz * (k + 1) / n;
-        pos.push(ax + nx, 0, az + nz, bx - nx, 0, bz - nz, ax - nx, 0, az - nz, ax + nx, 0, az + nz, bx + nx, 0, bz + nz, bx - nx, 0, bz - nz);
+        /* on a slope the strip is also cut lengthwise, on lines counted from the middle: asphalt and kerb then share their heights instead of poking through each other */
+        const ys = n > 1 ? [AZ.raw(ax + nx, az + nz), AZ.raw(ax - nx, az - nz), AZ.raw(bx + nx, bz + nz), AZ.raw(bx - nx, bz - nz), AZ.raw(ax, az)] : [0], us = [-1];
+        if (Math.max(...ys) - Math.min(...ys) > .01) for (let o = -Math.floor((h - .3) / 1.5) * 1.5; o < h - .3; o += 1.5) us.push(o / h);
+        us.push(1);
+        for (let j = 0; j < us.length - 1; j++){ const u = us[j], v = us[j + 1];
+          pos.push(ax + nx * v, 0, az + nz * v, bx + nx * u, 0, bz + nz * u, ax + nx * u, 0, az + nz * u, ax + nx * v, 0, az + nz * v, bx + nx * v, 0, bz + nz * v, bx + nx * u, 0, bz + nz * u); }
       }
       if (r.deco) continue;   /* a kerb under a brick path: only drawn */
       if (r.was && i < r.was.length - 1){ const sg = {a:r.was[i], b:r.was[i + 1], h}; roadSegs.push(sg); ROAD_SWAP.push([sg, r.p[i], r.p[i + 1]]); }
@@ -90,7 +95,10 @@ for (const r of ROADS_W) LK.paths.push({p:r.p, w:r.w, lake:r.lake || r.m === rin
     if (r.was) for (let i = r.p.length - 1; i < r.was.length - 1; i++){ const sg = {a:r.was[i], b:r.was[i + 1], h}, e = r.p.length - 1; roadSegs.push(sg); ROAD_SWAP.push([sg, r.p[e - 1], r.p[e]]); }
     if (!r.hide) for (const [x, z] of r.arc ? r.p.filter(p => p[0] < AZ.FU0 - 5 || p[0] > AZ.FU1 + 3) : r.p) for (let k = 0; k < 12; k++){
       const a0 = k / 12 * Math.PI * 2, a1 = (k + 1) / 12 * Math.PI * 2;
-      pos.push(x, 0, z, x + Math.cos(a1) * h, 0, z + Math.sin(a1) * h, x + Math.cos(a0) * h, 0, z + Math.sin(a0) * h);
+      const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1), slope = Math.abs(AZ.raw(x + c0 * h, z + s0 * h) - AZ.raw(x, z)) > .01 || Math.abs(AZ.raw(x - c0 * h, z - s0 * h) - AZ.raw(x, z)) > .01;
+      for (let r0 = 0; r0 < h - .01;){ const r1 = !slope || h - r0 < 1.8 ? h : r0 + 1.5;
+        pos.push(x + c0 * r0, 0, z + s0 * r0, x + c1 * r1, 0, z + s1 * r1, x + c0 * r1, 0, z + s0 * r1); if (r0) pos.push(x + c0 * r0, 0, z + s0 * r0, x + c1 * r0, 0, z + s1 * r0, x + c1 * r1, 0, z + s1 * r1);
+        r0 = r1; }
     }
   }
   byMat.forEach((pos, mat) => {

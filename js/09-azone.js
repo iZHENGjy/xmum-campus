@@ -195,7 +195,8 @@ function azBuild(){
       idx.push(v(a), v(cc), v(b), v(b), v(cc), v(d));
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, regWet(M('#ffffff', {vertexColors:true, roughness:.92}), .55)); m.receiveShadow = true; scene.add(m); AZ.meshes.push(m);
+    const gm = regWet(M('#ffffff', {vertexColors:true, roughness:.92}), .55); gfxDetail(gm, gfxTex.grass, 1 / 3.2, 1 / 47, 1); gfxDefine(gm, 'XQ_DETAIL', XQ.cfg.detail);   /* the same blades and patches as the lawns round it (js/18-gfx.js) */
+    const m = new THREE.Mesh(g, gm); m.receiveShadow = true; scene.add(m); AZ.meshes.push(m);
   }
   /* q: a quad turned to face `dir` (whatever order its corners come in) */
   const P2 = [], lamps = [], q = (a, b, c, e, col, dir) => {
@@ -465,6 +466,7 @@ function azBuild(){
   const dm = new THREE.Mesh(geoMerge(P2), decoMat); dm.castShadow = dm.receiveShadow = true; scene.add(dm); AZ.meshes.push(dm);
   const lm = new THREE.Mesh(geoMerge(lamps), gateLampMat); scene.add(lm);
   azPlant();
+  greenA();   /* hedges, shrubs and trees round the blocks and on the slopes, the west wall dressed (js/09-green.js) */
   /* ---- the ground under everything else follows the new levels: hills (terrainY) give way to the A zone wherever it is higher ---- */
   { const base = terrainY; terrainY = function(x, z){ const a = azY(x, z), b = base(x, z); return a > b ? a : b; }; }
   /* black-hole mode plays on a flat campus: put everything back down (and up again after) */
