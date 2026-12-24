@@ -43,6 +43,17 @@ const LOOK = window.LOOK = (() => {
 
   /* ---------- shader chunks ---------- */
   const C = THREE.ShaderChunk;
+  /* where the dorms stand (red brick up to about 18 m, painted above, hardly any floodlight): what a puddle there mirrors is brick, not the white walls of the A row. Boxes round the LY towers and round the D blocks, without the two canteens */
+  const DORMS = (() => {
+    const box = re => { const b = [1e9, 1e9, -1e9, -1e9]; for (const s of structures) if (re.test((s.info && s.info.name) || '')) for (const f of s.fps){ const r = Math.max(f.w || 0, f.d || 0) / 2 + 3; b[0] = Math.min(b[0], f.x - r); b[1] = Math.min(b[1], f.z - r); b[2] = Math.max(b[2], f.x + r); b[3] = Math.max(b[3], f.z + r); } return b; };
+    const g = v => v.toFixed(1), inB = b => b[0] > 1e8 ? '0.0' : `step( abs( p.x - ${g((b[0] + b[2]) / 2)} ), ${g((b[2] - b[0]) / 2)} ) * step( abs( p.y - ${g((b[1] + b[3]) / 2)} ), ${g((b[3] - b[1]) / 2)} )`;
+    return `float lookDorm( vec2 p ) { return max( ${inB(box(/^LY[^3]/))}, ${inB(box(/^D[1-5]/))} ) * ( 1.0 - max( ${inB(box(/^LY3/))}, ${inB(box(/^D6/))} ) ); }
+        /* brick with the white band of every storey, lighter paint above; after dark some of the windows are lit */
+        vec3 lookBrick( float y ) {
+          float hi = smoothstep( 16.0, 21.0, y ), k = abs( fract( y / 3.0 ) - 0.5 );
+          return mix( mix( vec3( 0.43, 0.23, 0.18 ), vec3( 0.55, 0.46, 0.41 ), smoothstep( 0.15, 0.50, k ) ), vec3( 0.60, 0.58, 0.55 ), hi ) * lookLit.rgb + vec3( 0.26, 0.20, 0.10 ) * ( lookK.x * ( 1.0 - lookLit.g * 0.7 ) * ( 1.0 - smoothstep( 0.10, 0.30, k ) ) );
+        }`;
+  })();
   /* world position without a varying: the view position turned back by the camera's rotation */
   C.lights_pars_begin += `
     #if defined( STANDARD ) && ( defined( TONE_MAPPING ) || defined( LOOK_GROUND ) || defined( LOOK_WALL ) )
@@ -66,13 +77,15 @@ const LOOK = window.LOOK = (() => {
       #endif
       #if defined( LOOK_HARD ) || defined( LOOK_WATER )
         uniform sampler2D lookHgt, lookHgtS, lookNoise; uniform vec4 lookTime, lookHor, lookTop, lookLit;
+        ${DORMS}
         /* what a level mirror at W sees along r: the sky, or the rough outline of whatever building or tree stands that way (from the height picture) */
         vec3 lookMirror( vec3 W, vec3 r ) {
           float up = max( r.y, 0.0 ), q = 1.0 - up; vec3 c = mix( lookHor.rgb, lookTop.rgb, 1.0 - q * q * sqrt( q ) );
           float t = 5.0;
           #ifdef LOOK_HARD   /* a puddle is a shallow, stirred mirror: soft shapes, one in front of the other, no outlines */
-            vec3 s = vec3( 0.0 ), wall = vec3( 0.92, 0.89, 0.84 ) * lookLit.rgb + lookFlood.rgb * ( 0.5 * lookK.x ), leaf = vec3( 0.20, 0.29, 0.12 ) * lookLit.rgb; float a = 1.0;
+            vec3 s = vec3( 0.0 ), wall0 = vec3( 0.92, 0.89, 0.84 ) * lookLit.rgb + lookFlood.rgb * ( 0.5 * lookK.x ), leaf = vec3( 0.20, 0.29, 0.12 ) * lookLit.rgb; float a = 1.0;
             for ( int i = 0; i < LOOK_STEPS; i ++ ) {
+              vec3 wall = mix( wall0, lookBrick( up * t ), lookDorm( W.xz + r.xz * t ) );
               vec4 h = texture2D( lookHgtS, ( W.xz + r.xz * t - lookBox.xy ) * lookBox.zw ); vec2 e = up * t - h.rg * 90.0 / max( h.ba, vec2( 0.03 ) ), m = ( 1.0 - smoothstep( - 1.8, 1.8, e ) ) * smoothstep( 0.2, 0.8, h.ba );
               float o = 1.0 - ( 1.0 - m.x ) * ( 1.0 - m.y ); s += mix( mix( wall, leaf, m.y / ( m.x + m.y + 0.001 ) ), lookHor.rgb, 1.0 - exp( - t * lookLit.w ) ) * ( a * o ); a *= 1.0 - o;
               if ( a < 0.04 ) break;
