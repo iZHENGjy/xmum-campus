@@ -974,7 +974,7 @@
   const newScore = () => ({down:[], prop:[], chain:1, link:0, win:0, tree:0, lamp:0, car:0, npc:0, pick:(R() * 97) | 0}); G.score = newScore();
   const shake = v => { if (!REDUCED) G.trauma = Math.min(3, G.trauma + v); };
   const slowmo = (k, s) => { if (REDUCED) return; G.slowTo = k; G.slowT = s; };
-  const say = t => { hud.say.textContent = t; hud.say.classList.remove('go'); void hud.say.offsetWidth; hud.say.classList.add('go'); };
+  const say = t => { hud.say.textContent = t; hud.say.style.setProperty('--n', t.length); hud.say.classList.remove('go'); void hud.say.offsetWidth; hud.say.classList.add('go'); };
 
   /* what stops a giant: the founder's statue, and any building that has not been cut yet. Lamps, hedges, walls and pavilions he steps over */
   const solids = [], solidTop = [], inCol = (c, x, z, r) => { const dx = x - c.cx, dz = z - c.cz; if (c.t) return dx * dx + dz * dz < (c.r + r) * (c.r + r); return Math.abs(dx * c.c - dz * c.s) < c.hx + r && Math.abs(dx * c.s + dz * c.c) < c.hz + r; };
@@ -1134,7 +1134,7 @@
   }
   /* he shrinks on open ground: never inside a building that is about to grow back */
   function openGround(){
-    const bad = (x, z) => outOfMap(x, z, 6) || footBlocked(x, z) || blds.some(b => footprint(b, x, z, 9)); if (!bad(nw.x, nw.z)) return null;
+    const cx = Math.sin(camYaw) * 9, cz = Math.cos(camYaw) * 9, bad = (x, z) => outOfMap(x, z, 6) || footBlocked(x, z) || blds.some(b => footprint(b, x, z, 9)) || heapAt(x, z) > .3 || heapAt(x + cx, z + cz) > .3 || heapAt(x + cx * .5, z + cz * .5) > .3;   /* nor under a heap, he or the camera behind him */ if (!bad(nw.x, nw.z)) return null;
     for (let r = 14; r < 170; r += 9) for (let k = 0; k < 16; k++){ const a = camYaw + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 8, x = nw.x + Math.sin(a) * r, z = nw.z + Math.cos(a) * r; if (!bad(x, z)) return {x0:nw.x, z0:nw.z, y0:nw.y, x1:x, z1:z}; }
     const q = shoreNear(nw.x, nw.z); return {x0:nw.x, z0:nw.z, y0:nw.y, x1:q[0], z1:q[1]};
   }
@@ -1163,7 +1163,7 @@
   }
 
   /* ---------- camera: far back and low, over his shoulder; rises only as much as it must to see over the buildings ---------- */
-  const _t = new THREE.Vector3(), _w = new THREE.Vector3(), camS = [], camB = [];
+  const _t = new THREE.Vector3(), _w = new THREE.Vector3(), camS = [], camB = [], camH = [];
   function clearView(tx, ty, tz, d, p, yaw){
     const cp = Math.cos(p), sp = Math.sin(p), sx = Math.sin(yaw) * cp, sz = Math.cos(yaw) * cp;
     for (let k = 1; k <= 8; k++){ const e = 10 + (d - 10) * k / 8, x = tx + sx * e, y = ty + sp * e, z = tz + sz * e; for (const i of camS) if (y < solidTop[i] + 2 && inCol(solids[i].c, x, z, 2.5)) return false; if (k > 1) for (const b of camB){ const h = topOf(b, x, z); if (h && y - b.F.y < h + 2) return false; } }
@@ -1171,10 +1171,10 @@
   }
   function freeDist(tx, ty, tz, d, p, yaw){   /* how far back the camera can go before a building is in the way */
     const cp = Math.cos(p), sp = Math.sin(p), sx = Math.sin(yaw) * cp, sz = Math.cos(yaw) * cp;
-    for (let e = 16; e <= d; e += 5){ const x = tx + sx * e, y = ty + sp * e, z = tz + sz * e; for (const i of camS) if (y < solidTop[i] + 2 && inCol(solids[i].c, x, z, 2.5)) return e - 5; for (const b of camB){ const h = topOf(b, x, z); if (h && y - b.F.y < h + 2) return e - 5; } }
+    for (let e = 16; e <= d; e += 5){ const x = tx + sx * e, y = ty + sp * e, z = tz + sz * e; for (const i of camS) if (y < solidTop[i] + 2 && inCol(solids[i].c, x, z, 2.5)) return e - 5; for (const b of camB){ const h = topOf(b, x, z); if (h && y - b.F.y < h + 2) return e - 5; } for (const b of camH){ const h = heapOf(b, x, z); if (h > .3 && y - b.F.y < h + 2.5) return e - 5; } }
     return d;
   }
-  function camNear(d){ camS.length = camB.length = 0; for (let i = 0; i < solids.length; i++){ const s = solids[i], c = s.c; if (!s.b && Math.hypot(c.cx - nw.x, c.cz - nw.z) < d + 13 + (c.t ? c.r : Math.hypot(c.hx, c.hz))) camS.push(i); } for (const b of G.nb) if (b.sp.fam !== 'small' && b.sim.stage < 3 && Math.hypot(b.F.x - nw.x, b.F.z - nw.z) < d + 17 + b.rad) camB.push(b); }
+  function camNear(d){ camS.length = camB.length = 0; for (let i = 0; i < solids.length; i++){ const s = solids[i], c = s.c; if (!s.b && Math.hypot(c.cx - nw.x, c.cz - nw.z) < d + 13 + (c.t ? c.r : Math.hypot(c.hx, c.hz))) camS.push(i); } for (const b of G.nb) if (b.sp.fam !== 'small' && b.sim.stage < 3 && Math.hypot(b.F.x - nw.x, b.F.z - nw.z) < d + 17 + b.rad) camB.push(b); camH.length = 0; for (const b of G.nb) if (!b.original && b.sim.stage > 1 && Math.hypot(b.F.x - nw.x, b.F.z - nw.z) < d + 60 + b.rad) camH.push(b); }
   /* the best height and distance for looking from this side: [how bad, pitch, distance] */
   function camPick(yaw, d, ty, off, down, step){
     const tip = tipping(), hard = tip ? 22 : 34, up = tip ? 115 : 62, tx = nw.x + Math.cos(yaw) * off, tz = nw.z - Math.sin(yaw) * off, want = clamp(camPitch - (G.pitch0 || .32) - .1 + down * .05, -.16, 1.2); let p = want, near = d, best = 1e9;
@@ -1194,7 +1194,7 @@
     /* between the towers he cannot be seen from far away: come closer before going up (straight down is a poor view of a building falling over) */
     camNear(d); const [, p, near] = camPick(yaw, d, ty, off, down, .1);
     G.camP += (p - G.camP) * (1 - Math.exp(-dt * (G.st === 'grow' ? 12 : p > G.camP ? 6 : 1.4))); G.camF += (near / d - G.camF) * (1 - Math.exp(-dt * (near / d < G.camF ? 9 : 1.6)));
-    const cp = Math.cos(G.camP), sp = Math.sin(G.camP); const e = d * G.camF; _t.set(tx + Math.sin(yaw) * e * cp, 0, tz + Math.cos(yaw) * e * cp); _t.y = Math.max(groundAt(_t.x, _t.z) + 5.5, ty + e * sp);
+    const cp = Math.cos(G.camP), sp = Math.sin(G.camP); const e = d * G.camF; _t.set(tx + Math.sin(yaw) * e * cp, 0, tz + Math.cos(yaw) * e * cp); _t.y = Math.max(groundAt(_t.x, _t.z) + Math.max(5.5, heapAt(_t.x, _t.z) + 4.5), ty + e * sp);
     _w.set(tx, ty + 7 + down * 2, tz); G.up += ((clk - G.tipT < 2 ? 13 * G.camF * G.camF : 0) - G.up) * (1 - Math.exp(-dt * 2.4)); _w.y += G.up; return d;
   }
   const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -1359,7 +1359,7 @@
     #gnHud{position:fixed;z-index:7;left:50%;top:calc(var(--safe-t,0px) + 14px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.55)}
     #gnHud[hidden]{display:none} #gnHud .t{font:800 34px/1 var(--display);font-variant-numeric:tabular-nums} #gnHud .t.low{color:#ffd24a;animation:gnP .5s infinite alternate}
     #gnHud .t.plus{animation:gnT .5s} @keyframes gnT{30%{transform:scale(1.5);color:#8dffb0}} #gnHud .m{font:800 19px/1 var(--display);font-variant-numeric:tabular-nums;color:#ffe3a1}
-    #gnHud small{font-size:12.5px;font-weight:600} #gnSay{position:fixed;z-index:7;left:50%;top:24%;transform:translate(-50%,-50%);font:900 clamp(34px,7vw,74px)/1.1 var(--display);color:#fff;-webkit-text-stroke:2px #7a1f10;text-shadow:0 5px 0 #7a1f10,0 12px 26px rgba(0,0,0,.45);pointer-events:none;opacity:0;white-space:nowrap}
+    #gnHud small{font-size:12.5px;font-weight:600} #gnSay{position:fixed;z-index:7;left:50%;top:24%;transform:translate(-50%,-50%);font:900 min(clamp(34px,7vw,74px),calc(90vw / var(--n,1)))/1.1 var(--display);color:#fff;-webkit-text-stroke:2px #7a1f10;text-shadow:0 5px 0 #7a1f10,0 12px 26px rgba(0,0,0,.45);pointer-events:none;opacity:0;white-space:nowrap}
     #gnSay.go{animation:gnS 1.5s cubic-bezier(.2,1.5,.4,1) both} @keyframes gnS{0%{opacity:0;transform:translate(-50%,-50%) scale(.3) rotate(-7deg)}14%{opacity:1;transform:translate(-50%,-50%) scale(1.12) rotate(-3deg)}22%,72%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(-3deg)}100%{opacity:0;transform:translate(-50%,-80%) scale(1) rotate(-3deg)}} @keyframes gnP{to{transform:scale(1.14)}}
     #gnFlash{position:fixed;inset:0;z-index:5;background:#fff6dc;opacity:0;pointer-events:none}
     body.giant #compass,body.giant #combo,body.giant #act-f,body.giant #act-q,body.giant #act-w,body.giant #act-soc,body.giant #act-n,body.giant #gstat,body.giant #help,body.giant #radio,body.giant #joinHint,body.giant .topbar,body.giant #hstat,body.giant #mini,body.giant #labels,body.giant #card,body.giant #gPickTip,body.giant #lpRow,body.giant #gxach,body.giant #gxcall,body.giant #qhint,body.giant #qphone,body.giant #prompt,body.giant .lbl.minor,body.giant .lbl.gn{display:none!important}
