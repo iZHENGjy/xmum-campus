@@ -18,7 +18,7 @@ const LOOK = window.LOOK = (() => {
   const mapRT = new THREE.WebGLRenderTarget(4, 2, {minFilter:THREE.LinearFilter, magFilter:THREE.LinearFilter, format:THREE.RGBAFormat, generateMipmaps:false});
   const hgtRT = new THREE.WebGLRenderTarget(4, 2, {minFilter:THREE.LinearFilter, magFilter:THREE.LinearFilter, format:THREE.RGBAFormat, generateMipmaps:false});   /* R: buildings, G: trees; height above the ground / 90 */
   const U = {
-    lookHgt:{value:share(hgtRT.texture)}, lookNoise:{value:null}, lookTime:{value:v4()}, lookHor:{value:v4()}, lookTop:{value:v4()}, lookLit:{value:v4()},
+    lookHgt:{value:share(hgtRT.texture)}, lookNoise:{value:null}, lookTime:{value:v4()}, lookHor:{value:v4()}, lookTop:{value:v4()}, lookLit:{value:v4()}, lookCloud:{value:null}, lookCld:{value:v4()},
     lookMap:{value:share(mapRT.texture)},
     lookBox:{value:v4(BOX.x0, BOX.z0, 1 / BOX.w, 1 / BOX.h)},
     lookK:{value:v4()},                         /* x: 夜里灯光的强度  y: 接触阴影的强度  z: 太阳方向的暖雾  w: 地面湿的程度 */
@@ -49,8 +49,13 @@ const LOOK = window.LOOK = (() => {
       uniform sampler2D lookMap; uniform vec4 lookBox, lookK, lookFlood, lookLamp;
       vec3 lookWorld( vec3 vp ) { return cameraPosition - vp * mat3( viewMatrix ); }
       #ifdef LOOK_WATER
-        #define LOOK_STEPS 10
-        #define LOOK_GROW 1.5
+        #if LOOK_WATER == 2
+          #define LOOK_STEPS 15
+          #define LOOK_GROW 1.29
+        #else
+          #define LOOK_STEPS 9
+          #define LOOK_GROW 1.55
+        #endif
       #else
         #define LOOK_STEPS 5
         #define LOOK_GROW 2.1
@@ -65,13 +70,25 @@ const LOOK = window.LOOK = (() => {
             vec2 uv = ( W.xz + r.xz * t - lookBox.xy ) * lookBox.zw; vec4 h = texture2D( lookHgt, uv ); float y = up * t, b = h.r * 90.0, g = h.g * 90.0;
             float hb = smoothstep( y - 1.5, y + 1.5, b ) * step( 0.02, h.r ), hg = smoothstep( y - 1.5, y + 1.5, g ) * step( 0.02, h.g );
             if ( hb + hg > 0.02 ) {
-              vec3 wall = vec3( 0.80, 0.77, 0.72 ) * lookLit.rgb + lookFlood.rgb * ( 0.5 * lookK.x ), leaf = vec3( 0.20, 0.29, 0.12 ) * lookLit.rgb;
+              vec3 wall = vec3( 0.92, 0.89, 0.84 ) * lookLit.rgb + lookFlood.rgb * ( 0.5 * lookK.x ), leaf = vec3( 0.20, 0.29, 0.12 ) * lookLit.rgb;
               c = mix( c, mix( hg > hb ? leaf : wall, lookHor.rgb, 1.0 - exp( - t * lookLit.w ) ), max( hb, hg ) ); break;
             }
             t *= LOOK_GROW;
           }
           return c;
         }
+        /* rings where raindrops land: how far the surface leans at xz, d metres from the camera */
+        vec2 lookRings( vec2 xz, float d ) {
+          vec2 r = vec2( 0.0 ); if ( lookTime.y < 0.02 || d > 28.0 ) return r;
+          for ( int i = 0; i < 2; i ++ ) {
+            vec2 g = xz * ( i == 0 ? 1.9 : 2.7 ) + float( i ) * 7.3, c = floor( g ); vec2 s = fract( sin( vec2( dot( c, vec2( 12.99, 78.23 ) ), dot( c, vec2( 39.35, 11.14 ) ) ) ) * 4375.5 );
+            float t = fract( lookTime.x * 1.25 + s.x ); vec2 o = fract( g ) - 0.5 - ( s.yx - 0.5 ) * 0.5; float l = length( o ), w = ( l - t * 0.42 ) * 26.0;
+            r += o / ( l + 0.02 ) * sin( clamp( w, - 3.14, 3.14 ) ) * ( 1.0 - t ) * 0.22 * lookTime.y * step( abs( w ), 3.14 ) * ( 1.0 - d / 28.0 );
+          }
+          return r;
+        }
+      #elif defined( LOOK_GLASS ) || defined( LOOK_WALL ) || defined( LOOK_ROOF )
+        uniform sampler2D lookNoise; uniform vec4 lookTime, lookHor, lookTop, lookLit;
       #endif
     #endif
 `;
@@ -103,6 +120,54 @@ const LOOK = window.LOOK = (() => {
   /* 流畅 pays for the map lookup with work nobody can see there: the highlight on rough ground and walls */
   C.lights_physical_pars_fragment = C.lights_physical_pars_fragment.replace(/#ifdef USE_SHEEN\s+reflectedLight\.directSpecular/, m => m.replace('#ifdef USE_SHEEN', `#if !defined( TONE_MAPPING ) && ( defined( LOOK_GROUND ) || defined( LOOK_WALL ) )
     #elif defined( USE_SHEEN )`));
+  /* old plaster and old tiles (标准 / 高清): runs of rain down the walls, darker courses and odd tiles on the roofs */
+  C.lights_physical_fragment = `
+    #if defined( LOOK_MAP ) && defined( TONE_MAPPING ) && ( defined( LOOK_WALL ) || defined( LOOK_ROOF ) )
+    {
+      vec3 laW = lookWorld( vViewPosition ), laN = inverseTransformDirection( geometryNormal, viewMatrix );
+      #ifdef LOOK_ROOF
+        float lan = texture2D( lookNoise, laW.xz * 0.013 ).r * 0.5 + texture2D( lookNoise, laW.xz * 0.057 + 0.4 ).r * 0.5, laf = exp( - length( vViewPosition ) * 0.011 );
+        diffuseColor.rgb *= mix( vec3( 0.74, 0.76, 0.74 ), vec3( 1.10, 1.04, 0.98 ), smoothstep( 0.32, 0.68, lan ) );
+        #ifdef USE_MAP
+          vec2 lac = floor( vUv * 2.0 ); float lah = fract( sin( dot( lac, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+          diffuseColor.rgb *= mix( vec3( 1.0 ), mix( vec3( 0.80, 0.76, 0.76 ), vec3( 1.16, 1.12, 1.04 ), lah ), laf );
+        #endif
+      #else
+      if ( abs( laN.y ) < 0.5 && length( vViewPosition ) < 140.0 ) {
+        float lau = dot( laW.xz, normalize( vec2( - laN.z, laN.x ) ) );
+        float las = texture2D( lookNoise, vec2( lau * 0.093, laW.y * 0.0055 ) ).r * 0.55 + texture2D( lookNoise, vec2( lau * 0.31 + 0.2, laW.y * 0.013 ) ).r * 0.45, lab = texture2D( lookNoise, vec2( lau * 0.011, laW.y * 0.019 + 0.6 ) ).r;
+        diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.80, 0.79, 0.77 ), smoothstep( 0.50, 0.74, las ) * smoothstep( 0.25, 0.6, lab ) * smoothstep( 140.0, 90.0, length( vViewPosition ) ) ) * ( 0.95 + 0.10 * lab );
+      }
+      #endif
+    }
+    #endif
+    ` + C.lights_physical_fragment;
+  /* window glass: catches the sky, and the dark line of trees low down. Painted glass in a facade picture is told apart by its colour (blue and not light) */
+  C.tonemapping_fragment = `
+    #if defined( LOOK_MAP ) && defined( LOOK_GLASS ) && defined( TONE_MAPPING )
+    {
+      #if LOOK_GLASS == 2
+        float lgk = 1.0;
+      #else
+        float lgk = smoothstep( 1.12, 1.36, diffuseColor.b / ( diffuseColor.r + 0.01 ) ) * ( 1.0 - smoothstep( 0.45, 0.66, diffuseColor.r ) );
+      #endif
+      lgk *= 1.0 - min( 1.0, dot( totalEmissiveRadiance, vec3( 0.9 ) ) );
+      if ( lgk > 0.02 ) {
+        vec3 lgW = lookWorld( vViewPosition ), lgV = normalize( lgW - cameraPosition ), lgN = inverseTransformDirection( geometryNormal, viewMatrix );
+        #ifdef USE_MAP
+          vec2 lgc = floor( vUv * 8.0 ); lgN = normalize( lgN + ( fract( sin( vec3( dot( lgc, vec2( 12.99, 78.23 ) ), dot( lgc, vec2( 39.35, 11.14 ) ), dot( lgc, vec2( 73.16, 52.24 ) ) ) ) * 4375.5 ) - 0.5 ) * 0.07 );   /* no two panes hang quite alike */
+        #endif
+        vec3 lgR = reflect( lgV, lgN ); float lgu = max( lgR.y, 0.0 ), lgq = 1.0 - lgu;
+        vec3 lgc3 = mix( lookHor.rgb, lookTop.rgb, 1.0 - lgq * lgq * sqrt( lgq ) );
+        lgc3 = mix( lgc3, lookHor.rgb * 1.12 + 0.04, 0.6 * smoothstep( 0.46, 0.70, texture2D( lookNoise, lgR.xz / ( lgu + 0.35 ) * 0.16 + lgW.xz * 0.0012 ).r ) );
+        float lgt = 0.05 + 0.09 * texture2D( lookNoise, vec2( atan( lgR.z, lgR.x ) * 1.6, 0.2 ) ).r;
+        lgc3 = mix( mix( vec3( 0.20, 0.26, 0.13 ) * lookLit.rgb, lookHor.rgb, 0.25 ), lgc3, smoothstep( lgt - 0.02, lgt + 0.02, lgR.y ) );
+        float lgf = 1.0 - abs( dot( lgV, lgN ) ); lgf = 0.30 + 0.62 * lgf * lgf * lgf;
+        gl_FragColor.rgb = mix( gl_FragColor.rgb, lgc3, lgk * lgf );
+      }
+    }
+    #endif
+    ` + C.tonemapping_fragment;
   /* wet hard ground: a thin film that catches the sky, and puddles in the low spots with rings where drops land */
   C.tonemapping_fragment = `
     #if defined( LOOK_MAP ) && defined( LOOK_HARD )
@@ -120,13 +185,7 @@ const LOOK = window.LOOK = (() => {
           vec2 lwr = vec2( 0.0 );
           #ifdef TONE_MAPPING
             lwr = ( texture2D( lookNoise, lwW.xz * 0.35 + lookTime.x * 0.05 ).rg - 0.5 ) * 0.05 * ( 1.0 - lwp * 0.6 );
-            if ( lookTime.y > 0.02 && lwD < 28.0 ) {
-              for ( int i = 0; i < 2; i ++ ) {
-                vec2 g = lwW.xz * ( i == 0 ? 1.9 : 2.7 ) + float( i ) * 7.3, c = floor( g ); vec2 s = fract( sin( vec2( dot( c, vec2( 12.99, 78.23 ) ), dot( c, vec2( 39.35, 11.14 ) ) ) ) * 4375.5 );
-                float t = fract( lookTime.x * 1.25 + s.x ); vec2 o = fract( g ) - 0.5 - ( s.yx - 0.5 ) * 0.5; float d = length( o ), w = ( d - t * 0.42 ) * 26.0;
-                lwr += o / ( d + 0.02 ) * sin( clamp( w, - 3.14, 3.14 ) ) * ( 1.0 - t ) * 0.22 * lookTime.y * step( abs( w ), 3.14 ) * ( 1.0 - lwD / 28.0 );
-              }
-            }
+            lwr += lookRings( lwW.xz, lwD );
           #endif
           #ifdef TONE_MAPPING
             vec3 lwm = normalize( vec3( lwr.x, 1.0, lwr.y ) ), lwR = reflect( lwV, lwm ); lwR.y = abs( lwR.y ); float lwf = 1.0 - max( - dot( lwV, lwm ), 0.0 );
@@ -206,7 +265,7 @@ const LOOK = window.LOOK = (() => {
 
   /* ---------- the sky ---------- */
   Object.assign(skyU, {cPic:{value:cloudPic}, cNoise:{value:noisePic}, cCol:{value:cloudMat.color}, cK:{value:new THREE.Vector4(1, 0, 0, 0)}, cDrift:{value:0}, low:{value:0}});   /* cK: 积云, 阴天云盖, 雷雨压暗, 高空薄云 */
-  sky.material.defines = {};
+  sky.material.defines = {HQ:0}; U.lookCloud.value = share(cloudPic);
   sky.material.vertexShader = 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
   sky.material.fragmentShader = `
     uniform vec3 top, hor, sunCol, sunDir, cCol; uniform float glow, cDrift, low; uniform vec4 cK; uniform sampler2D cPic, cNoise; varying vec3 vDir;
@@ -220,7 +279,7 @@ const LOOK = window.LOOK = (() => {
       c += sunCol * glow * (s4 * 0.05 + low * s8 * s8 * 0.16 * band + s8 * s8 * s8 * s8 * s8 * s8 * s8 * 0.26) * up;
       float disc = smoothstep(0.99955, 0.99975, s) * step(0.5, glow);
       /* high thin cloud: streaks on a flat ceiling */
-      #ifdef HQ
+      #if HQ > 0
       if (cK.w > 0.01 && d.y > 0.03){
         vec2 q = d.xz / (d.y + 0.16); float n = texture2D(cNoise, vec2(q.x * 0.10 + cDrift * 0.6, q.y * 0.33)).r * 0.6 + texture2D(cNoise, q * vec2(0.23, 0.6) + 0.4).r * 0.4;
         c = mix(c, cCol * 0.55 + sunCol * 0.5, smoothstep(0.46, 0.80, n) * cK.w * smoothstep(0.03, 0.22, d.y));
@@ -235,7 +294,7 @@ const LOOK = window.LOOK = (() => {
           #else
             vec4 t = texture2D(cPic, uv);
           #endif
-          #ifdef HQ
+          #if HQ == 2
             float wz = texture2D(cNoise, uv * vec2(26.0, 3.2)).r * 0.6 + texture2D(cNoise, uv * vec2(61.0, 7.5) + 0.3).r * 0.4;      /* wispy rims */
             t.a = smoothstep(wz * 0.75, wz * 0.75 + 0.42, t.a * 1.12);
           #endif
@@ -253,7 +312,7 @@ const LOOK = window.LOOK = (() => {
       /* overcast: a lid of soft lumps, darker bellies, a lighter strip near the horizon */
       if (cK.y > 0.01 && d.y > -0.02){
         vec2 q = d.xz / (max(d.y, 0.0) + 0.13) * 0.11 + cDrift * 3.0; float n = texture2D(cNoise, q).r;
-        #ifdef HQ
+        #if HQ > 0
           n = n * 0.65 + texture2D(cNoise, q * 2.7 + 0.3).r * 0.35;
         #endif
         float b = smoothstep(0.30, 0.68, n); vec3 lid = mix(hor * (1.10 + 0.10 * cK.z), hor * mix(0.80, 0.52, cK.z), b);
@@ -264,7 +323,7 @@ const LOOK = window.LOOK = (() => {
     }`;
   sky.material.extensions = {shaderTextureLOD:true};
   sky.material.needsUpdate = true;
-  XQ.onChange(() => { const hq = XQ.tier > 0; if (!!sky.material.defines.HQ !== hq){ if (hq) sky.material.defines.HQ = 1; else delete sky.material.defines.HQ; sky.material.needsUpdate = true; } });
+  XQ.onChange(() => { const hq = XQ.tier; if (sky.material.defines.HQ !== hq){ sky.material.defines.HQ = hq; sky.material.needsUpdate = true; } });
   for (const c of clouds) c.visible = false;   /* the old cloud models; their colour and opacity still drive the new ones, so the weather code is unchanged */
 
   /* ---------- the campus map (see the top): one render from straight above ---------- */
@@ -333,6 +392,13 @@ const LOOK = window.LOOK = (() => {
     const px = W / 1024, go = (src, dst, dx, dy) => { blur.uniforms.t.value = src.texture; blur.uniforms.d.value.set(dx / W, dy / H); quad.material = blur; renderer.setRenderTarget(dst); renderer.render(q2, cam); };
     const N1 = mk(W, H), N2 = mk(W, H);
     go(A, B, px * .42, 0); go(B, N1, 0, px * .42); go(N1, B, px * 1.1, 0); go(B, N2, 0, px * 1.1); go(N2, B, px * 2.2, 0); go(B, N2, 0, px * 2.2);
+    /* the lake, softened: 1 out in the middle, 0.5 along the shore; goes into the blue channel of the height picture */
+    { const p = [], ls = new THREE.Scene(); for (const L of lakes) for (const t of THREE.ShapeUtils.triangulateShape(L.map(q => new THREE.Vector2(q[0], q[1])), [])) for (const i of t) p.push(L[i][0], 0, L[i][1]);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({side:THREE.DoubleSide, depthTest:false, depthWrite:false, uniforms:{box}, vertexShader:FLAT + 'void main(){ gl_Position = flatPos(position, 0.0); }', fragmentShader:'void main(){ gl_FragColor = vec4(1.0); }'})); m.frustumCulled = false; ls.add(m);
+      const L1 = mk(W, H); renderer.setRenderTarget(A); renderer.render(ls, cam); go(A, B, px * .5, 0); go(B, L1, 0, px * .5); go(L1, B, px * 1.1, 0); go(B, L1, 0, px * 1.1);
+      quad.material = new THREE.ShaderMaterial({depthTest:false, depthWrite:false, transparent:true, blending:THREE.CustomBlending, blendEquation:THREE.AddEquation, blendSrc:THREE.OneFactor, blendDst:THREE.OneFactor, uniforms:{t:{value:L1.texture}}, vertexShader:blur.vertexShader, fragmentShader:'uniform sampler2D t; varying vec2 v; void main(){ gl_FragColor = vec4(0.0, 0.0, texture2D(t, v).r, 0.0); }'});
+      renderer.autoClear = false; renderer.setRenderTarget(hgtRT); renderer.render(q2, cam); renderer.autoClear = true; quad.material.dispose(); m.material.dispose(); g.dispose(); L1.dispose(); }
     /* pass 3: put the four channels together: contact shade, lamp pools, floodlit fronts, ground height */
     mapRT.setSize(W, H); const out = mapRT, fs = new THREE.Scene();
     const comp = new THREE.ShaderMaterial({depthTest:false, depthWrite:false, uniforms:{a:{value:N1.texture}, b:{value:N2.texture}, ht}, vertexShader:blur.vertexShader,
@@ -361,12 +427,13 @@ const LOOK = window.LOOK = (() => {
   }
   /* mark the materials the ground shade goes on, and the walls that get the night light on 流畅 */
   const grassy = m => { const w = wetMats.find(w => w[0] === m), c = w ? w[1] : m.color; return m.vertexColors || (c.g > c.r * 1.08 && c.g > c.b); };   /* the same rule js/18-gfx.js uses to pick the grass texture */
+  const GLASS = new Set([millGlassMat, LY3_GLASS, glassRoofMat]);   /* models of glass, whole material */
   const seen = new WeakSet();   /* objects, not materials: one material can sit on a kerb first and on a tower later */
   const tall = o => { const g = o.geometry; if (!g || !g.attributes || !g.attributes.position) return false; if (!g.boundingBox) g.computeBoundingBox(); const im = o.isInstancedMesh && o.instanceMatrix.array; return (g.boundingBox.max.y - g.boundingBox.min.y) * o.matrixWorld.getMaxScaleOnAxis() * (im ? Math.hypot(im[4], im[5], im[6]) : 1) > 7; };
   function mark(){
-    const def = (m, n) => { if (m.defines && m.defines[n]) return; m.defines = m.defines || {}; m.defines[n] = 1; m.needsUpdate = true; };
-    scene.traverse(o => { if (!o.material || seen.has(o)) return; seen.add(o); for (const m of [].concat(o.material)){ if (groundish(m)){ def(m, 'LOOK_GROUND'); if (!grassy(m) && m !== waterMat) def(m, 'LOOK_HARD'); } else if (m.isMeshStandardMaterial && !m.transparent && (m.color.r + m.color.g + m.color.b > 1.5 || tall(o))) def(m, 'LOOK_WALL'); } });
-    for (const m of wallMats) def(m, 'LOOK_WALL');
+    const def = (m, n, v) => { if (m.defines && m.defines[n]) return; m.defines = m.defines || {}; m.defines[n] = v || 1; m.needsUpdate = true; };
+    scene.traverse(o => { if (!o.material || seen.has(o)) return; seen.add(o); for (const m of [].concat(o.material)){ if (groundish(m)){ def(m, 'LOOK_GROUND'); if (!grassy(m) && m !== waterMat) def(m, 'LOOK_HARD'); } else if (m.isMeshStandardMaterial && !m.transparent){ if (m.map === tileTex) def(m, 'LOOK_ROOF'); if (GLASS.has(m)) def(m, 'LOOK_GLASS', 2); if (m.color.r + m.color.g + m.color.b > 1.5 || tall(o)){ def(m, 'LOOK_WALL'); if (m.map && m.map !== tileTex) def(m, 'LOOK_GLASS'); } } } });
+    for (const m of wallMats){ def(m, 'LOOK_WALL'); def(m, 'LOOK_GLASS'); }
   }
 
   /* ---------- every frame ---------- */
@@ -378,7 +445,8 @@ const LOOK = window.LOOK = (() => {
     U.lookLamp.value.x = k.lamp; U.lookLamp.value.y = k.lamp * .74; U.lookLamp.value.z = k.lamp * .42;
     const c3 = (u, c, k3) => { u.value.x = c.r * k3; u.value.y = c.g * k3; u.value.z = c.b * k3; };
     U.lookTime.value.x = REDUCED ? 0 : T % 1000; U.lookTime.value.y = REDUCED ? 0 : wx.rain; c3(U.lookHor, skyU.hor.value, 1); c3(U.lookTop, skyU.top.value, 1);
-    const li = U.lookLit.value; li.x = hemi.color.r * hemi.intensity + sun.color.r * sun.intensity * .3; li.y = hemi.color.g * hemi.intensity + sun.color.g * sun.intensity * .3; li.z = hemi.color.b * hemi.intensity + sun.color.b * sun.intensity * .3; li.w = 1.2 / scene.fog.far;
+    const li = U.lookLit.value; li.x = hemi.color.r * hemi.intensity + sun.color.r * sun.intensity * .3; li.y = hemi.color.g * hemi.intensity + sun.color.g * sun.intensity * .3; li.z = hemi.color.b * hemi.intensity + sun.color.b * sun.intensity * .3; li.w = 1.2 / scene.fog.far; U.lookTime.value.w = skyU.cDrift.value;
+    { const lo = skyU.low.value, a = U.lookCld.value, c = cloudMat.color, s = skyU.sunCol.value, f = (x, y) => x * ((.8 + .26 * y) * (1 - .85 * lo) + (y * 1.02 + .06) * .85 * lo) * .92; a.x = f(c.r, s.r); a.y = f(c.g, s.g); a.z = f(c.b, s.b); a.w = skyU.cK.value.x; }
     const oc = Math.max(wx.cloud, wx.storm, wx.rain * .7), sy = cur.d.y;
     skyU.low.value = Math.max(0, Math.min(1, (.62 - sy) / .4)) * Math.min(1, sun.intensity) * (1 - oc) * (cur.moon > .3 ? 0 : 1);
     skyU.cK.value.set(cloudMat.opacity * (1 - oc) * (1 - wx.haze * .8), out ? oc : 0, Math.max(wx.storm, wx.rain * .4), (1 - oc) * (1 - wx.haze) * Math.min(1, cur.cloud) * .5);
@@ -391,6 +459,6 @@ const LOOK = window.LOOK = (() => {
   { const base = gfxPost.bloom; gfxPost.bloom = k2 => base(k2 * (.35 + .65 * (st.night || 0))); }
   canvas.addEventListener('webglcontextrestored', () => { st.want = true; st.at = 0; });
   let tier0 = XQ.tier > 0; XQ.onChange(() => { if ((XQ.tier > 0) !== tier0){ tier0 = XQ.tier > 0; st.want = true; } });
-  return {U, k, st, tick, bake, rebake(){ st.want = true; }, BOX, share, v4, noisePic, cloudPic, mark};
+  return {cloudV:PXR / CH, U, k, st, tick, bake, rebake(){ st.want = true; }, BOX, share, v4, noisePic, cloudPic, mark};
 })();
 { const base = gfxRender; gfxRender = function(dt, T){ LOOK.tick(dt, T); base(dt, T); }; }
