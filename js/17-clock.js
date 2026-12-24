@@ -25,7 +25,11 @@ const XClock = window.XClock = (() => {
   /* key frames: hour -> sky. DAY, DUSK and NIGHT are the old three presets, so jumping with a button looks just like before */
   const mk = o => { const p = Object.assign({}, o); P3_COL.forEach(f => p[f] = p[f] && p[f].isColor ? p[f].clone() : C(p[f])); return p; };
   const from = (b, o) => { const p = {}; P3_COL.forEach(f => p[f] = b[f].clone()); P3_NUM.forEach(f => p[f] = b[f]); return Object.assign(p, mk(Object.assign({}, p, o || {}))); };
-  const NIGHT = from(P3.night, {ex:1.45}), DAY = from(P3.day, {ex:1.08}), DUSK = from(P3.dusk, {ex:1.12});
+  /* DAY, DUSK and NIGHT start from the old presets (js/10-world.js, still used by films and rooms) and are regraded here:
+     day: cool sky light in the shade against a warm sun, dimmer overall so white walls keep their detail; dusk: violet shade, orange sun; night: a clear blue so roads and roofs still read */
+  const DAY = from(P3.day, {bg:'#bfdcec', top:'#3f86d6', hs:'#cfe2ff', hg:'#7d8260', hi:.62, sc:'#ffe6b6', si:1.16, ex:1.04});
+  const DUSK = from(P3.dusk, {bg:'#f5b183', top:'#5a6fb8', hs:'#b9b4e6', hg:'#6e5a60', hi:.54, sc:'#ff9d52', si:1.2, ex:1.1});
+  const NIGHT = from(P3.night, {bg:'#28406c', top:'#0b1532', hs:'#4f6aa8', hg:'#2c3650', hi:.62, sc:'#b4c6ff', si:.48, win:.85, ex:1.45});
   const DAWN = mk({bg:'#56608c', top:'#1d2752', glow:.7, hs:'#6f7aa6', hg:'#1d2026', hi:.42, sc:'#d8b4c8', si:.28, win:1, lamp:1.3, stars:.3, moon:.25, cloud:.4, cc:'#8a86a2', water:'#2e3a5c', fn:600, ff:2000, ex:1.35});
   const RISE = mk({bg:'#f3b88f', top:'#5878b8', glow:1.45, hs:'#ffd6b6', hg:'#4a4238', hi:.5, sc:'#ffb478', si:.78, win:.35, lamp:.4, stars:0, moon:0, cloud:.82, cc:'#ffd4c0', water:'#7a7c96', fn:760, ff:2300, ex:1.1});
   const MORN = mk({bg:'#b0d9ee', top:'#4590de', glow:1, hs:'#e6f0fc', hg:'#58683e', hi:.64, sc:'#fff0d6', si:1.04, win:0, lamp:0, stars:0, moon:0, cloud:.93, cc:'#fff6ee', water:'#4f857a', fn:880, ff:2550, ex:1.08});

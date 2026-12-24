@@ -18,7 +18,10 @@ const XTone = (() => {
       vec3 c = max( color, vec3( 0.0 ) );
       vec3 f = sqrt( ACESFilmicToneMapping( c * c ) );
       f = max( mix( vec3( dot( f, vec3( .2126, .7152, .0722 ) ) ), f, 1.1 ), vec3( 0.0 ) );   /* ACES greys out bright colours a little: give some back */
-      return mix( min( c, vec3( 1.0 ) ), f, ${K.toFixed(3)} );
+      vec3 s = mix( c, 1.0 - 0.4 * exp( - ( c - 0.6 ) / 0.4 ), step( 0.6, c ) );   /* the unfiltered half rolls off softly above .6 instead of clipping, so sunlit white walls keep their joints and shade */
+      vec3 o = mix( s, f, ${K.toFixed(3)} );
+      float n = max( o.g - max( o.r, o.b ), 0.0 );                                  /* neon green: pull it toward olive */
+      return o + vec3( 0.16, - 0.22, 0.0 ) * n;
     }`);
   const T = {on:false, ex:1.08, K};
   const mats = () => { scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); };
