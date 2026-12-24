@@ -27,7 +27,7 @@ const gateLawnMat = regWet(flatMat('#4f7436', 3), .55);
 GATE_LAWNS.forEach(L => flatPoly(L, gateLawnMat, .035, true));
 
 /* ---------- roads ---------- */
-const asphalt = regWet(flatMat('#605e5a', 4), .28), paving = regWet(flatMat('#8b8170', 5), .32), pathMat = regWet(flatMat('#92886f', 6), .35), ringRoadMat = regWet(flatMat('#a8664f', 5), .3);
+const asphalt = regWet(flatMat('#605e5a', 4), .28), paving = regWet(flatMat('#b9b4a9', 5), .32), pathMat = regWet(flatMat('#92886f', 6), .35), ringRoadMat = regWet(flatMat('#a8664f', 5), .3);
 /* the A zone (js/09-azone.js): the promenade now runs along the foot of the stairs, the old back road bends down to the new lake ring road */
 const ROADS = [
   {w:12, m:asphalt, p:[[300,855],[120,815],[45,690],[40,320],[95,140],[240,40],[560,22],[1000,25],[1500,28],[1830,35],[1905,110],[1905,855],[300,855]]},
@@ -36,7 +36,7 @@ const ROADS = [
   {w:8,  m:asphalt, p:[[770,40],[770,265]]},
   {w:8,  m:asphalt, p:[[1580,340],[1580,830]]},
   {w:8,  m:asphalt, p:[[1580,820],[1500,802],[1300,815],[1180,818],[1050,815],[880,798],[760,762],[600,722],[480,700]]},
-  {w:12, m:paving,  p:AZ_PX.prom},
+  {w:12, m:paving,  p:AZ_PX.prom, was:AZ_PX.promWas, arc:true},
   {w:8,  m:asphalt, p:AZ_PX.back},
   {w:7,  m:asphalt, p:[[330,250],[470,330],[580,370]]},
   {w:7,  m:asphalt, p:[[580,370],[700,330],[850,285],[960,265]]},
@@ -44,18 +44,20 @@ const ROADS = [
   {w:7,  m:asphalt, p:[[260,170],[150,230],[110,330],[110,560],[180,680],[300,730],[470,740],[505,640],[480,520],[430,420],[330,300],[260,170]]},
   /* the axis walk from the front road to A3's stair (past the statue), and the two walks in from the gate lanes; was: where they ran while the trees were
      scattered (the axis used to be 15 m east of A3), swapped for the real ones on the first frame (ROAD_SWAP) */
-  {w:16, m:paving,  p:[[AXIS_PX,800],AZ_PX.axisEnd], was:[[AXIS_WAS_PX,800],PX((AXIS_WAS_PX - CX) * SC, AZ.promZ((AXIS_WAS_PX - CX) * SC) + 2.5)]},
+  {w:16, m:paving,  p:[[AXIS_PX,800],AZ_PX.axisEnd], hide:true,   /* drawn as two narrow paths with grass between them (js/09-azone.js) */
+    was:[[AXIS_WAS_PX,800],PX((AXIS_WAS_PX - CX) * SC, AZ.promWasZ((AXIS_WAS_PX - CX) * SC) + 2.5)]},
   {w:9,  m:paving,  p:[[AXIS_PX - 36,855],[AXIS_PX - 36,800]], was:[[1140,855],[1140,800]]}, {w:9, m:paving, p:[[AXIS_PX + 36,855],[AXIS_PX + 36,800]], was:[[1220,855],[1220,800]]},
   {w:6,  m:pathMat, p:[AZ_PX.bridge,[1165,372],[1230,346],[1310,322],[1330,290],[1300,262]]},
   {w:7,  m:ringRoadMat, p:AZ_PX.ring},
-  {w:7,  m:asphalt, p:AZ_PX.side}, {w:7, m:asphalt, p:AZ_PX.garage},
+  {w:7,  m:asphalt, p:AZ_PX.side, was:AZ_PX.sideWas}, {w:7, m:asphalt, p:AZ_PX.garage},
   {w:4.6, m:pathMat, p:AZ_PX.corr},
   {w:6,  m:pathMat, p:[[960,265],[972,305],[1010,335],[1100,352],[1150,368]]},
   {w:6,  m:pathMat, p:[[780,150],[1560,145]]},
   {w:6,  m:pathMat, p:[[1520,295],[1600,250],[1700,258]]},
   {w:6,  m:pathMat, p:[[1450,500],[1560,520]]}
 ];
-const ROADS_W = ROADS.map(r => ({w:r.w, m:r.m, p:pxPts(r.p), was:r.was && pxPts(r.was)}));
+const ROADS_W = ROADS.map(r => ({w:r.w, m:r.m, hide:r.hide, arc:r.arc, p:pxPts(r.p), was:r.was && pxPts(r.was)}));
+const ROAD_LATE = [];   /* segments that only join on the first frame (a rerouted line with more points than it had) */
 const ROAD_SWAP = [];   /* [segment, a, b]: road segments that sit at their old place until the first frame (js/42-gate.js gateClearRun) */
 const kerbMat = regWet(flatMat('#a39a8b', 3), .4);
 const KERBS = ROADS_W.filter(r => r.m === asphalt).map(r => ({w:r.w + 2.6, m:kerbMat, p:r.p}));
@@ -68,13 +70,16 @@ const KERBS = ROADS_W.filter(r => r.m === asphalt).map(r => ({w:r.w + 2.6, m:ker
     for (let i = 0; i < r.p.length - 1; i++){
       const [x0, z0] = r.p[i], [x1, z1] = r.p[i + 1], dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1, nx = -dz / l * h, nz = dx / l * h;
       const n = inA(x0, z0, x1, z1, h) ? Math.max(1, Math.ceil(l / 3)) : 1;
-      for (let k = 0; k < n; k++){
+      if (!r.hide) for (let k = 0; k < n; k++){
+        if (r.arc && x0 > AZ.FU0 - 5 && x1 < AZ.FU1 + 3) continue;   /* the slabs of js/09-azone.js cover the middle of the promenade */
         const ax = x0 + dx * k / n, az = z0 + dz * k / n, bx = x0 + dx * (k + 1) / n, bz = z0 + dz * (k + 1) / n;
         pos.push(ax + nx, 0, az + nz, bx - nx, 0, bz - nz, ax - nx, 0, az - nz, ax + nx, 0, az + nz, bx + nx, 0, bz + nz, bx - nx, 0, bz - nz);
       }
-      if (r.was){ const sg = {a:r.was[i], b:r.was[i + 1], h}; roadSegs.push(sg); ROAD_SWAP.push([sg, r.p[i], r.p[i + 1]]); } else roadSegs.push({a:r.p[i], b:r.p[i + 1], h});
+      if (r.was && i < r.was.length - 1){ const sg = {a:r.was[i], b:r.was[i + 1], h}; roadSegs.push(sg); ROAD_SWAP.push([sg, r.p[i], r.p[i + 1]]); }
+      else if (r.was) ROAD_LATE.push({a:r.p[i], b:r.p[i + 1], h}); else roadSegs.push({a:r.p[i], b:r.p[i + 1], h});
     }
-    for (const [x, z] of r.p) for (let k = 0; k < 12; k++){
+    if (r.was) for (let i = r.p.length - 1; i < r.was.length - 1; i++){ const sg = {a:r.was[i], b:r.was[i + 1], h}, e = r.p.length - 1; roadSegs.push(sg); ROAD_SWAP.push([sg, r.p[e - 1], r.p[e]]); }
+    if (!r.hide) for (const [x, z] of r.arc ? r.p.filter(p => p[0] < AZ.FU0 - 5 || p[0] > AZ.FU1 + 3) : r.p) for (let k = 0; k < 12; k++){
       const a0 = k / 12 * Math.PI * 2, a1 = (k + 1) / 12 * Math.PI * 2;
       pos.push(x, 0, z, x + Math.cos(a1) * h, 0, z + Math.sin(a1) * h, x + Math.cos(a0) * h, 0, z + Math.sin(a0) * h);
     }
@@ -256,24 +261,25 @@ structBlock(function(){
 
 /* ---------- 一主四从: A1–A5 ---------- */
 const sideDesc = '"一主四从"里的"从"楼之一：讲堂、课室、电脑室和实验室都在这几栋。';
-/* The four side blocks stand on an arc that opens toward the lawn, each one turned to face its centre (the plan's angles had been applied the wrong way round:
-   the west blocks were swung away from A3, which left them overlapping at the corners). placeRot keeps the scenery where it was (see LATE_COLS in js/00-core.js).
-   grand: a deep ground-floor arcade to walk along, an open porch under the entrance tower, a lookout storey on top; waist: a skirt of eaves under the top floor. */
-building({arcade:true, bay:true, mill:true, eaveLight:true, grand:true, waist:[5], wash:{accent:WASH_VIOLET}, name:'A1', tag:'教学', desc:sideDesc + '它在最西端，紧挨陈华春音乐厅。', floors:6, px:900, py:640, wp:95, dp:85, rot:-18, placeRot:18, variant:1, plaque:{text:'A1'}});
+/* The four side blocks stand on an arc that opens toward the lawn, each one turned to face its centre. Angles, spacing and size are the real ones (OpenStreetMap
+   footprints: A1 -18 degrees, A2 -9, A4 +12.5, A5 +20.6 from A3's axis, about 56 m square); fanBlock() is in js/09-ablocks.js. ghost: the box each one had while the
+   scenery was scattered, so no tree or lamp elsewhere on the campus moves (LATE_COLS in js/00-core.js). */
+fanBlock({name:'A1', tag:'教学', desc:sideDesc + '它在最西端，紧挨陈华春音乐厅。', floors:6, xz:P(900, 640), rot:-18, ghost:{px:900, py:640, wp:95, dp:85, rot:18}});
 const A_ST = [structures[structures.length - 1]];
-building({arcade:true, bay:true, mill:true, eaveLight:true, grand:true, waist:[5], wash:{}, name:'A2', tag:'教学', desc:sideDesc, floors:6, px:1015, py:602, wp:100, dp:85, rot:-8, placeRot:8, plaque:{text:'A2'}});
+fanBlock({name:'A2', tag:'教学', desc:sideDesc, floors:6, xz:P(1015, 602), rot:-8, ghost:{px:1015, py:602, wp:100, dp:85, rot:8}});
 A_ST.push(structures[structures.length - 1]);
 const a3Info = {name:'A3 百姓大楼', tag:'主楼', floors:9,
   desc:'九层的百姓大楼，是"一主四从"主楼群正中间的主楼，正对正门。图书馆就在这里，2023 年 5 月试开放，可藏书 100 多万册，座位 2000 多个。上面几层是招生、财务等办公室。'};
 const a3s = newStruct(a3Info);
-/* A3 as it stands: a two-storey arcaded base with a terrace, the nine-storey block rising flush with its front, a skirt of eaves under the top floor
-   and a deep hipped roof round a flat skylit top (重檐), and in front six tall round columns on a curved porch above the wide steps. Same footprint and colliders as before. */
+/* A3 as it stands: a two-storey arcaded base, in front of it six tall round columns on a curved porch above the wide steps, and the main block on top */
 building({arcade:'deep', portico:{w:36, h:13.4, curve:3.4, r:2.1, steps:false}, flat:true, wash:{}, struct:a3s, px:1155, py:575, wp:140, dp:115, floors:2, info:a3Info, label:false, variant:1, plaque:{text:'百姓大楼', w:5.6, y:15.15, z:43.32}});
 A_ST.push(a3s);
-const a3t = building({struct:a3s, px:1155, py:574.5, wp:124, dp:114, dome:true, floors:9, info:a3Info, label:'A3 百姓大楼', variant:0, roofH:8.5, over:3.8, roofCut:.6, noCollide:true, waist:[8], waistOver:3, eaveLight:true, wash:{top:'blue'}});
-building({arcade:true, bay:true, mill:true, eaveLight:true, grand:true, waist:[5], wash:{}, name:'A4', tag:'教学', desc:sideDesc, floors:6, px:1295, py:580, wp:110, dp:85, plaque:{text:'A4'}});
+/* the seven-storey body with its tall piers and a terrace on top, then the two upper floors set back under the two tiers of eaves; the roof is open in the middle (a court) */
+building({struct:a3s, px:1155, py:574.5, wp:124, dp:114, floors:7, flat:true, wallMat:a3Mat, relief:false, info:a3Info, label:false, noCollide:true, wash:{}, extra:a3Piers(74.4, 68.4, 8.4, 27.6)});
+const a3t = building({struct:a3s, px:1155, py:574.5, wp:108, dp:98, court:true, floors:9, wallMat:a3Mat, relief:false, info:a3Info, label:'A3 百姓大楼', roofH:9, over:5.4, roofCut:.52, noCollide:true, waist:[8], waistOver:5.6, eaveLight:true, wash:{top:'blue'}});
+fanBlock({name:'A4', tag:'教学', desc:sideDesc, floors:6, xz:[193, 97.4], rot:12.5, ghost:{px:1295, py:580, wp:110, dp:85, rot:0}});
 A_ST.push(structures[structures.length - 1]);
-building({arcade:true, bay:true, mill:true, eaveLight:true, grand:true, waist:[5], wash:{accent:WASH_VIOLET}, name:'A5', tag:'教学', desc:sideDesc + '再往东走就是 B1 和运动场。', floors:6, px:1425, py:585, wp:110, dp:85, rot:3, placeRot:-3, variant:1, plaque:{text:'A5'}});
+fanBlock({name:'A5', tag:'教学', desc:sideDesc + '再往东走就是 B1 和运动场。', floors:6, xz:[262, 119], rot:20.6, ghost:{px:1425, py:585, wp:110, dp:85, rot:-3}});
 A_ST.push(structures[structures.length - 1]);
 /* 陈华春音乐厅 (Tan Hua Choon Auditorium) is built in js/45-auditorium.js, after the scenery is placed. Until then this box stands where the old
    two-storey 礼堂 stood while the trees and props were scattered, so their layout (and the shared rnd() sequence) stays exactly as it was. */
@@ -615,8 +621,8 @@ structBlock(function(){
 })();
 /* Tan Kah Kee statue */
 structBlock(function(){
-  const [x, z] = P(AXIS_PX, 738);
-  const info = {name:'陈嘉庚像', tag:'雕像', desc:'厦门大学创办人陈嘉庚的塑像。从正门进来先经过他，再往北就是"一主四从"的主楼群。', spawn:[x, z + 14, 0]};
+  const x = GX, z = STATUE_Z, zWas = P(0, 738)[1];
+  const info = {name:'陈嘉庚像', tag:'雕像', desc:'厦门大学创办人陈嘉庚的塑像。从正门进来先经过他，再往北就是"一主四从"的主楼群。', spawn:[x + 5, z + 8, -2.58]};
   const bronze = M('#6d5638', {metalness:.55, roughness:.45});
   /* a moulded granite pedestal (two steps, a base course, the die with a dark inscription panel, a cornice), and on it a standing figure in a long
      Chinese gown (长衫): the gown flares to the ankles over two shoes, a short jacket line at the hips, sleeves with cuffs, the left hand at his side holding a hat,
@@ -648,7 +654,7 @@ structBlock(function(){
   body.castShadow = true; scene.add(body);
   [ped, plate, body].forEach(m => { m.userData.info = info; pickables.push(m); });
   /* on the axis now; while the scenery is placed, a stand-in where it used to stand (the swap: lateColsSwap, js/42-gate.js) */
-  { const c = addCircle(x, z, 3.2), st = curStruct; c.dead = true; curStruct = null; LATE_COLS.push([c, addCircle(GXW, z, 3.2), st]); curStruct = st; }
+  { const c = addCircle(x, z, 3.2), st = curStruct; c.dead = true; curStruct = null; LATE_COLS.push([c, addCircle(GXW, zWas, 3.2), st]); curStruct = st; }
   addLabel('陈嘉庚像', x, 9, z, true);
 })();
 /* East gate: it stood on the ring road itself, with its two posts in the traffic lanes. Now it spans the D-zone road just inside the junction:
@@ -704,7 +710,7 @@ structBlock(function(){
   addLabel('东门', x, 15, z, true);
 })();
 
-/* ---------- the stepped lawns in front of the A row: bands of lighter and darker turf following the curve of the promenade, each edged with a low stone kerb ---------- */
+/* ---------- the curve of the promenade, offset toward the gate ---------- */
 const LAWN_ARC = {};   /* the smoothed curve of the promenade, shared with js/42-gate.js (lawn lights) */
 (function(){
   const line = pxPts(AZ_PX.prom), pts = [];
@@ -714,19 +720,8 @@ const LAWN_ARC = {};   /* the smoothed curve of the promenade, shared with js/42
   for (let it = 0; it < 6; it++) for (let i = 1; i < pts.length - 1; i++) pts[i] = [(pts[i - 1][0] + pts[i][0] * 2 + pts[i + 1][0]) / 4, (pts[i - 1][1] + pts[i][1] * 2 + pts[i + 1][1]) / 4];
   const nor = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return dz * 0 + 1 && [-dz / l, dx / l]; });
   const off = (i, D) => [pts[i][0] + nor[i][0] * D, pts[i][1] + nor[i][1] * D];
-  const ok = (x, z) => x > P(905, 0)[0] && x < P(1495, 0)[0] && Math.abs(x - GX) > 11.5;
+  const ok = (x, z) => x > -34 && x < 252 && Math.abs(x - GX) > 11.5;
   Object.assign(LAWN_ARC, {pts, off, ok});
-  /* the lawn below the stairs: strips of lighter and darker turf following the curve, with narrow paved walks between them (flat: the steps are the granite ones above) */
-  const turf = [], walk = [], D0 = 8.5, BW = 6.2;
-  for (let b = 0; b < 4; b++) for (let i = 0; i < pts.length - 1; i++){
-    const a0 = off(i, D0 + b * BW), a1 = off(i + 1, D0 + b * BW), c0 = off(i, D0 + (b + 1) * BW), c1 = off(i + 1, D0 + (b + 1) * BW);
-    if (!ok(a0[0], a0[1]) || !ok(a1[0], a1[1])) continue;
-    if (b % 2 === 0) turf.push(quadGeo([a0[0], 0, a0[1]], [c0[0], 0, c0[1]], [c1[0], 0, c1[1]], [a1[0], 0, a1[1]], '#ffffff'));
-    const k0 = off(i, D0 + b * BW + .9), k1 = off(i + 1, D0 + b * BW + .9);
-    walk.push(quadGeo([a0[0], 0, a0[1]], [k0[0], 0, k0[1]], [k1[0], 0, k1[1]], [a1[0], 0, a1[1]], '#ffffff'));
-  }
-  const tm = new THREE.Mesh(geoMerge(turf), regWet(flatMat('#42622e', 4), .55)); tm.position.y = .04; tm.receiveShadow = true; scene.add(tm);
-  const km = new THREE.Mesh(geoMerge(walk), regWet(flatMat('#b4ab99', 5), .35)); km.position.y = .042; km.receiveShadow = true; scene.add(km);
 })();
 
 /* ---------- campus boundary hedge (visible, so the edge never feels like an invisible wall) ---------- */
@@ -848,7 +843,7 @@ function alongPath(pxLine, step, offsets, out, pad){
     }
   }
 }
-alongPath(AZ_PX.prom, 14, [11], palms);   /* the lawn side only: the other side is the stair bank */
+alongPath(AZ_PX.promWas, 14, [11], palms);   /* the lawn side only: the other side is the stair bank */
 alongPath([[1580,340],[1580,830]], 16, [-8, 8], palms);
 alongPath([[760,265],[1000,258],[1250,262],[1420,262],[1520,295],[1580,340]], 15, [-8, 8], palms);
 alongPath([[300,855],[120,815],[45,690],[40,320],[95,140],[240,40],[560,22],[1000,25],[1500,28],[1830,35],[1905,110],[1905,855],[300,855]], 22, [-10], trees, 2);
@@ -887,7 +882,7 @@ const knockSets = [
 const lampSpots = [];
 for (let z = 140; z <= 206; z += 16) for (const sx of [-1, 1]) lampSpots.push({x:GX + sx * 8.5, z, r:0, s:1});
 (function(){
-  const out = []; alongPath(AZ_PX.prom, 24, [7.5], out, .2);
+  const out = []; alongPath(AZ_PX.promWas, 24, [7.5], out, .2);
   out.forEach(o => lampSpots.push({x:o.x, z:o.z, r:0, s:1}));
   lakeRims.forEach(rim => { for (let i = 0; i < rim.length; i += 4) lampSpots.push({x:rim[i][0], z:rim[i][1], r:0, s:1}); });
 })();

@@ -446,7 +446,7 @@ function box(w, h, d, mat, x, y, z, parent){
 }
 
 /* ---------- curved roof with Minnan swallowtail ridge ---------- */
-function roofGeometry(w, d, h, over, cut){
+function roofGeometry(w, d, h, over, cut, open){
   const W = w / 2 + over, D = d / 2 + over, N = 10, rings = [], ct = cut || 1;
   /* cut < 1: the slopes stop part-way and leave a flat top (A3's roof round its skylight) */
   const fx = W + ((W >= D ? W - D + 0.25 : 0.25) - W) * ct, fz = D + ((W >= D ? 0.25 : D - W + 0.25) - D) * ct;
@@ -464,7 +464,7 @@ function roofGeometry(w, d, h, over, cut){
     quad(a, b, c, e, uvOf(a, i, j), uvOf(b, i, j), uvOf(c, i + 1, j), uvOf(e, i + 1, j));
   }
   const z2 = [0, 0], t = rings[N], b = rings[0];
-  quad(t[0], t[1], t[2], t[3], z2, z2, z2, z2); quad(b[3], b[2], b[1], b[0], z2, z2, z2, z2);
+  if (!open) quad(t[0], t[1], t[2], t[3], z2, z2, z2, z2); quad(b[3], b[2], b[1], b[0], z2, z2, z2, z2);
   /* eave fascia: gives the tiled sheet a visible thickness along its edges */
   const ft = Math.min(.6, .2 + over * .11);
   for (let j = 0; j < 4; j++){ const a = b[j], c = b[(j + 1) % 4]; quad(a, c, [c[0], c[1] - ft, c[2]], [a[0], a[1] - ft, a[2]], z2, z2, z2, z2); }
@@ -476,9 +476,9 @@ const tipGeo = new THREE.ConeGeometry(0.32, 2, 5); tipGeo.translate(0, 1, 0);
 const hornGeo = new THREE.ConeGeometry(0.22, 3, 5); hornGeo.translate(0, 1.5, 0);
 /* roof pieces as geometry (offset by ox/oy/oz): tiled sheet + upturned eave tips share the tile material, ridge + swallowtail horns share ridgeMat.
    Collecting them lets a whole building's roofs render in two draw calls instead of ten per roof. */
-function roofParts(w, d, h, over, ox, oy, oz, out, cut){
+function roofParts(w, d, h, over, ox, oy, oz, out, cut, open){
   out = out || {tile:[], ridge:[]};
-  out.tile.push(roofGeometry(w, d, h, over, cut).translate(ox, oy, oz));
+  out.tile.push(roofGeometry(w, d, h, over, cut, open).translate(ox, oy, oz));
   const W = w / 2 + over, D = d / 2 + over, ridge = Math.abs(W - D) * 2 + 0.5, alongX = W >= D;
   const k = Math.max(0.6, Math.min(1.6, over / 1.8)), hk = Math.max(.6, Math.min(2, h / 6));
   if (cut && cut < 1){
@@ -652,7 +652,7 @@ function building(o){
   const H = o.floors * 3.6, y0 = 1, rmat = roofMat(o.roof || '#c4502a');
   const parts = [], gran = [], walls = [], wallsB = [], deco = [], glow = [], roofs = {tile:[], ridge:[], wall:[], vent:[]};
   if (!o.y0){ gran.push(new THREE.BoxGeometry(w + 1.4, 1, d + 1.4).translate(0, .5, 0), new THREE.BoxGeometry(w + .3, 1.3, d + .3).translate(0, 1.6, 0)); }
-  const wmat = wallMats[(o.variant || 0) + 3 * wallTone(x, z)];
+  const wmat = o.wallMat || wallMats[(o.variant || 0) + 3 * wallTone(x, z)];
   /* o.brick: the lowest floors are red brick (LY towers), in their own mesh; the plaster above then does not get the dark foot */
   if (o.brick && o.brick < o.floors){
     const hb = o.brick * 3.6;
@@ -697,12 +697,26 @@ function building(o){
     for (const s of [-1, 1]){ tbox(deco, w + .8, 1.05, .3, 0, y0 + H + 1.1, s * (d / 2 + .25), BALC); tbox(deco, .3, 1.05, d + .2, s * (w / 2 + .25), y0 + H + 1.1, 0, BALC); }
   } else if (o.mill) millParts(w + .8, d + .8, rh * .7, over, y0 + H + .6, roofs, deco);
   else if (o.gable) gableParts(w >= d ? w + .8 : d + .8, w >= d ? d + .8 : w + .8, rh, over, 0, y0 + H + .6, 0, roofs, w >= d ? 'x' : 'z');
-  else roofParts(w + .8, d + .8, rh, over, 0, y0 + H + .6, 0, roofs, o.roofCut);
+  else roofParts(w + .8, d + .8, rh, over, 0, y0 + H + .6, 0, roofs, o.roofCut, o.court);
   if (o.roofCut && o.roofCut < 1){
     /* the flat top inside the ridge course: a grey deck with a glazed skylight */
     const W2 = (w + .8) / 2 + over, D2 = (d + .8) / 2 + over, tx = W2 + ((W2 >= D2 ? W2 - D2 + .25 : .25) - W2) * o.roofCut, tz = D2 + ((W2 >= D2 ? .25 : D2 - W2 + .25) - D2) * o.roofCut;
     const yt = y0 + H + .6 + rh + .12;
-    if (o.dome){
+    if (o.court){
+      /* A3: the roof is open in the middle. White beams round the opening on short posts, tiles falling inward to a court with red walls and a band of windows */
+      const yb = y0 + H + .65, ix = tx - 7, iz = tz - 6.4, yi = yt - 4.4;
+      const slope = (a, b, c, e, L) => { const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...e], 3)); const l = L / TILE_U, v = 8 / TILE_V; ge.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, l, 0, l, v, 0, 0, l, v, 0, v], 2)); ge.computeVertexNormals(); roofs.tile.push(ge); };
+      for (const s of [-1, 1]){
+        slope([-s * ix, yi, s * iz], [s * ix, yi, s * iz], [s * tx, yt, s * tz], [-s * tx, yt, s * tz], tx * 2); slope([s * ix, yi, s * iz], [s * ix, yi, -s * iz], [s * tx, yt, -s * tz], [s * tx, yt, s * tz], tz * 2);
+        tbox(deco, ix * 2, yi - yb, .3, 0, (yi + yb) / 2, s * iz, '#9a2f22'); tbox(deco, .3, yi - yb, iz * 2, s * ix, (yi + yb) / 2, 0, '#9a2f22');
+        tbox(deco, ix * 2 - 1, 1.5, .4, 0, yb + 1.5, s * iz, '#dfe4e6'); tbox(deco, .4, 1.5, iz * 2 - 1, s * ix, yb + 1.5, 0, '#dfe4e6');
+        tbox(deco, tx * 2 + 3.4, .75, 1, 0, yt + 1.5, s * tz, '#f1efea'); tbox(deco, tx * 2 + 1, .5, .9, 0, yt + .1, s * tz, '#dedad2');
+        for (const o2 of [-.9, .9]) tbox(deco, .4, .5, tz * 2, s * tx + o2, yt + 1.4, 0, '#f1efea');
+        for (let k = 0; k <= 12; k++){ tbox(deco, .3, 1.5, .5, -tx + 2 * tx * k / 12, yt + .7, s * tz, '#e6e3dc'); tbox(deco, 2.2, .3, .4, s * tx, yt + 1.4, -tz + 2 * tz * k / 12, '#f1efea'); if (k % 2) tbox(deco, .4, 1.5, .4, s * tx, yt + .6, -tz + 2 * tz * k / 12, '#e6e3dc'); }
+        for (const s2 of [-1, 1]) deco.push(geoTint(rodGeo(.45, .16, [s * (tx + 1.4), yt + 1.6, s2 * tz], [s * (tx + 4), yt + 2.7, s2 * tz], 4), '#f1efea'));
+      }
+      tbox(deco, ix * 2, .2, iz * 2, 0, yb + .1, 0, '#8d8a82');
+    } else if (o.dome){
       /* A3 (the library): a white frame round a dark square, and in it a round glazed dome over the atrium */
       const q = Math.min(tx, tz) * .78, R = q * .78;
       tbox(deco, tx * 2 - .4, .4, tz * 2 - .4, 0, yt, 0, '#b9b2a6'); tbox(deco, q * 2, .5, q * 2, 0, yt + .08, 0, '#353d45');

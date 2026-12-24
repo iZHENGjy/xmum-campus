@@ -265,7 +265,7 @@ const bollardSpots = [], hedgeSpots = [], shrubSpots = [];
   knockSets.push({kind:'bin', spots:bollardSpots, ims:[bol]});
 
   /* low clipped hedges (static: a hedge shouldn't topple like a lamp post) */
-  for (const sx of [-1, 1]) for (let z = 136; z < 211; z += 2.6){ if (z > 168 && z < 185) continue; const x = GX + sx * 10.1; if (!nearSpot(x, z, .9)) hedgeSpots.push([x, z]); }
+  for (const sx of [-1, 1]) for (let z = 190.6; z < 211; z += 2.6){ const x = GX + sx * 10.1; if (!nearSpot(x, z, .9)) hedgeSpots.push([x, z]); }
   const hGeo = roundBox(.8, .72, 2.5, .14, 1);
   hedgeSpots.forEach(([x, z], i) => propDeco.push(geoTint(hGeo.clone().translate(x, .36, z), i % 2 ? '#3e7a35' : '#43803a')));
 
@@ -298,7 +298,7 @@ const bollardSpots = [], hedgeSpots = [], shrubSpots = [];
 (function(){
   const rr = mkRng(4711), fl = ['#e0245e', '#ff7eb6', '#f6c445', '#ff6b35', '#ffffff', '#c2185b', '#8e44ad'], leaf = ['#3f7f37', '#4f9442'];
   const bump = (x, z) => { const f = rr() < .7; pd(new THREE.IcosahedronGeometry(f ? .2 : .26, 0).scale(1, .75, 1), f ? fl[(rr() * fl.length) | 0] : leaf[(rr() * 2) | 0], x, .5 + rr() * .12, z); };
-  const [sx, sz] = P(AXIS_PX, 738);
+  const sx = GX, sz = STATUE_Z;
   pd(new THREE.CylinderGeometry(6.3, 6.4, .42, 40, 1, true), '#b7b0a4', sx, .21, sz); pd(new THREE.CylinderGeometry(4.3, 4.3, .42, 32, 1, true), '#b7b0a4', sx, .21, sz);
   pd(new THREE.RingGeometry(4.3, 6.3, 40, 1).rotateX(-Math.PI / 2), '#5b4636', sx, .4, sz);
   pd(new THREE.TorusGeometry(6.35, .1, 4, 40).rotateX(Math.PI / 2), '#c9c2b4', sx, .42, sz);
