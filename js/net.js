@@ -663,7 +663,7 @@
   const LITE_MAT = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.66, metalness:0}); LITE_MAT.keep = true;
   const _lm = new THREE.Matrix4(), _va = new THREE.Vector3(), _vb = new THREE.Vector3(), _vc = new THREE.Vector3();
   const avgCache = new Map();
-  function avgOf(tex){                                   // 贴图的平均颜色（虹彩、星空这些皮肤）
+  function avgOf(tex){                                   // 贴图的平均颜色（虹彩、星空、校徽这些皮肤）
     const img = tex && tex.image; if (!img) return null;
     if (avgCache.has(img)) return avgCache.get(img);
     let c = null;
