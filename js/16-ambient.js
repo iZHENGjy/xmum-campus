@@ -302,7 +302,7 @@ const swanIm = new THREE.InstancedMesh(swanGeo, M('#ffffff', {vertexColors:true,
 swanIm.frustumCulled = false; swanIm.instanceMatrix.setUsage(THREE.DynamicDrawUsage); swanIm.receiveShadow = true; scene.add(swanIm);
 /* home points in map pixels: [x, y] on the water, or [x, y, bankX, bankY] for one that rests on the bank and takes to the water when disturbed.
    Ordered so that the first four (流畅) already show both kinds and both lakes. */
-const swans = [[1330, 452, 1336, 484], [1400, 385], [1120, 296], [1296, 372], [1205, 286, 1152, 247], [1450, 430], [1350, 420], [1245, 300], [1490, 392]].map(([hx, hy, bx, by]) => {
+const swans = [[1330, 442, 1336, 467], [1400, 385], [1120, 296], [1306, 382], [1205, 296, 1130, 335], [1450, 430], [1350, 420], [1225, 292], [1466, 392]].map(([hx, hy, bx, by]) => {
   const h = P(hx, hy), b = bx != null ? P(bx, by) : null;
   return {hx:h[0], hz:h[1], bank:b, x:b ? b[0] : h[0], z:b ? b[1] : h[1], y:b ? .2 : 0, h:ambRng() * 6.28, tx:h[0], tz:h[1], wait:ambRng() * 5, state:b ? 'rest' : 'swim', calm:0, sp:0, ph:ambRng() * 6};
 });

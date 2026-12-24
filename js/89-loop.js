@@ -32,7 +32,7 @@
 
   /* ---------- the story: chapter 1 keeps the screen calm; while it has a step on, the quest bar is the next goal ---------- */
   const XQ = () => window.XQuest;
-  const calm = () => g(() => !!(XQ() && (XQ().calm() || !XQ().unlocked('drive'))), false);
+  const calm = () => g(() => !!(XQ() && (XQ().calm() || !XQ().unlocked('drive'))), false) || g(() => XCh1End.first(), false);
   const storyOn = () => g(() => { const q = XQ(); return !!(q && q.ready && q.chapter() && q.ph !== 'done'); }, false);
   const unl = k => g(() => !XQ() || XQ().unlocked(k), true);
   const ach = id => !!(prog.ach && prog.ach[id]);
@@ -160,10 +160,9 @@
   function ladder(){
     const L = [];
     for (const it of SHOP) if (!owned.has(it.kind)) L.push({key:'car:' + it.kind, name:it.name, rm:it.price, act:{t:'shop'}});
-    for (const u of UPG){ const lv = prog.up[u.k] | 0; if (lv < u.cost.length && owned.size) L.push({key:'up:' + u.k, name:`${u.name} ${lv + 1} 级`, rm:u.cost[lv], act:{t:'shop'}}); }
+    for (const u of UPG){ const lv = prog.up[u.k] | 0; if (lv < u.cost.length && owned.size) L.push({key:'up:' + u.k, name:`${u.name} ${lv + 1} 级`, rm:u.cost[lv], act:{t:'tune'}}); }
     const F = window.XF1Tune;
     if (F && !g(() => F.hasRaceCar(), true) && unl('park')) L.push({key:'f1car', name:'方程式赛车', rm:3500, act:{t:'way', x:F.door.x, z:F.door.z, label:'赛车围场 · 买方程式赛车'}});
-    if (typeof tune !== 'undefined' && tune.first && tune.bays < 2) L.push({key:'bay2', name:'改装店第二个施工位', rm:typeof TN_BAY2 !== 'undefined' ? TN_BAY2 : 800, act:{t:'tune'}});
     const H = window.XHouse;
     if (H && !Object.keys(H.save.own || {}).length){
       const h = H.houses.slice().sort((a, b) => a.price - b.price)[0];
@@ -181,26 +180,20 @@
     }
     return L.sort((a, b) => a.rm - b.rm);
   }
-  /* the next tuning item for the car you drive: the one whose parts you are closest to having */
+  /* the next tuning item for the car you drive: the dearest one you can pay for now (from RM 80), else the cheapest you cannot */
   function tuneGoal(){
     if (typeof tune === 'undefined' || typeof myCar === 'undefined' || !myCar || typeof TN === 'undefined') return null;
-    const kind = myCar.kind, c = tnCar(kind), busyK = new Set(tune.jobs.map(j => j.kind + '|' + j.k));
-    let best = null, ready = null;
+    const kind = myCar.kind, c = tnCar(kind); let can = null, next = null;
     for (const sl of TN_SLOTS){
       if (!g(() => tnSlotOk(kind, sl), false)) continue;
       for (const it of TN.bySlot[sl.id]){
-        if (!it.rm || !g(() => tnItemOk(kind, it), false) || c.own.includes(it.key) || busyK.has(kind + '|' + it.key)) continue;
-        if (it.bp && !tune.bp[it.bp]) continue;
-        let have = 0, need = 0, miss = null;
-        for (const p in it.need){ const n = it.need[p], h = Math.min(n, tune.inv[p] | 0); need += n; have += h; if (h < n && (!miss || n - h < miss.n - miss.h)) miss = {p, n, h}; }
-        if (!need) continue;
-        const f = have / need;
-        /* parts all there: the dearest one you can pay for (a RM 20 rim colour is not much of a goal) */
-        if (f >= 1){ if (it.rm >= 100 && it.rm <= money && (!ready || it.rm > ready.it.rm)) ready = {it, f, miss}; continue; }
-        if (!best || f > best.f || (f === best.f && it.rm > best.it.rm)) best = {it, f, miss};
+        if (!it.rm || !g(() => tnItemOk(kind, it), false) || c.own.includes(it.key)) continue;
+        const pay = tnPrice(it).pay; if (pay < 80) continue;
+        if (pay <= money){ if (!can || pay > can.pay) can = {it, pay, ok:true}; }
+        else if (!next || pay < next.pay) next = {it, pay, ok:false};
       }
     }
-    return ready || best;
+    return can || next;
   }
   const lapFmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
   const hide = {};   /* goals the player looked at and walked away from: skipped for 10 minutes */
@@ -214,17 +207,14 @@
         : {key:'car:' + it.kind, text:`再赚 ${fmt(it.price - cash)} → ${it.name}`, act:{t:'shop'}};
     }
     const T = tuneGoal();
-    if (T && T.f >= 1 && fresh('tn:' + T.it.key) && cash >= T.it.rm) return {key:'tn:' + T.it.key, text:`零件够了：去改装店装${T.it.name}`, act:{t:'tune'}, ready:true};
+    if (T && T.ok && T.pay >= cash * .4 && fresh('tn:' + T.it.key)) return {key:'tn:' + T.it.key, text:`买得起了：去改装车间装${T.it.name}`, act:{t:'tune'}, ready:true};
     const L = ladder().filter(x => fresh(x.key));
     /* something you can already afford that is not just a cosmetic: say so */
     const can = L.filter(x => x.rm <= cash && !x.prestige), next = L.find(x => x.rm > cash);
     /* …unless the next big one is nearly there (within a quarter of its price): saving up for the 911 beats a RM 150 engine level */
     const near = next && !next.prestige && next.rm - cash <= next.rm * .25;
     if (can.length && !near){ const x = can[can.length - 1]; return {key:x.key, text:`买得起了：${x.name} · ${fmt(x.rm)}`, act:x.act, ready:true}; }
-    if (T && T.f >= .5 && T.miss && fresh('tn:' + T.it.key)){
-      const P = TN_PART[T.miss.p];
-      return {key:'tn:' + T.it.key, text:`${P ? P.name : T.miss.p} ${T.miss.h}/${T.miss.n} → ${T.it.name}`, act:{t:'tune'}, sub:P ? P.from : ''};
-    }
+    if (T && !T.ok && fresh('tn:' + T.it.key) && (!next || T.pay < next.rm)) return {key:'tn:' + T.it.key, text:`再赚 ${fmt(T.pay - cash)} → ${T.it.name}`, act:{t:'tune'}};
     if (next) return {key:next.key, text:`再赚 ${fmt(next.rm - cash)} → ${next.name}`, act:next.act};
     if (prog.best.kartLap != null && unl('park') && window.XKart){
       const t = Math.floor((prog.best.kartLap - .01) / 5) * 5;

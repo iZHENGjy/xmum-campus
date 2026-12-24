@@ -38,6 +38,7 @@ function showAch(){
   tone('triangle', 784, 784, .14, .14); tone('triangle', 988, 988, .14, .14, .12); tone('triangle', 1319, 1319, .4, .16, .24);
   clearTimeout(achT); achT = setTimeout(() => { el.classList.remove('show'); achT = setTimeout(() => { achQ.shift(); if (achQ.length) showAch(); else el.hidden = true; }, 350); }, 2600);
 }
+/* bought in the 改装车间 (「性能」page, js/93-tuning-ui.js); every car you own has them */
 const UPG = [
   {k:'eng',  name:'引擎', desc:'极速 +7%、加速 +14% / 级', cost:[150, 400, 900]},
   {k:'grip', name:'轮胎', desc:'抓地 +10%、转向 +5% / 级', cost:[120, 320, 750]},
@@ -250,8 +251,9 @@ const SHOP = [
   {kind:'rr',    name:'劳斯来斯',     desc:'又长又稳又抗撞，奶娃坐进去像老板', price:3000, color:'#2b2b2e'}
 ];
 const owned = new Set(); let myCar = null;
+/* achSaved too: a save before every file has registered its achievements (the bay refund in js/93-tuning-ui.js) must not drop the late ones */
 function saveGame(){ try { localStorage.setItem('xmum-gta-v1', JSON.stringify({money, owned:[...owned], stunt:stunt.total, my:myCar ? myCar.kind : null,
-  up:prog.up, ach:prog.ach, best:prog.best, life:prog.life, daily:prog.daily})); } catch(e){} }
+  up:prog.up, ach:Object.assign({}, achSaved, prog.ach), best:prog.best, life:prog.life, daily:prog.daily})); } catch(e){} }
 const fmtRM = v => 'RM ' + (v >= 100 ? Math.floor(v).toLocaleString() : v.toFixed(2));   /* HUD wallet: no decimals once it is 100+ */
 function moneyChanged(){ moneyEl.textContent = fmtRM(money); saveGame(); }
 /* ---------- 总资产 (net worth) = cash + everything bought, at the price it cost new ----------
@@ -317,13 +319,6 @@ function renderShop(){
       : `<button class="btn" disabled>RM ${it.price.toLocaleString()} · 还差 ${Math.ceil(it.price - money).toLocaleString()}</button>`;
     return `<div class="car">${carIcon(it)}<div class="ci"><b>${it.name}</b><span>${it.desc}</span>
       <div class="st"><label>极速 ${Math.round(T.maxV * 3.6)}</label>${statBar(T.maxV / 80)}<label>加速</label>${statBar(T.acc / 30)}<label>操控</label>${statBar(T.grip * T.steer / 5.2)}<label>抗撞</label>${statBar(1 / (T.armor || 1) / 1.7)}</div></div>${btn}</div>`;
-  }).join('') + '<div class="gx-uh"><b>改装店</b><span>只对你自己的车生效，买过就一直有效</span></div>' + UPG.map(u => {
-    const lv = prog.up[u.k], max = lv >= u.cost.length, price = max ? 0 : u.cost[lv];
-    const pips = u.cost.map((_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('');
-    const btn = max ? '<button class="btn" disabled>已满级</button>'
-      : money >= price ? `<button class="btn buy" data-up="${u.k}">升到 ${lv + 1} 级 · RM ${price}</button>`
-      : `<button class="btn" disabled>RM ${price} · 还差 ${Math.ceil(price - money)}</button>`;
-    return `<div class="car gx-up"><div class="gx-ui">${upIcon(u)}<div class="gx-pips" role="img" aria-label="${lv} / ${u.cost.length} 级">${pips}</div></div><div class="ci"><b>${u.name}</b><span>${u.desc}</span></div>${btn}</div>`;
   }).join('') + `<div class="gx-uh"><b>水枪工坊</b><span>步行时按 E 开枪 · 对手强度：${PVE_NAME[pveLevel()]}（水枪越强、成就越多，保安和猴子越难缠）</span></div>` + WUPG.map(u => {
     const lv = prog.up[u.k], max = lv >= u.cost.length, price = max ? 0 : u.cost[lv];
     const pips = u.cost.map((_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('');
@@ -343,14 +338,12 @@ $('#shopList').addEventListener('click', e => {
     if (SHOP.every(s => owned.has(s.kind))) unlock('allcars');
   } else if (b.dataset.sum){ closeShop(); summon(b.dataset.sum); }
   else if (b.dataset.up){
-    const water = WUPG.some(x => x.k === b.dataset.up);
-    const u = (water ? WUPG : UPG).find(x => x.k === b.dataset.up), lv = prog.up[u.k]; if (lv >= u.cost.length || money < u.cost[lv]) return;
-    money -= u.cost[lv]; prog.up[u.k]++; if (myCar) myCar.T = tunedT(myCar.kind); moneyChanged();
-    if (water && typeof wgRefresh === 'function') wgRefresh(true);
+    const u = WUPG.find(x => x.k === b.dataset.up), lv = u ? prog.up[u.k] : 0; if (!u || lv >= u.cost.length || money < u.cost[lv]) return;
+    money -= u.cost[lv]; prog.up[u.k]++; moneyChanged();
+    if (typeof wgRefresh === 'function') wgRefresh(true);
     renderShop();
-    sfx.sparkle(); toast(`${u.name}升到 ${lv + 1} 级`, water ? '水枪已经换上了，下车按 E 试试' : myCar ? '你的车已经换上了' : '买辆车就能用上', 2000);
-    if (!water && prog.up[u.k] >= u.cost.length) unlock('tuned');
-    if (water){ unlock('wg1'); if (WUPG.every(x => prog.up[x.k] >= x.cost.length)) unlock('wgmax'); }
+    sfx.sparkle(); toast(`${u.name}升到 ${lv + 1} 级`, '水枪已经换上了，下车按 E 试试', 2000);
+    unlock('wg1'); if (WUPG.every(x => prog.up[x.k] >= x.cost.length)) unlock('wgmax');
   }
 });
 function openShop(){ if (mode !== 'naiwa') return; renderShop(); $('#shop').hidden = false; }

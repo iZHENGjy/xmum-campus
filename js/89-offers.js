@@ -134,7 +134,7 @@ function offerJob(id, build){
   const spec = build(); if (!spec) return false;
   const opts = (spec.options ? spec.options.slice(0, 3) : [{title:spec.accept || '接单', pay:spec.pay, time:spec.time, dist:spec.dist, risk:spec.risk, onAccept:spec.onAccept}]);
   if (!opts.length) return false;
-  O.cur = {id, spec, opts, seen:O.frame, t:performance.now() / 1000, mini:document.body.classList.contains('nt-on')};
+  O.cur = {id, spec, opts, seen:O.frame, t:performance.now() / 1000, mini:document.body.classList.contains('nt-on') && !(window.XCh1End && XCh1End.first())};   /* chapter 1: the whole card at once */
   ofRender(O.cur); offerEl.hidden = false; tone('triangle', 880, 1175, .09, .06);
   return true;
 }

@@ -476,7 +476,8 @@
     return rows;
   }
 
-  window.XJumps = {list:JUMPS, total:JUMPS.length, found:() => Object.assign({}, found), count,
+  window.XJumps = {get cam(){ return !!R.cam; },   /* js/94-drive-feel.js: the side camera is on */
+    list:JUMPS, total:JUMPS.length, found:() => Object.assign({}, found), count,
     traps:TRAPS, up:() => ALL.filter(J => J.st !== ST_OFF).map(J => J.id + (J.s < 0 ? '↩' : '') + ':' + ['off', 'rise', 'up', 'sink'][J.st]),
     state:R, audit,
     /* dev: rate a spot before putting a ramp there → {forward, reverse} safe km/h (0 = blocked) and what blocks it */

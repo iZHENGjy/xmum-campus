@@ -28,6 +28,7 @@ function groundAt(x, z){
     if (Math.abs(v) < r.W / 2 && u > -r.L / 2 && u < r.L / 2) return r.H * (u + r.L / 2) / r.L;
   }
   for (const L of lakes) if (inPoly(x, z, L)) return -.9;
+  const ty = lkTierY(x, z); if (ty) return ty;   /* the grass tiers behind 音乐岛 (js/09-lakeside.js) */
   return typeof terrainY === 'function' ? terrainY(x, z) : 0;   /* hills: js/12-terrain.js */
 }
 
@@ -49,6 +50,18 @@ const CAR_T = {
 };
 const MOTO_S = 1.3;   /* the motorbike's model and its tuning parts (js/42-tuning.js) are drawn small and scaled by this */
 const glassMat = new THREE.MeshStandardMaterial({color:'#1a242b', roughness:.05, metalness:.6, transparent:true, opacity:.84});
+/* windows: the sky in them (brighter near the top and at a flat angle, with a soft horizon line), instead of a flat black panel. The sky colour is
+   the fog's, so it follows dusk, night and rain on its own */
+glassMat.onBeforeCompile = s => {
+  s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', `
+    #ifdef USE_FOG
+    { vec3 gv = normalize(vViewPosition), gr = reflect(-gv, normal), up = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz);
+      float h = dot(gr, up), fr = pow(1. - clamp(dot(gv, normal), 0., 1.), 3.);
+      float sky = smoothstep(-.04, .1, h) * (.55 + .45 * smoothstep(.9, .05, h));
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * mix(.22, 1., sky), .2 + .5 * fr * sky + .16 * sky); }
+    #endif
+    #include <fog_fragment>`);
+};
 const tyreMat = M('#1c1c1e', {roughness:.7}), headMat = new THREE.MeshStandardMaterial({color:'#fff6d8', emissive:'#fff1c0', emissiveIntensity:.1});
 const tailMat = new THREE.MeshStandardMaterial({color:'#b3261e', emissive:'#ff3b2f', emissiveIntensity:.1});
 const wheelMat = M('#ffffff', {vertexColors:true, roughness:.55, metalness:.25});
@@ -61,7 +74,7 @@ function carWheelGeo(r){
   if (wheelGeoCache[r]) return wheelGeoCache[r];
   const h = Math.max(.12, Math.min(.17, r * .4));
   const pr = [[0, -h], [.66 * r, -h], [.9 * r, -h], [r, -h + .045], [r, h - .045], [.9 * r, h], [.72 * r, h], [.68 * r, h - .025], [.6 * r, h - .045], [.24 * r, h - .06], [.13 * r, h - .03], [0, h - .03]];
-  const lg = new THREE.LatheGeometry(pr.map(([a, b]) => new THREE.Vector2(a, b)), 16), n = lg.attributes.position.count, cl = new Float32Array(n * 3);
+  const lg = new THREE.LatheGeometry(pr.map(([a, b]) => new THREE.Vector2(a, b)), typeof XQ !== 'undefined' && XQ.tier === 0 ? 16 : 24), n = lg.attributes.position.count, cl = new Float32Array(n * 3);
   const cs = [new THREE.Color('#1d1d1f'), new THREE.Color('#c4c8cc'), new THREE.Color('#8f9499')];
   for (let i = 0; i < n; i++){ const j = i % pr.length, c = cs[j < 7 ? 0 : j < 10 ? 1 : 2]; cl[i * 3] = c.r; cl[i * 3 + 1] = c.g; cl[i * 3 + 2] = c.b; }
   lg.setAttribute('color', new THREE.BufferAttribute(cl, 3));
@@ -126,6 +139,10 @@ function carTextTex(key, w, h, draw){
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(cv); t.anisotropy = ANISO; return carTexCache[key] = t;
 }
+/* the motorbike's cowl and screen: also used by the workshop's carbon race fairing (js/42-tuning.js) */
+const motoCowl = grow => carShell(CAR_T.moto, .3, [[.36, .3], [.4, .5], [.52, .64], [.8, .7], [.95, .8, .95, .74], [.74, 1.03, .9, .93], [.36, 1.0, .55, 1.04], [.2, .84], [.3, .62], [.02, .42], [-.16, .3]], .4,
+  {arches:false, bev:.07, ends:[.5, .62], tuck:[.5, .35], smooth:50, grow});
+const motoScreen = up => carShell(CAR_T.moto, .98, [[.8, .98], [.62 - up * .1, 1.2 + up, .74, 1.12 + up * .6], [.44 - up * .3, 1.27 + up, .54 - up * .2, 1.25 + up], [.5, 1.02]], .25 + up * .4, {arches:false, bev:.03, ends:[.2, .3]});
 /* every visual part of one car kind, grouped by material key and merged (cached per kind) */
 function carParts(kind, T){
   if (carGeoCache[kind]) return carGeoCache[kind];
@@ -259,24 +276,28 @@ function carParts(kind, T){
   } else if (kind === 'moto'){
     /* sport bike (drawn at 1 / MOTO_S and scaled up at the end, so it stands right next to the big-headed 奶娃): twin-spar frame, fuel tank, sharp nose cowl ('fair', can come off in the workshop), clip-on bars,
        upside-down forks, swingarm, belly exhaust. Style only, no maker's name or badge */
-    put('fair', geoAt(roundBox(.42, .36, .52, .1, 2), 0, .86, .64, -.35));
-    sym(s => put('fair', geoAt(roundBox(.06, .34, .62, .03, 2), s * .17, .64, .34, 0, s * .06, 0)));
-    put('fair', geoAt(roundBox(.28, .14, .5, .05, 2), 0, .36, .2));
-    put('fairg', geoAt(roundBox(.3, .2, .025, .01, 2), 0, 1.1, .78, -1.0));
-    el('paint', .2, .14, .32, 0, .99, .16);
-    rb('paint', .22, .14, .5, .06, 0, .98, -.56, .2); rb('paint', .14, .04, .34, .02, 0, .67, .74, .1);
-    rb('seat', .24, .07, .44, .03, 0, .93, -.24, .05);
+    /* one cowl from the nose down to the belly, narrow at the nose */
+    put('fair', motoCowl(1)); put('fairg', motoScreen(0));
+    /* tank, seat, a tail that kicks up */
+    shell('paint', .86, [[.3, .88], [.33, 1.0], [.2, 1.12, .32, 1.1], [-.02, 1.12], [-.2, .96, -.12, 1.08], [-.2, .86]], .36, {arches:false, bev:.1, ends:[.22, .38], tuck:[1.0, .5]});
+    shell('paint', .84, [[-.14, .86], [-.2, .94], [-.52, .98], [-.84, 1.13], [-.9, 1.1], [-.8, 1.0], [-.5, .85], [-.4, .84]], .25, {arches:false, bev:.04, ends:[.4, .5]});
+    shell('seat', .93, [[-.14, .95], [-.2, .985], [-.5, 1.03], [-.56, 1.0], [-.5, .95]], .23, {arches:false, bev:.02, ends:[.12, .2]});
+    /* front mudguard: an arc that hugs the tyre */
+    put('paint', geoAt(new THREE.TorusGeometry(.345, .035, 6, 12, 1.75).rotateZ(.75).rotateY(Math.PI / 2), 0, .31, .71, 0, 0, 0, 3.1, 1, 1));
     sym(s => {
-      rod('trim', .035, [s * .12, .97, .44], [s * .12, .6, -.14]);
-      rod('chrome', .028, [s * .09, 1.0, .56], [s * .09, .31, .71]);
-      rod('trim', .025, [s * .1, .5, -.12], [s * .1, .31, -.71]);
+      rod('trim', .035, [s * .12, .97, .3], [s * .12, .56, -.14]);
+      rod('chrome', .028, [s * .09, .98, .56], [s * .09, .31, .71]);
+      rod('grey', .032, [s * .1, .5, -.12], [s * .1, .31, -.71]);
       rod('trim', .016, [s * .09, .99, .5], [s * .3, .98, .45]);
-      bx('trim', .1, .02, .04, s * .16, .46, -.2);
+      rod('trim', .012, [s * .13, 1.06, .62], [s * .27, 1.14, .56]); rb('trim', .13, .075, .03, .014, s * .31, 1.15, .55, 0, s * .2, 0);   /* mirrors */
+      rod('trim', .016, [s * .1, .5, -.18], [s * .22, .46, -.2]);
+      cyl('trim', .1, .03, s * .155, .46, -.03, 0, 0, Math.PI / 2, 16);                                                  /* engine covers */
     });
-    rb('grey', .3, .3, .42, .06, 0, .52, .08);
-    rod('chrome', .03, [.08, .34, .16], [.14, .37, -.2]); cyl('chrome', .06, .32, .15, .38, -.33, Math.PI / 2);
-    rb('head', .16, .08, .05, .02, 0, .84, .9, -.3); rb('tail', .12, .04, .03, .01, 0, .98, -.83);
-    rb('trim', .2, .12, .02, .01, 0, .8, -.86, .3);
+    rb('grey', .27, .3, .4, .06, 0, .52, .04); for (const y of [.5, .56, .62]) bx('trim', .285, .014, .3, 0, y, .1);
+    rod('chrome', .03, [.08, .34, .16], [.14, .37, -.2]); cyl('chrome', .06, .32, .15, .38, -.33, Math.PI / 2); cyl('trim', .045, .012, .15, .38, -.495, Math.PI / 2);
+    sym(s => rb('head', .1, .045, .06, .018, s * .075, .85, .885, -.5, s * .35, s * .25)); rb('tail', .1, .03, .03, .01, 0, 1.07, -.885, -.4);
+    /* number plate on its own bracket under the tail */
+    rod('trim', .014, [0, .9, -.62], [0, .74, -.86]); rb('trim', .17, .11, .015, .006, 0, .72, -.87, .35);
   } else {
     /* golf cart / patrol cart: open tub with footwell, bench seat, canopy roof on four posts */
     const pat = kind === 'patrol', f = T.L / 2, yb = .2, top = pat ? .96 : .76, sz = pat ? -.05 : 0;

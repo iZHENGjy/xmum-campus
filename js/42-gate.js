@@ -4,6 +4,7 @@
    夜里的发光都是自发光材质和贴片，没有真实光源；js/18-gfx.js 每帧调 gateNight(lamp)。 */
 'use strict';
 lateColsSwap();   /* the scenery is placed: buildings that were turned or opened up get their real colliders now (js/00-core.js) */
+lakeSwap();   /* and the lake its real outline (js/09-lakeside.js) */
 const gateGlassMat = new THREE.MeshStandardMaterial({color:'#dbe6ec', emissive:'#f2f7ff', emissiveIntensity:0, roughness:.25});   /* booth windows, porch down-lights: white light after dark */
 const gateLampMat = new THREE.MeshStandardMaterial({color:'#fff3da', emissive:'#ffd08a', emissiveIntensity:0});                    /* lawn bollards, stair lanterns */
 function gateNight(lamp){
@@ -16,15 +17,15 @@ const gatePools = [];   /* [x, y, z, radius]: pools of light on the ground, one 
 const gateClear = [];   /* [x0, z0, x1, z1]: trees, lamps and benches inside these are removed at the end */
 const gateLate = [];    /* colliders added on the first frame (gateClearRun), so nothing placed after this file (delivery spots and so on) moves */
 
-/* ---------- the lawn below the A zone's stairs: two rows of low bollards following the curve of the promenade; the statue's round stepped base ---------- */
+/* ---------- the lawn below the A zone's stairs: a row of low bollards along the foot of the stands; the statue's round stepped base ---------- */
 (function(){
   const A = LAWN_ARC, P2 = [], lamps = [];
-  for (const D of [15.6, 28.2]) for (let i = 2; i < A.pts.length - 1; i += 3){
+  for (const D of [24.2]) for (let i = 2; i < A.pts.length - 1; i += 3){
     const p = A.off(i, D); if (!A.ok(p[0], p[1])) continue;
     tbox(P2, .2, .7, .2, p[0], .35, p[1], '#34373c'); lamps.push(new THREE.BoxGeometry(.26, .14, .26).translate(p[0], .77, p[1])); gatePools.push([p[0], .1, p[1], 3.3]);
   }
   /* ---------- the statue stands on a round stepped base ---------- */
-  const [sx, sz] = P(AXIS_PX, 738);
+  const sx = GX, sz = STATUE_Z;
   P2.push(geoTint(new THREE.CylinderGeometry(6.4, 6.6, .2, 40).translate(sx, .1, sz), '#a29b8e'), geoTint(new THREE.CylinderGeometry(5.1, 5.2, .22, 40).translate(sx, .31, sz), '#b0a99b'));
   const m = new THREE.Mesh(geoMerge(P2), decoMat); m.castShadow = m.receiveShadow = true; scene.add(m);
   scene.add(new THREE.Mesh(geoMerge(lamps), gateLampMat));
@@ -189,6 +190,7 @@ function gateClearRun(){
   for (const c of FENCE_GHOST){ const i = colliders.indexOf(c); if (i >= 0) colliders.splice(i, 1); for (const st of structures){ const j = st.cols.indexOf(c); if (j >= 0) st.cols.splice(j, 1); } }
   /* the axis walks were where the axis used to run, 15 m east of A3's middle, while the scenery was scattered: now they move onto the axis */
   for (const [sg, a, b] of ROAD_SWAP){ sg.a = a; sg.b = b; }
+  roadSegs.push(...ROAD_LATE.splice(0));
   /* so do the low cheek walls beside the A-zone steps (js/09-azone.js): from now on you walk or drive over them */
   for (const c of AZ.cheeks){ const i = colliders.indexOf(c); if (i >= 0) colliders.splice(i, 1); for (const st of structures){ const j = st.cols.indexOf(c); if (j >= 0) st.cols.splice(j, 1); } }
   /* the name stone with its pool, on the axis in front of the gate (eaten with the stone); the closed gate and the boom posts */
@@ -199,8 +201,12 @@ function gateClearRun(){
     const dx = k.hx - c.cx, dz = k.hz - c.cz, lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c;
     if (Math.abs(lx) < c.hx + .5 && Math.abs(lz) < c.hz + .5){ const sx = lx * c.c + (c.hz + 7) * c.s, sz = -lx * c.s + (c.hz + 7) * c.c; k.hx = k.x = k.tx = c.cx + sx; k.hz = k.z = k.tz = c.cz + sz; }
   }
+  /* and one that ended up against a new pier or in the lake's new outline goes to the nearest free spot */
+  if (typeof cats !== 'undefined') for (const k of cats) if (blocked(k.hx, k.hz)){
+    find: for (let r = 2; r < 40; r += 2) for (let a = 0; a < 12; a++){ const x = k.hx + Math.cos(a * Math.PI / 6) * r, z = k.hz + Math.sin(a * Math.PI / 6) * r; if (!blocked(x, z) && !bridgeY(x, z)){ k.hx = k.x = k.tx = x; k.hz = k.z = k.tz = z; break find; } }
+  }
   for (const set of knockSets) set.spots.forEach((o, i) => {
-    if (o.hidden) return;
+    if (o.hidden || o.keep) return;
     /* in the way of: the stair or a porch; a block that was turned (its box, with a margin); an arcade walk; a link between two blocks */
     const hit = gateClear.some(([x0, z0, x1, z1]) => o.x > x0 && o.x < x1 && o.z > z0 && o.z < z1)
       || LATE_REAL.some(c => { const dx = o.x - c.cx, dz = o.z - c.cz, lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c; return Math.abs(lx) < c.hx + 1.4 && Math.abs(lz) < c.hz + 1.4; })

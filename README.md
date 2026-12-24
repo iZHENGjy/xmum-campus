@@ -7,21 +7,12 @@
 
 <p align="center"><a href="https://izhengjy.github.io/xmum-campus/"><img src="docs/screenshots/v26/hero-campus-dusk.jpg" width="880" alt="傍晚的 A 区台地"></a></p>
 
-<table>
-<tr>
-<td align="center"><img src="docs/screenshots/v26/gate-sunset.jpg" width="260" alt="校门口，远处是 A3"><br><sub>校门口，远处是 A3</sub></td>
-<td align="center"><img src="docs/screenshots/v26/naiwa-wave-a3.jpg" width="260" alt="A3 门前打个招呼"><br><sub>A3 门前打个招呼</sub></td>
-<td align="center"><img src="docs/screenshots/v26/chase-sunset.jpg" width="260" alt="晚霞里被保安追"><br><sub>晚霞里被保安追</sub></td>
-</tr>
-</table>
-
 <p align="center"><img src="docs/screenshots/v26/naiwa-air.jpg" width="880" alt="奶娃航空飞过宿舍楼"><br><sub>奶娃航空飞过宿舍楼</sub></p>
 
 ## 🎮 能玩什么
 
 <table>
 <tr>
-<td align="center"><img src="docs/screenshots/v26/rain-drift.jpg" width="260" alt="雨夜漂移"><br><sub>雨夜漂移</sub></td>
 <td align="center"><img src="docs/screenshots/v26/hole.jpg" width="260" alt="黑洞吞掉校园"><br><sub>黑洞吞掉校园</sub></td>
 <td align="center"><img src="docs/screenshots/v26/bell-night.jpg" width="260" alt="Bell 街夜里飙车"><br><sub>Bell 街夜里飙车</sub></td>
 </tr>
@@ -45,7 +36,7 @@
 <details>
 <summary><b>⌨️ 操作</b></summary>
 
-**电脑**：WASD 走路和开车 · Shift 跑 / 氮气 · 空格 跳 / 漂移 · F 上下车、互动 · E 水枪 · M 电台 · G 车行 · C 衣橱 · Z / V 表情和喊话 · P 暂停。拖动鼠标转视角。
+**电脑**：WASD 走路和开车 · Shift 跑 / 氮气 · 空格 跳 / 漂移 · F 上下车、互动 · E 水枪 · M 地图 · G 车行 · C 衣橱 · Z / V 表情和喊话 · P 暂停。拖动鼠标转视角。
 
 **手机**：左下摇杆移动，右下按钮做动作，拖动屏幕转视角。**横屏玩视野更大**；iPhone 在 Safari 里「添加到主屏幕」后打开就是全屏。
 
@@ -77,5 +68,5 @@ python -m http.server 8000
 - 「奶娃」形象致敬原作者，游戏里的模型是用代码拼出来的低多边形二创，不是原作素材。本项目是非商业的粉丝作品，原作者如有异议请开 issue，我们会撤下。
 - 奶娃的笑声剪自 B 站视频[《奶龙捧腹大笑原版》](https://www.bilibili.com/video/BV1auFZzaE4W/)（UP 主：坦克兵三哥小号）开头约 3 秒，仅作非商业二创使用，原作者如有异议请开 issue，我们会立即撤下。
 - 车载电台的音乐是游戏在浏览器里现场合成的，不是别人的歌。
-- 车行里的车名、校外的店名（麦当当、星爸爸咖啡……）都是谐音化名，与任何真实品牌无关。
+- 车行里的车名、校外的店名大多是谐音化名（保时洁、麦当当、星爸爸咖啡……），也有一些用的是真名，比如 Perodua Myvi、IOI City Mall、KIPMALL、SUKI-YA。本项目与这些品牌都没有关系。
 - 校名、楼名仅用于还原校园，本项目与厦门大学马来西亚分校无官方关系。建筑外观根据公开照片和学校的 360° 全景简化，楼层数是估计。

@@ -4,7 +4,7 @@
 const gxRingGeo = new THREE.CylinderGeometry(6, 6, 3.4, 48, 1, true); gxRingGeo.translate(0, 1.7, 0);
 const gxGlow = (color, op) => new THREE.MeshBasicMaterial({color, transparent:true, opacity:op, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending});
 function gxMarker(color, s){
-  const g = new THREE.Group(), ring = new THREE.Mesh(gxRingGeo, gxGlow(color, .5)), beam = new THREE.Mesh(beamGeo, gxGlow(color, .22));
+  const g = new THREE.Group(), ring = new THREE.Mesh(gxRingGeo, glowNear(gxGlow(color, .5))), beam = new THREE.Mesh(beamGeo, glowNear(gxGlow(color, .22)));
   beam.scale.set(1.6, 1, 1.6); g.add(ring, beam); g.scale.setScalar(s || 1); g.visible = false; scene.add(g); g.userData.ring = ring; return g;
 }
 const gxPx = arr => arr.map(p => P(p[0], p[1]));

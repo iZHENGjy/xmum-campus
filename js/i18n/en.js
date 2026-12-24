@@ -13,7 +13,9 @@ XI18N.add({
 '换一个':'Shuffle',
 '随机换一个昵称':'Random nickname',
 '用 Google 登录':'Sign in with Google',
+'💻 用电脑打开游玩效果更佳：画面更大，键盘操作更顺手，还能开高清画质':'💻 Best played on a computer: a bigger view, keyboard controls and HD graphics',
 '选一种玩法':'Pick a mode',
+'更多':'More', '小游戏 · 排行榜 · 衣橱 · 画质 · English':'Mini-games · Rankings · Wardrobe · Graphics · 中文',
 '开车 · 奶娃':'Drive · Naiwa',
 '偷车、送外卖、甩掉保安、漂移攒特技分':'Deliveries, car thefts, chases and drifts',
 '黑洞 · 吞校园':'Black Hole',
@@ -862,6 +864,13 @@ XI18N.add({
 '换回了：':'Switched back: ', '装上了：':'Fitted: ', '已存档，下次叫车也是这样':'Saved; it stays this way when you call the car', '下单了：':'Ordered: ',
 '新手首单，30 秒就好，先在这儿看着它完工':'First order: just 30 seconds. Watch it finish here', '{0}要 {1}。车照样能开，完工后会提醒你回车行提车':'{0} takes {1}. Keep driving; you\'ll be reminded to collect it at Motors',
 '先去车行买辆车':'Buy a car at Motors first', '改装只给你自己的车，最便宜的 Myvi 只要 RM 60':'Mods are for your own cars; the cheapest Myvi is just RM 60',
+'背包里的零件能抵':'Parts in your bag cover','看看':'View','收起':'Hide','基础升级 · 你所有的车都有效':'Basic upgrades · for every car you own','买下装上':'Buy and fit',
+'零件 · 买改装时自动抵钱':'Parts · taken off the price automatically','配方 · 有了以后，对应的改装金币价打八折':'Recipes · 20% off the matching mods','每个抵 RM {0}':'RM {0} off each','背包':'Bag',
+'零件是玩出来的，没有的部分用钱补。装修房子也用得到':'You earn parts by playing; money covers what is missing. Furniture uses them too',
+'预览不要钱，买下马上装好，随时能换回来':'Previews are free. Buying fits it at once; switch back any time',
+'零件抵 RM {0}（{1}）':'Parts cover RM {0} ({1})','配方省 RM {0}':'Recipe saves RM {0}','花了 {0}，零件抵掉 RM {1}，开出去试试':'Paid {0}, parts covered RM {1}. Take it for a drive','花了 {0}，开出去试试':'Paid {0}. Take it for a drive',
+'你所有的车都换上了':'Fitted to every car you own','选好后点「买下装上」才算数':'Tap "Buy and fit" to keep it','第一次给车装上改装件':'Fit your first mod','装上一件顶级改装':'Fit a top-tier mod',
+'给车装上第一件改装':'Fit your first mod','装上一件稀有改装':'Fit a rare mod',
 '开张礼包':'Starter pack', '送你 轮毂坯件 ×3、赛车漆料 ×2、碳纤维板 ×1、霓虹灯管 ×1{0}':'Here\'s rim blanks ×3, racing paint ×2, carbon panel ×1, neon tube ×1{0}',
 '刚才只是预览，车还是原来的样子':'That was only a preview; the car is unchanged', '选好后点「下单施工」，完工回车行提车才装上':'Tap "Order" when ready; it\'s fitted when you collect it at Motors',
 '改装':'Mods', '调试':'Debug', '今天 {0} / {1}':'Today {0} / {1}', '· 冷却 {0} 秒':'· cooldown {0} s', '氮气加速，按住':'Nitrous, hold', '弹射起步！':'Launch!', '+{0} 秒':'+{0} s',
@@ -972,5 +981,7 @@ XI18N.add({
 '挤在一起的地方合成一个，右上角写着几个，点一下就列出来。':'Places that overlap merge into one pin with a count in the corner: tap it for the list.',
 '<b>金色圆环</b>是指南针正在指的地方，⭐ 是主线。左上角「图例 · 筛选」按类别开关：主线、外卖、玩法、吃喝商店、交通、校园和住处。':'The <b>gold ring</b> is where the compass points; ⭐ is the story. 「Key · filter」 at the top left turns kinds on and off: story, deliveries, play, food & shops, transport, campus & homes.',
 '住处':'Homes', '角头屋':'Corner unit', '原屋况':'As it was', '正对校门':'Faces the gate', '翻新过':'Renovated',
-'在教学楼、宿舍里面，小地图换成那层楼的平面图。小地图上的颜色：':'Inside classrooms and dorms the minimap shows that floor\'s plan. Minimap colours:'
+'在教学楼、宿舍里面，小地图换成那层楼的平面图。小地图上的颜色：':'Inside classrooms and dorms the minimap shows that floor\'s plan. Minimap colours:',
+/* ---------- driving effects (js/94-drive-feel.js) ---------- */
+'开车特效（镜头晃动、速度线）':'Driving effects (camera shake, speed lines)',
 });

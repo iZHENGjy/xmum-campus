@@ -1,5 +1,5 @@
 /* XMUM 校园漫游 · A 区台地：A1–A5 坐在一块高 6.5 m 的台地上（底下是地下停车场）。
-   前面：花岗岩大台阶和草坡落到长廊和大草坪；后面：缓坡一直落到环湖路，A5 后面切进坡里的是停车场入口；西头是挡土墙，东头是草坡加一段台阶。
+   前面照学校 360° 航拍全景还原：每栋楼前一片浅色花岗岩缓坡广场，落到一条弧形的浅色长廊（两边是圆头棕榈），过一条草带，再顺着弧形看台走下大草坪；后面：缓坡一直落到环湖路，A5 后面切进坡里的是停车场入口；西头是挡土墙，东头是草坡加一段台阶。
    这个文件在 js/10-world.js 之前加载，只放形状和高度（azY），路、长廊和湖边的线也在这里定，10-world 直接用。
    画台地、台阶、挡土墙、楼底座、连廊、亭子，把楼抬上去，都在 azBuild() 里，由 js/42-gate.js 在树和小物件摆完以后调用。 */
 'use strict';
@@ -7,19 +7,30 @@ const PX = (x, z) => [x / SC + CX, z / SC + CY];   /* metres -> map pixels (the 
 /* the campus axis, in map pixels: through the middle of A3 (and its grand stair), the Tan Kah Kee statue, the main gate and the name stone (GX in js/10-world.js).
    AXIS_WAS_PX: where it used to run, 15 m east of A3's middle; a few stand-ins stay there while the trees are scattered, so they land where they did. */
 const AXIS_PX = 1155, AXIS_WAS_PX = 1180;
+const STATUE_Z = 209;   /* the statue stands at the south end of the lawn, just inside the gate (as on the real campus) */
 const AZ = (() => {
   const H = 6.5, SD = 17, FB = 28;
+  /* the front, seen from the south: the bank drops from the top (H) to the promenade's level (H1); the promenade follows a parabola (radius about 400 m, open to the
+     lawn) with its lowest point on the axis; past a strip of lawn the stands step down from H1 to the big lawn. d = distance south of the promenade's centre line,
+     u = x of the nearest point on it. West of FU0 and east of FU1 the promenade ramps down to ground level (0 at FZ0 / FZ1). */
+  const H1 = 2.6, AX = 105, PZ0 = 153.5, PK = .00125, PW = 6, ST0 = 12, ST1 = 22, FU0 = -40, FZ0 = -62, FU1 = 260, FZ1 = 300;
+  const arcZ = u => PZ0 + PK * (u - AX) * (u - AX);
+  const arcUV = (x, z) => { let u = x; for (let k = 0; k < 3; k++){ const s = 2 * PK * (u - AX), f = (x - u) + (z - arcZ(u)) * s; u += f / (1 + s * s - (z - arcZ(u)) * 2 * PK); } const s = 2 * PK * (u - AX), l = Math.sqrt(1 + s * s); return [u, ((x - u) * -s + (z - arcZ(u))) / l]; };
+  const arcP = (u, d) => { const s = 2 * PK * (u - AX), l = Math.sqrt(1 + s * s); return [u - s / l * d, arcZ(u) + d / l]; };
+  const level = u => H1 * Math.max(0, Math.min(1, u < AX ? (u - FZ0) / (FU0 - FZ0) : (FZ1 - u) / (FZ1 - FU1)));   /* height of the promenade at u */
   /* TL: top edge of the front bank, west -> east, a few metres in front of each block's porch (one straight piece per block, so its stair is straight).
      BL: where the back slope starts; it runs through the blocks (their podiums show at the back), far enough from the lake ring road for a slope of about 1 in 4. */
-  const TL = [[-65, 163.5], [-9.1, 145.4], [-3.3, 137.2], [56.1, 128.8], [60, 130], [150, 130], [153, 121], [225, 121], [232.3, 121.3], [298.2, 124.8], [324, 126.2]];
+  const TL = [[-65, 163.5], [-9.1, 145.4], [-3.3, 137.2], [56.1, 128.8], [60, 130], [150, 130], [153.9, 128.4], [215.5, 141.9], [219, 143], [285, 167.8], [324, 167.8]];
+  /* where that edge ran while the trees were scattered (A4 and A5 stood too far back and faced straight south): only the old promenade is still taken from it */
+  const TLW = [[-65, 163.5], [-9.1, 145.4], [-3.3, 137.2], [56.1, 128.8], [60, 130], [150, 130], [153, 121], [225, 121], [232.3, 121.3], [298.2, 124.8], [324, 126.2]];
   const BL = [[-83, 107.5], [-27, 90], [-10, 86], [47, 74], [63, 44.5], [112, 44.5], [147, 57], [156, 66], [222, 66], [232, 62], [302, 72], [324, 72]];
   /* the top: TL, the east wall, BL backwards, the west wall (along A1's west face, beside the auditorium) */
   const R = TL.concat(BL.slice().reverse());
   /* the east side is a grass slope like the front bank (same run, SD), with a flight of steps in the middle (it used to be a sheer wall with the garage
      cut into it). E: its top edge, north to south. The garage is now a sunken drive cut into the back slope behind A5, opening onto the lake ring road */
-  const E = [[324, 72], [324, 126.2]];
+  const E = [[324, 72], [324, 167.8]];
   const NOTCH = {x0:259, x1:271, z0:40, z1:54};   /* the garage cut: mouth at z0 (north, the ring road), the portal at z1 */
-  const BOX = {x0:-100, x1:324 + FB + 2, z0:14, z1:182};   /* east: room for the back slope as it rounds the north-east corner (FB > SD) */
+  const BOX = {x0:-100, x1:324 + FB + 2, z0:14, z1:216};   /* east: room for the back slope as it rounds the north-east corner (FB > SD) */
   const near = (x, z, L) => {
     let best = 1e9, bi = 0, bt = 0;
     for (let i = 0; i < L.length - 1; i++){
@@ -40,7 +51,16 @@ const AZ = (() => {
     if (inNotch(x, z)) return 0;
     if (inPoly(x, z, R)) return H;
     let y = 0;
-    const f = near(x, z, TL); if (!f.past && f.d < SD) y = H * (1 - f.d / SD);
+    const f = near(x, z, TL);
+    if (z > 120){
+      const [u, d] = arcUV(x, z), lv = level(u);
+      if (lv > 0 && d < ST1){
+        const k = lv / H1, a = PW + (ST0 - PW) * k;   /* where the promenade ramps down, the slope below it moves in with it */
+        y = d <= -14 ? lv : d < a ? lv : lv * Math.max(0, 1 - (d - a) / (ST1 - ST0));
+        if (f.past) y *= Math.max(0, Math.min(1, 1 + (d + PW + 1) / 7));   /* beside the podium's west wall: down again north of the promenade */
+      }
+      if (!f.past && f.d < SD) y = Math.max(y, lv + (H - lv) * (1 - f.d / SD));
+    }
     const b = near(x, z, BL); if ((!b.past || b.east) && b.d < FB) y = Math.max(y, H * fall(b.d / FB));
     const e = eastD(x, z); if (e < SD) y = Math.max(y, H * (1 - e / SD));
     return y;
@@ -50,6 +70,7 @@ const AZ = (() => {
     if (x < BOX.x0 || x > BOX.x1 || z < BOX.z0 || z > BOX.z1 || inNotch(x, z)) return '';
     if (inPoly(x, z, R)) return 'top';
     const f = near(x, z, TL); if (!f.past && f.d < SD) return 'bank';
+    if (z > 120){ const [u, d] = arcUV(x, z); if (level(u) > 0 && d > -PW - 14 && d < ST1 + 1) return 'front'; }   /* promenade, lawn strip, stands */
     if (eastD(x, z) < SD) return 'bank';
     const b = near(x, z, BL); if ((!b.past || b.east) && b.d < FB) return 'back';
     return '';
@@ -58,7 +79,7 @@ const AZ = (() => {
   const segN = (L, i, south) => { const a = L[i], b = L[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l; return south ? [-tz, tx, tx, tz] : [tz, -tx, tx, tz]; };
   /* the promenade along the foot of the bank: TL pushed out by the bank and half the road, joined to the old ends */
   /* sampled every 4 m, smoothed round the steps between blocks, and pushed back out wherever smoothing took it onto the bank (its edge never climbs the slope) */
-  const D = SD + 6.3, prom = [];
+  const D = SD + 6.3, promWas = (() => { const TL = TLW, prom = [];
   for (let i = 0; i < TL.length - 1; i++){
     const a = TL[i], b = TL[i + 1], n = segN(TL, i, true), l = Math.hypot(b[0] - a[0], b[1] - a[1]);
     for (let s = 0; s < l - .5 || (i === TL.length - 2 && s <= l); s += Math.min(4, Math.max(.5, l))){ const t = Math.min(1, s / l); prom.push([a[0] + (b[0] - a[0]) * t + n[0] * D, a[1] + (b[1] - a[1]) * t + n[1] * D]); if (t >= 1) break; }
@@ -70,49 +91,59 @@ const AZ = (() => {
   } };
   for (let it = 0; it < 4; it++){ for (let i = 1; i < prom.length - 1; i++) prom[i] = [(prom[i - 1][0] + prom[i][0] * 2 + prom[i + 1][0]) / 4, (prom[i - 1][1] + prom[i][1] * 2 + prom[i + 1][1]) / 4]; push(); }
   for (let i = prom.length - 1; i > 0; i--) if (Math.hypot(prom[i][0] - prom[i - 1][0], prom[i][1] - prom[i - 1][1]) < 2) prom.splice(i, 1);
-  prom.unshift([-132, 168.6]); prom.push([360, 153.6]);
-  const promZ = x => { for (let i = 0; i < prom.length - 1; i++){ const a = prom[i], b = prom[i + 1]; if (x >= a[0] && x <= b[0]) return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0] || 1); } return prom[prom.length - 1][1]; };
+  prom.unshift([-132, 168.6]); prom.push([360, 153.6]); return prom; })();
+  /* the promenade as it is: the arc, joined to the old ends in front of the auditorium and at the east road */
+  const prom = [[-132, 168.6], [-96, 181], [-76, 186], [-60, 186.4]];
+  for (let u = -44; u <= 262; u += 6) prom.push([u, arcZ(u)]);
+  prom.push([276, 189.4], [296, 193.6], [324, 196], [360, 197]);
+  const lineZ = (prom, x) => { for (let i = 0; i < prom.length - 1; i++){ const a = prom[i], b = prom[i + 1]; if (x >= a[0] && x <= b[0]) return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0] || 1); } return prom[prom.length - 1][1]; }, promZ = x => lineZ(prom, x), promWasZ = x => lineZ(promWas, x);
   /* the wall at the west end, as a polyline with the side the ground is on (bank cut, A1's west face, back cut). The east end is a slope now */
   const nT0 = segN(TL, 0, true), nB0 = segN(BL, 0, false);
   const WALLS = [
     {pts:[[TL[0][0] + nT0[0] * SD, TL[0][1] + nT0[1] * SD], TL[0], BL[0], [BL[0][0] + nB0[0] * FB, BL[0][1] + nB0[1] * FB]], inside:1}
   ];
   /* one flight of steps per block, centred on its porch; A3's is the grand one */
-  const FLIGHTS = [[0, .5, 16], [2, .5, 16], [4, .5, 46], [6, .5, 16], [8, .5, 16]].map(([i, t, W]) => {
+  const FLIGHTS = [[0, .5, 20], [2, .5, 20], [4, .5, 46], [6, .5, 20], [8, .452, 20]].map(([i, t, W]) => {
     const a = TL[i], b = TL[i + 1], n = segN(TL, i, true);
-    return {x:a[0] + (b[0] - a[0]) * t, z:a[1] + (b[1] - a[1]) * t, nx:n[0], nz:n[1], tx:n[2], tz:n[3], W, grand:W > 30};
+    return {x:a[0] + (b[0] - a[0]) * t, z:a[1] + (b[1] - a[1]) * t, nx:n[0], nz:n[1], tx:n[2], tz:n[3], W, grand:W > 30, foot:H1, n:13};
   });
   /* A3's grand stair: centred on the block, not on the middle of its piece of TL */
   FLIGHTS[2].x = 105;
   /* and one down the east slope, where the garage used to be (facing east: normal +x, along the edge toward -z) */
-  FLIGHTS.push({x:E[0][0], z:100, nx:1, nz:0, tx:0, tz:-1, W:12, grand:false});
+  FLIGHTS.push({x:E[0][0], z:100, nx:1, nz:0, tx:0, tz:-1, W:12, grand:false, foot:0, n:26});
   /* the lake ring road (环湖路), clockwise from the east road: along the south shore behind the A row, past the bridge head, round the west end of the
      north lake outside 音乐岛, up to the road along the north shore (which, with the east road, closes the ring) */
   const RING = [[360, 38], [340, 40], [300, 40], [262, 34], [240, 30], [205, 35], [186, 34], [160, 26], [132, 17], [110, 4], [100, -18], [96, -34], [86, -46], [60, -50], [35, -52], [10, -58], [-8, -72], [-14, -92], [-14, -110]];
+  /* red-brick paths up between A3 and its neighbours: from the promenade over the bank, past the blocks, down the back slope */
+  const PATHS = [[[48.5, 151], [49.5, 134], [57.4, 120], [57.4, 60], [54, 26]], [[153.4, 151], [153.4, 60], [150, 27]]];
   const CORR = {x:105, z0:44.6, z1:10.5, w:5.2};   /* the one covered walk: from the back of A3 down the slope to the ring road, toward the bridge */
-  return {H, SD, FB, TL, BL, R, E, NOTCH, BOX, raw, part, near, prom, promZ, WALLS, FLIGHTS, RING, CORR, flat:false, built:false, lifted:[], roads:[], meshes:[], cols:[], cheeks:[]};
+  return {H, SD, FB, TL, BL, R, E, NOTCH, BOX, raw, part, near, prom, promZ, WALLS, FLIGHTS, RING, CORR, H1, PW, ST0, ST1, FU0, FU1, promWas, promWasZ, arcZ, arcUV, arcP, level, flat:false, built:false, PATHS, lifted:[], roads:[], meshes:[], cols:[], cheeks:[]};
 })();
 /* ground height of the A zone at (x, z); 0 elsewhere, and 0 everywhere in black-hole mode (the campus is flat there) */
 function azY(x, z){ return AZ.flat ? 0 : AZ.raw(x, z); }
 /* map-pixel lines the world uses (js/10-world.js): the promenade, the ring road, the old back road rerouted to it, the side road beside A5, the covered walk's floor */
 const AZ_PX = {
   prom:AZ.prom.map(([x, z]) => PX(x, z)),
+  promWas:AZ.promWas.map(([x, z]) => PX(x, z)),   /* where it ran while the scenery was scattered */
   ring:AZ.RING.map(([x, z]) => PX(x, z)),
   back:[[700, 620], [860, 560], [1000, 520], [1072, 477], [1147, 454], [1163, 450.7]],
   diag:[[580, 370], [640, 440], [760, 470], [900, 460], [1000, 470], [1072, 477]],
-  side:[[307, 119], [307, 74], [303, 52], [300, 40]].map(([x, z]) => PX(x, z)),
+  sideWas:[[307, 119], [307, 74], [303, 52], [300, 40]].map(([x, z]) => PX(x, z)),
+  side:[[309, 146], [307, 74], [303, 52], [300, 40]].map(([x, z]) => PX(x, z)),
   garage:[[(AZ.NOTCH.x0 + AZ.NOTCH.x1) / 2, 34.5], [(AZ.NOTCH.x0 + AZ.NOTCH.x1) / 2, AZ.NOTCH.z0 + 1]].map(([x, z]) => PX(x, z)),   /* from the ring road into the cut */
   corr:[[AZ.CORR.x, AZ.CORR.z0 - .4], [AZ.CORR.x, 4]].map(([x, z]) => PX(x, z)),
   bridge:PX(96.5, -38),   /* where the path to the bridge leaves the ring road */
   axisEnd:PX(GX_AZ(), AZ.promZ(GX_AZ()) + 2.5)   /* the axis road stops at the promenade (its round end stays off the bank) */
 };
+const AZ_AX = GX_AZ();
 function GX_AZ(){ return (AXIS_PX - CX) * SC; }   /* the gate axis (GX in js/10-world.js, which is defined later) */
 
 /* things standing where the ground is now a stair, a bank or a wall (trees, lamps, benches): cleared with the gate's set on the first frame (js/42-gate.js) */
 function azClears(kind, x, z){
   const p = AZ.part(x, z);
-  if (p === 'bank') return true;
-  if (p === 'top' && kind === 'tree' && (AZ.near(x, z, AZ.TL).d < 14 || AZ.near(x, z, AZ.E).d < 6)) return true;   /* keep the heads of the stairs clear */
+  if (p === 'bank' || p === 'front') return true;
+  if (kind === 'tree' && z > 160 && z < (Math.abs(x - GX) < 14 ? 197 : 206) && x > -30 && x < 250) return true;   /* the big lawn is open on both sides of the twin paths */
+  if (p === 'top' && kind !== 'bench' && (AZ.near(x, z, AZ.TL).d < 14 || AZ.near(x, z, AZ.E).d < 6)) return true;   /* keep the heads of the stairs clear */
   for (const w of AZ.WALLS) for (let i = 0; i < w.pts.length - 1; i++) if (segDist(x, z, w.pts[i], w.pts[i + 1]) < 3.2) return true;
   const N = AZ.NOTCH; if (x > N.x0 - 3 && x < N.x1 + 3 && z > 32 && z < N.z1 + 3) return true;   /* the garage cut and its drive from the ring road */
   const C = AZ.CORR; if (Math.abs(x - C.x) < C.w / 2 + 1.5 && z < C.z0 + 1 && z > C.z1 - 1) return true;
@@ -127,44 +158,44 @@ const AZ_PAVS = [[316, 29, '湖边亭', '芙蓉湖南岸、A5 后面的小亭子
 function azBuild(){
   if (AZ.built) return; AZ.built = true;
   const {H, SD, FB, TL, R, NOTCH, FLIGHTS, WALLS} = AZ;
-  /* ---- the ground: one vertex-coloured mesh on a 2 m grid (paving on top, grass on the slopes), with a hole over the garage bay ---- */
+  /* ---- the ground: one vertex-coloured mesh on a 2 m grid (grass; everything paved is laid over it), with a hole over the garage bay ---- */
   /* the blocks standing on the top hide the ground under them: those cells are left out (a box per block, shrunk a little) */
+  /* the stands: u ranges of the four blocks of seats, and the stairs between them (one in line with each block's plaza, the wide one on the axis) */
+  const ST = {u0:-39, u1:258, n:8, ax:9, st:[-29, 29.7, 179.7, 240.6], sw:1.7};
+  const onStands = (x, z) => { if (z < 140) return false; const [u, d] = AZ.arcUV(x, z); return u > ST.u0 - .5 && u < ST.u1 + .5 && d > AZ.ST0 - 1 && d < AZ.ST1 + 1; };
+  const inStands = (x, z) => { if (z < 140) return false; const [u, d] = AZ.arcUV(x, z); return u > ST.u0 && u < ST.u1 && d > AZ.ST0 + .2 && d < AZ.ST1 - .2; };   /* well under the tiers there: it must not show between them */
+  const onProm = (x, z) => { if (z < 140) return false; const [u, d] = AZ.arcUV(x, z); return u > AZ.FU0 && u < AZ.FU1 && Math.abs(d) < AZ.PW - .3; };
   const under = [];
   for (const st of structures) if (st.groups.some(g => AZ.raw(g.position.x, g.position.z) >= H - .01)) for (const c of st.cols) if (!c.t && !c.dead && c.hx > 6) under.push(c);
   const hidden = (x, z) => under.some(c => { const dx = x - c.cx, dz = z - c.cz; return Math.abs(dx * c.c - dz * c.s) < c.hx - 1.2 && Math.abs(dx * c.s + dz * c.c) < c.hz - 1.2; });
+  /* the top is lawn, except round the blocks and in front of them, where the granite runs from the porch to the head of the stairs */
+  const AB = structures.filter(st => /^A[1-5]/.test(st.info && st.info.name || '')).map(st => { const g = st.groups[0]; return {x:g.position.x, z:g.position.z, c:Math.cos(g.rotation.y), s:Math.sin(g.rotation.y), hw:st.info.wd > 60 ? 42 : 28, hd:st.info.wd > 60 ? 34.5 : 28, porch:st.info.wd > 60 ? 9 : 4, W:st.info.wd > 60 ? 46 : 20}; });
   { const C = XQ.tier ? 2 : 3, x0 = AZ.BOX.x0, z0 = AZ.BOX.z0, nx = Math.ceil((AZ.BOX.x1 - x0) / C) + 1, nz = Math.ceil((AZ.BOX.z1 - z0) / C) + 1;   /* 3 m cells on 流畅 */
-    const Y = new Float32Array(nx * nz), T = new Uint8Array(nx * nz);
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++){ const x = x0 + i * C, z = z0 + j * C, k = j * nx + i; Y[k] = AZ.raw(x, z); T[k] = inPoly(x, z, R) ? 1 : 0; }
-    const pos = [], col = [], idx = [], map = new Int32Array(nx * nz).fill(-1), cPave = new THREE.Color('#a39b8b'), cPave2 = new THREE.Color('#968e7e'), cGrass = new THREE.Color('#4c7334'), cGrass2 = new THREE.Color('#567d3a'), c = new THREE.Color();
+    const Y = new Float32Array(nx * nz);
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++){ const x = x0 + i * C, z = z0 + j * C, k = j * nx + i; Y[k] = AZ.raw(x, z); }
+    const pos = [], col = [], idx = [], map = new Int32Array(nx * nz).fill(-1), cGrass = new THREE.Color('#4c7334'), cGrass2 = new THREE.Color('#567d3a'), c = new THREE.Color();
     const N = NOTCH, hole = (x, z) => x > N.x0 && x < N.x1 && z > N.z0 && z < N.z1;   /* the garage cut */
     const v = k => {
       if (map[k] >= 0) return map[k];
       const i = k % nx, j = (k - i) / nx, x = x0 + i * C, z = z0 + j * C;
-      map[k] = pos.length / 3; pos.push(x, Y[k] + .03, z);
-      if (T[k]) c.copy(cPave).lerp(cPave2, hash2(i * 3 + 1, j * 7 + 2) * .8); else c.copy(cGrass).lerp(cGrass2, vnoise(x / 9, z / 9));
+      /* under a flight of steps the slope lies a little lower: it used to touch every inner corner and showed as a strip of grass on each step */
+      const stair = FLIGHTS.some(f => { const u = (x - f.x) * f.tx + (z - f.z) * f.tz, s = (x - f.x) * f.nx + (z - f.z) * f.nz; return Math.abs(u) < f.W / 2 + .45 && s > -.1 && s < SD + .1; }) || onStands(x, z);
+      map[k] = pos.length / 3; pos.push(x, Y[k] + (inStands(x, z) ? -.42 : stair ? -.09 : onProm(x, z) ? -.08 : .03), z);
+      c.copy(cGrass).lerp(cGrass2, vnoise(x / 9, z / 9));
       col.push(c.r, c.g, c.b); return map[k];
     };
-    const idxP = [];   /* cells paved all round go to their own mesh, which carries the paving pattern */
     for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++){
       const a = j * nx + i, b = a + 1, cc = a + nx, d = cc + 1;
       if (Y[a] < .02 && Y[b] < .02 && Y[cc] < .02 && Y[d] < .02) continue;
       const xm = x0 + (i + .5) * C, zm = z0 + (j + .5) * C;
       const hc = C / 2; if (hole(xm - hc, zm - hc) || hole(xm + hc, zm - hc) || hole(xm - hc, zm + hc) || hole(xm + hc, zm + hc)) continue;
       if (hidden(xm - C / 2, zm - C / 2) && hidden(xm + C / 2, zm - C / 2) && hidden(xm - C / 2, zm + C / 2) && hidden(xm + C / 2, zm + C / 2)) continue;
-      (T[a] && T[b] && T[cc] && T[d] ? idxP : idx).push(v(a), v(cc), v(b), v(b), v(cc), v(d));
+      /* a cell across the west wall would hang a grass ramp outside it (the wall's top covers the gap) */
+      if (Math.max(Y[a], Y[b], Y[cc], Y[d]) - Math.min(Y[a], Y[b], Y[cc], Y[d]) > 1.6 && WALLS.some(w => w.pts.some((p, i) => i < w.pts.length - 1 && segDist(xm, zm, p, w.pts[i + 1]) < C))) continue;
+      idx.push(v(a), v(cc), v(b), v(b), v(cc), v(d));
     }
-    const uv = new Float32Array(pos.length / 3 * 2); for (let k = 0; k < uv.length / 2; k++){ uv[k * 2] = pos[k * 3] / 6; uv[k * 2 + 1] = pos[k * 3 + 2] / 6; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx.concat(idxP)); g.computeVertexNormals();
-    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    const gP = new THREE.BufferGeometry(); for (const k of ['position', 'color', 'normal', 'uv']) gP.setAttribute(k, g.attributes[k]); gP.setIndex(idxP); g.setIndex(idx);
-    /* the paving on top: granite slabs 0.75 m square in rows, each its own shade, fine joints (the texture is 6 m; mipmaps fade the joints out with distance) */
-    const pc = document.createElement('canvas'); pc.width = pc.height = 256; const pg = pc.getContext('2d'), pr = mkRng(6507), S8 = 256 / 8;
-    pg.fillStyle = '#bdb7ac'; pg.fillRect(0, 0, 256, 256);
-    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++){ const l = 245 + (pr() * 11) | 0; pg.fillStyle = `rgb(${l},${l - 2},${l - 6})`; pg.fillRect(c * S8 + 1, r * S8 + 1, S8 - 2, S8 - 2); }
-    pg.fillStyle = 'rgba(150,142,128,.55)'; for (const k of [0, 4]){ pg.fillRect(0, k * S8, 256, 2); pg.fillRect(k * S8, 0, 2, 256); }   /* a heavier joint every 3 m */
-    const pt = new THREE.CanvasTexture(pc); pt.wrapS = pt.wrapT = THREE.RepeatWrapping; pt.anisotropy = ANISO;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
     const m = new THREE.Mesh(g, regWet(M('#ffffff', {vertexColors:true, roughness:.92}), .55)); m.receiveShadow = true; scene.add(m); AZ.meshes.push(m);
-    const mp = new THREE.Mesh(gP, regWet(M('#ffffff', {vertexColors:true, map:pt, roughness:.88}), .5)); mp.receiveShadow = true; scene.add(mp); AZ.meshes.push(mp);
   }
   /* q: a quad turned to face `dir` (whatever order its corners come in) */
   const P2 = [], lamps = [], q = (a, b, c, e, col, dir) => {
@@ -172,46 +203,105 @@ function azBuild(){
     const d = (uy * vz - uz * vy) * dir[0] + (uz * vx - ux * vz) * dir[1] + (ux * vy - uy * vx) * dir[2];
     P2.push(d >= 0 ? quadGeo(a, b, c, e, col) : quadGeo(e, c, b, a, col));
   }, UPV = [0, 1, 0], DNV = [0, -1, 0];
-  /* ---- the flights: light treads, darker risers, so the steps read from across the lawn; granite cheek walls; A3's has a dark runner and lantern piers ---- */
+  /* ---- the flights: light treads, slightly darker risers, low granite kerbs; A3's has lantern piers at its foot ---- */
   for (const f of FLIGHTS){
-    const n = 26, run = SD / n, rise = H / n, W2 = f.W / 2;
+    const n = f.n, F = f.foot, RH = H - F, run = SD / n, rise = RH / n, W2 = f.W / 2, plaza = F > 0;
     const at = (u, s, y) => [f.x + f.tx * u + f.nx * s, y, f.z + f.tz * u + f.nz * s];
-    const bands = f.grand ? [[-W2, -2.6, 0], [-2.6, 2.6, 1], [2.6, W2, 0]] : [[-W2, W2, 0]];
+    /* the plazas in front of the blocks: pale granite with dark lines running down them every few metres, as in the aerial photographs */
+    const bands = [], LN = .16;
+    if (plaza){ const m = Math.round(f.W / 2.9), w = f.W / m; for (let k = 0; k < m; k++){ const u0 = -W2 + k * w; bands.push([u0, u0 + w - (k < m - 1 ? LN : 0), 0]); if (k < m - 1) bands.push([u0 + w - LN, u0 + w, 1]); } } else bands.push([-W2, W2, 0]);
     for (let k = 0; k < n; k++){
-      const s0 = SD - (k + 1) * run, s1 = SD - k * run, y0 = k * rise, y1 = (k + 1) * rise;
+      const s0 = SD - (k + 1) * run, s1 = SD - k * run, y0 = F + k * rise, y1 = F + (k + 1) * rise;
       for (const [u0, u1, dark] of bands){
-        const tread = dark ? '#5b5650' : k % 2 ? '#cfc8b9' : '#c6bfaf', riser = dark ? '#3c3935' : '#8b8478';
+        const tread = dark ? '#8f8b84' : k % 2 ? '#d2cec5' : '#cecac0', riser = dark ? '#8a867f' : plaza ? '#e6e2d8' : '#b9b4aa';
         q(at(u0, s0, y1), at(u1, s0, y1), at(u1, s1, y1), at(u0, s1, y1), tread, UPV);
         q(at(u0, s1, y1), at(u1, s1, y1), at(u1, s1, y0), at(u0, s1, y0), riser, [f.nx, 0, f.nz]);
       }
     }
+    /* the same lines run on across the top to the porch */
+    if (plaza) for (const [u0, u1, dark] of bands) if (dark) q(at(u0, -(f.grand ? 12 : 9.5), H + .07), at(u1, -(f.grand ? 12 : 9.5), H + .07), at(u1, 0, H + .07), at(u0, 0, H + .07), '#7d7a74', UPV);
+    /* and the last strip of slabs before the edge (the ones laid from the block stop at the last whole slab) */
+    if (plaza) q(at(-W2, -2.6, H + .064), at(W2, -2.6, H + .064), at(W2, 0, H + .064), at(-W2, 0, H + .064), '#c9c5bb', UPV);
+    const CH = plaza ? .3 : .55;   /* cheek walls: a low kerb beside the plazas */
     for (const sg of [-1, 1]){
-      const u = sg * (W2 + .45), wa = u - .45, wb = u + .45, top = s => H * (1 - s / SD) + .55;
-      for (const [s0, s1] of [[-.6, SD + .3]]){
-        const A0 = at(wa, s0, Math.min(H + .55, top(s0))), B0 = at(wb, s0, Math.min(H + .55, top(s0))), A1 = at(wa, s1, top(s1)), B1 = at(wb, s1, top(s1));
-        q(A0, B0, B1, A1, '#b3ab9c', UPV);
-        for (const [ua, sd] of [[wa, -1], [wb, 1]]) q(at(ua, s0, -.2), at(ua, s1, -.2), at(ua, s1, top(s1)), at(ua, s0, Math.min(H + .55, top(s0))), '#9a9284', [f.tx * sd, 0, f.tz * sd]);
-        q(at(wa, s1, -.2), at(wb, s1, -.2), at(wb, s1, top(s1)), at(wa, s1, top(s1)), '#9a9284', [f.nx, 0, f.nz]);
+      const u = sg * (W2 + .45), wa = u - .45, wb = u + .45, top = s => Math.min(H, F + RH * (1 - s / SD)) + CH;
+      { const s0 = -.6, s1 = SD + .3, t0 = top(s0), t1 = top(s1), yb = F - .2;
+        const A0 = at(wa, s0, t0), B0 = at(wb, s0, t0), A1 = at(wa, s1, t1), B1 = at(wb, s1, t1);
+        q(A0, B0, B1, A1, '#bdb7ab', UPV);
+        for (const [ua, sd] of [[wa, -1], [wb, 1]]) q(at(ua, s0, yb), at(ua, s1, yb), at(ua, s1, t1), at(ua, s0, t0), '#9f998d', [f.tx * sd, 0, f.tz * sd]);
+        q(at(wa, s1, yb), at(wb, s1, yb), B1, A1, '#9f998d', [f.nx, 0, f.nz]);
       }
-      /* the cheek walls stand only ~.55 m above the steps and the bank either side, so you walk or drive over them (people kept running into them).
+      /* the cheek walls stand only a little above the steps and the bank either side, so you walk or drive over them (people kept running into them).
          Their box stays while the rest of the props are placed (a row of them skips it), then js/42-gate.js drops it on the first frame */
       const mid = at(u, SD / 2 - .15, 0); AZ.cheeks.push(addBox(mid[0], mid[2], .5, SD / 2 + .45, Math.atan2(-f.tz, f.tx)));
       if (f.grand){
         /* lantern pier: a moulded granite pier, an iron lantern with corner posts under a pyramid hood */
-        const pp = at(u, SD + 1.1, 0), X = pp[0], Z = pp[2];
+        const pp = at(u, SD + 1.1, 0), X = pp[0], Z = pp[2], L0 = P2.length;
         P2.push(geoTint(new THREE.BoxGeometry(1.9, .3, 1.9).translate(X, .15, Z), '#a39b8e'), geoTint(new THREE.BoxGeometry(1.45, 1.3, 1.45).translate(X, .95, Z), '#b9b1a2'),
           geoTint(new THREE.BoxGeometry(1.55, .1, 1.55).translate(X, 1.4, Z), '#a39b8e'), geoTint(new THREE.BoxGeometry(1.8, .2, 1.8).translate(X, 1.55, Z), '#d3ccbe'),
           geoTint(new THREE.BoxGeometry(.8, .12, .8).translate(X, 1.71, Z), '#2a2c30'), geoTint(new THREE.ConeGeometry(.64, .42, 4).rotateY(Math.PI / 4).translate(X, 2.73, Z).toNonIndexed(), '#2a2c30'),
           geoTint(new THREE.SphereGeometry(.08, 8, 6).translate(X, 2.98, Z).toNonIndexed(), '#c9982e'));
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) P2.push(geoTint(new THREE.BoxGeometry(.07, .78, .07).translate(X + sx * .3, 2.15, Z + sz * .3), '#2a2c30'));
-        lamps.push(new THREE.BoxGeometry(.54, .7, .54).translate(X, 2.13, Z));
-        gatePools.push([pp[0], .1, pp[2] + 1.5, 6]); AZ.cols.push(addBox(pp[0], pp[2], .9, .9, 0));
+        for (let k = L0; k < P2.length; k++) P2[k].translate(0, F, 0);
+        lamps.push(new THREE.BoxGeometry(.54, .7, .54).translate(X, 2.13 + F, Z));
+        gatePools.push([pp[0], .1 + F, pp[2] + 1.5, 6]); AZ.cols.push(addBox(pp[0], pp[2], .9, .9, 0));
       }
     }
   }
-  /* ---- a stone coping along the top of the bank (between the flights), and a low kerb along its foot; the east slope's top edge (E, run south to
-     north so it faces east) gets the same ---- */
-  for (const L of [TL, [AZ.E[1], AZ.E[0]]]) for (let i = 0; i < L.length - 1; i++){
+  /* ---- the front below the plazas (after the official aerial panorama): a red-brick path along the south edge of the promenade, a strip of lawn crossed by pale
+     walks, and the curved granite stands (eight long tiers) stepping down to the big lawn, with a stair in line with every block and a wide one on the axis ---- */
+  { const {arcP, arcZ, ST0, ST1, PW, H1} = AZ, N = ST.n, run = (ST1 - ST0) / N, rise = H1 / N, G1 = '#d3d0c8', G2 = '#c7c4bb', RS = '#87847d';
+    const pt = (u, d, y) => { const p = arcP(u, d); return [p[0], y, p[1]]; }, S = u => { const a = arcP(u, 0), b = arcP(u, 1); return [b[0] - a[0], 0, b[1] - a[1]]; };
+    /* a band between two distances from the promenade, laid at one height */
+    const band = (u0, u1, d0, d1, y, col, step) => { const m = Math.max(1, Math.ceil((u1 - u0) / (step || 4))); for (let k = 0; k < m; k++){ const a = u0 + (u1 - u0) * k / m, b = u0 + (u1 - u0) * (k + 1) / m; q(pt(a, d0, y), pt(b, d0, y), pt(b, d1, y), pt(a, d1, y), typeof col === 'function' ? col(k) : col, UPV); } };
+    const cuts = ST.st.map(u => [u - ST.sw, u + ST.sw]).concat([[AZ_AX - ST.ax, AZ_AX + ST.ax]]).sort((a, b) => a[0] - b[0]);
+    const runs = []; let u = ST.u0; for (const [a, b] of cuts){ runs.push([u, a]); u = b; } runs.push([u, ST.u1]);
+    for (const [a, b] of runs){
+      band(a, b, PW + .25, PW + 1.75, H1 + .07, k => k % 2 ? '#a9604a' : '#b0664f');                       /* red brick */
+      const m = Math.max(1, Math.round((b - a) / 3.6));
+      for (let k = 0; k < m; k++){ const ua = a + (b - a) * k / m, ub = a + (b - a) * (k + 1) / m;
+        for (let t = 0; t < N; t++){ const y = H1 - (t + .5) * rise, d0 = ST0 + t * run, d1 = d0 + run, c = (k + t) % 2 ? G1 : G2;
+          q(pt(ua, d0, y), pt(ub, d0, y), pt(ub, d1, y), pt(ua, d1, y), c, UPV);
+          q(pt(ua, d0, y + (t ? rise : rise / 2)), pt(ub, d0, y + (t ? rise : rise / 2)), pt(ub, d0, y), pt(ua, d0, y), RS, S(ua)); }
+        q(pt(ua, ST1, rise / 2), pt(ub, ST1, rise / 2), pt(ub, ST1, 0), pt(ua, ST1, 0), RS, S(ua));
+        band(ua, ub, ST0 - .5, ST0, H1 + .06, '#b9b5ab', 9); band(ua, ub, ST1, ST1 + 1.1, .06, '#b9b5ab', 9);
+      }
+      /* an end wall where the tiers stop at a stair or at the end of the stands */
+      for (const [ue, o] of [[a, 1], [b, -1]]){ const T0 = H1 + .32, T1 = .5, ui = ue + o * .55, dir = o > 0 ? -1 : 1, X = arcP(ue + 1, 15), X0 = arcP(ue, 15), out = [(X[0] - X0[0]) * dir, 0, (X[1] - X0[1]) * dir];
+        q(pt(ue, ST0 - .4, T0), pt(ui, ST0 - .4, T0), pt(ui, ST1 + .4, T1), pt(ue, ST1 + .4, T1), '#a59c90', UPV);
+        q(pt(ue, ST0 - .4, T0), pt(ue, ST1 + .4, T1), pt(ue, ST1 + .4, 0), pt(ue, ST0 - .4, H1 - .1), '#7c6f63', out);
+        q(pt(ui, ST0 - .4, T0), pt(ui, ST1 + .4, T1), pt(ui, ST1 + .4, 0), pt(ui, ST0 - .4, H1 - .1), '#7c6f63', out.map(v => -v));
+        q(pt(ue, ST1 + .4, T1), pt(ui, ST1 + .4, T1), pt(ui, ST1 + .4, 0), pt(ue, ST1 + .4, 0), '#7c6f63', S(ue)); }
+    }
+    /* the stairs: twice as many steps as tiers */
+    for (const [a, b] of cuts){
+      const wide = b - a > 8, n = N * 2, r2 = (ST1 - ST0) / n, h2 = H1 / n, cols = wide ? [[a, a + (b - a) * .3, 0], [a + (b - a) * .3, a + (b - a) * .3 + .2, 1], [a + (b - a) * .3 + .2, b - (b - a) * .3 - .2, 0], [b - (b - a) * .3 - .2, b - (b - a) * .3, 1], [b - (b - a) * .3, b, 0]] : [[a, b, 0]];
+      band(a, b, PW, ST0, H1 + .075, '#cdc9bf', 3); band(a, b, ST1, ST1 + 1.1, .065, '#cdc9bf', 3);
+      for (let t = 0; t < n; t++){ const y = H1 - (t + .5) * h2, d0 = ST0 + t * r2; for (const [ua, ub, dk] of cols){ q(pt(ua, d0, y), pt(ub, d0, y), pt(ub, d0 + r2, y), pt(ua, d0 + r2, y), dk ? '#77736c' : '#bdb9af', UPV); q(pt(ua, d0, y + (t ? h2 : h2 / 2)), pt(ub, d0, y + (t ? h2 : h2 / 2)), pt(ub, d0, y), pt(ua, d0, y), '#8f8b83', S(ua)); } }
+    }
+    /* the two narrow paths across the big lawn, from the axis stair to the gate, either side of the statue: pale slabs with dark joints */
+    const flat = [];
+    for (const s of [-1, 1]) for (let z = arcZ(AZ_AX) + ST1 + 1, k = 0; z < 213; z += 1.5, k++){ const x0 = AZ_AX + s * 4.4, x1 = AZ_AX + s * 7.4, z1 = Math.min(213.4, z + 1.36);
+      flat.push(quadGeo([x0, .06, z1], [x1, .06, z1], [x1, .06, z], [x0, .06, z], k % 2 ? '#cfcbc1' : '#c6c2b8')); }
+    { const fm = new THREE.Mesh(geoMerge(flat), regWet(flatMat('#ffffff', 7, {vertexColors:true, roughness:.88}), .4)); fm.receiveShadow = true; scene.add(fm); }
+    /* red-brick paths up between A3 and its neighbours, from the promenade to the road along the lake */
+    const drape = (line, w, col) => { let run = 0; for (let i = 0; i < line.length - 1; i++){ const [x0, z0] = line[i], [x1, z1] = line[i + 1], l = Math.hypot(x1 - x0, z1 - z0), nx = -(z1 - z0) / l, nz = (x1 - x0) / l, m = Math.ceil(l / 1.5);
+      for (let k = 0; k < m; k++) for (const [o0, o1, edge] of [[-w / 2 - .25, -w / 2, 1], [-w / 2, 0, 0], [0, w / 2, 0], [w / 2, w / 2 + .25, 1]]){ const P3 = (t, o) => { const x = x0 + (x1 - x0) * t + nx * o, z = z0 + (z1 - z0) * t + nz * o; return [x, AZ.raw(x, z) + .13, z]; };
+        q(P3(k / m, o0), P3(k / m, o1), P3((k + 1) / m, o1), P3((k + 1) / m, o0), edge ? '#c8c2b5' : col[(k + (o0 < 0 ? 1 : 0)) % 2], UPV); } } };
+    /* granite round every block (slabs of about 2 m, only where the ground is the level top), and from the porch to the head of the stairs */
+    const SL = ['#c9c5bb', '#c3bfb5', '#cdc9c0', '#bfbbb0'], slabs = (b, x0, x1, z0, z1, n) => { const nx = Math.max(1, Math.round((x1 - x0) / 2.2)), nz = Math.max(1, Math.round((z1 - z0) / 2.2)), W = (lx, lz) => [b.x + lx * b.c + lz * b.s, H + .05 + n * .005, b.z - lx * b.s + lz * b.c];
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++){ const xa = x0 + (x1 - x0) * i / nx, xb = x0 + (x1 - x0) * (i + 1) / nx, za = z0 + (z1 - z0) * j / nz, zb = z0 + (z1 - z0) * (j + 1) / nz, C4 = [W(xa, za), W(xb, za), W(xb, zb), W(xa, zb)];
+        if (C4.every(c => AZ.raw(c[0], c[2]) > H - .02)) q(...C4, SL[(hash2(i * 3 + 1, j * 7 + 2 + n) * 4) | 0], UPV); } };
+    for (const b of AB){ const e = 3.2; slabs(b, -b.hw - e, b.hw + e, b.hd - 5, b.hd + e, 0); for (const s of [-1, 1]) slabs(b, s > 0 ? b.hw - 3 : -b.hw - e, s > 0 ? b.hw + e : -b.hw + 3, -b.hd - e, b.hd - 5, 1); slabs(b, -b.W / 2, b.W / 2, b.hd + e, b.hd + e + 13, 2); }
+    /* the promenade: rows of pale slabs between two darker bands, following the arc (its ends, where it ramps down, stay the plain road strip) */
+    { const m = Math.round((AZ.FU1 - AZ.FU0) / 3), rows = [[-6, -5.4, 1], [-5.4, -2.7, 0], [-2.7, 0, 0], [0, 2.7, 0], [2.7, 5.4, 0], [5.4, 6, 1]];
+      for (let k = 0; k < m; k++){ const a = AZ.FU0 + (AZ.FU1 - AZ.FU0) * k / m, b = AZ.FU0 + (AZ.FU1 - AZ.FU0) * (k + 1) / m; rows.forEach(([d0, d1, dk], r) => q(pt(a, d0, H1 + .06), pt(b, d0, H1 + .06), pt(b, d1, H1 + .06), pt(a, d1, H1 + .06), dk ? '#a29d93' : SL[(hash2(k * 5 + r, r * 11 + 3) * 4) | 0], UPV)); } }
+    /* its ends, ramping down to the auditorium's forecourt and to the east road */
+    for (const L of [[[-67, 186.3], [-60, 186.2], [-52, 184.2], [-46, 182], [AZ.FU0, arcZ(AZ.FU0)]], [[AZ.FU1, arcZ(AZ.FU1)], [268, 186.7], [276, 189.4], [296, 193.6], [324, 196], [354.6, 196.8]]]) drape(L, 11.4, ['#c9c5bb', '#c2beb4']);
+    AZ.PATHS.forEach(l => drape(l, 4.6, ['#a9604a', '#a35b46']));
+  }
+  /* ---- a stone coping along the top edge of the east slope (E, run south to north so it faces east). The front has none: its lawn rolls over the edge ---- */
+  for (const L of [[AZ.E[1], AZ.E[0]]]) for (let i = 0; i < L.length - 1; i++){
     const a = L[i], b = L[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l, nx = -tz, nz = tx;
     for (let s = 0; s < l - .01; s += 2){
       const s1 = Math.min(l, s + 2), mx = a[0] + tx * (s + s1) / 2, mz = a[1] + tz * (s + s1) / 2;
@@ -374,12 +464,31 @@ function azBuild(){
   }
   const dm = new THREE.Mesh(geoMerge(P2), decoMat); dm.castShadow = dm.receiveShadow = true; scene.add(dm); AZ.meshes.push(dm);
   const lm = new THREE.Mesh(geoMerge(lamps), gateLampMat); scene.add(lm);
+  azPlant();
   /* ---- the ground under everything else follows the new levels: hills (terrainY) give way to the A zone wherever it is higher ---- */
   { const base = terrainY; terrainY = function(x, z){ const a = azY(x, z), b = base(x, z); return a > b ? a : b; }; }
   /* black-hole mode plays on a flat campus: put everything back down (and up again after) */
   { const base = updateOutskirts; updateOutskirts = function(dt, T){ base(dt, T); azSyncFlat(); azFountain(dt); }; }
   /* markers, labels and coins placed at y ≈ 0 by other files: kept on the ground of the A zone, right before each render */
   { const r0 = renderer.render.bind(renderer); renderer.render = function(s, c){ if (s === scene) azFollow(); return r0(s, c); }; }
+}
+/* planting along the front: a row of small round-headed fan palms on both sides of the promenade, date palms in groups on the lawns between the plazas, lamps.
+   They join the campus sets (cars knock them over); js/13-outskirts.js sets them on the ground on its first frame. */
+function azPlant(){
+  const rr = mkRng(8807), {arcP, SD} = AZ, small = [], big = [], lamps = [], put = (list, u, d, s) => { const [x, z] = arcP(u, d); list.push({x, z, r:rr() * 6.28, s:s * (.9 + rr() * .2), keep:true}); };
+  const gapS = [-29, 29.7, 179.7, 240.6], nearCut = (u, m, ax) => gapS.some(g => Math.abs(u - g) < m) || Math.abs(u - AZ_AX) < ax || AZ.PATHS.some(l => Math.abs(u - l[0][0]) < 4);
+  for (let u = AZ.FU0 + 3; u < AZ.FU1; u += 5.6){ if (!nearCut(u, 3, 11)) put(small, u, 9, 1); if (!nearCut(u, 12, 26) && !(u > 52 && u < 66)) put(small, u, -7.4, 1); }
+  for (let u = AZ.FU0 + 6; u < AZ.FU1; u += 22.4) if (!nearCut(u, 3, 11)){ put(lamps, u, 10.6, 1); const p = arcP(u, 10.6); gatePools.push([p[0], .12 + AZ.H1, p[1], 7]); }
+  for (const [a, b] of [[-16, 14], [40, 43], [54, 79], [131, 148], [159, 167], [192, 228]]) for (let u = a; u <= b; u += 5.2) for (const d of [-12.5, -17]) put(big, u + (d < -15 ? 2.4 : 0), d + rr() * 1.4, .92);
+  /* the fan palm: a slim trunk and a ball of pleated fans */
+  const ball = (n, R) => { const g = new THREE.IcosahedronGeometry(R, n), p = g.attributes.position; for (let i = 0; i < p.count; i++){ const k = 1 + (n ? .16 * Math.sin(p.getX(i) * 9 + p.getZ(i) * 7) * Math.cos(p.getY(i) * 8) : 0); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * .92, p.getZ(i) * k); }
+    const c = new Float32Array(p.count * 3), A = new THREE.Color('#2f5f2a'), B = new THREE.Color('#6d9c46'), C = new THREE.Color(); for (let i = 0; i < p.count; i++){ C.copy(A).lerp(B, Math.max(0, Math.min(1, (p.getY(i) / R + .9) / 1.8)) * (.7 + rr() * .3)); c[i * 3] = C.r; c[i * 3 + 1] = C.g; c[i * 3 + 2] = C.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.computeVertexNormals(); return g.translate(0, 3.35, 0); };
+  const trunk = s => geoTint(new THREE.CylinderGeometry(.13, .2, 2.4, s, 1, true).translate(0, 1.2, 0).toNonIndexed(), '#7c6a54');
+  const mat = M('#ffffff', {vertexColors:true, flatShading:true, roughness:.9});
+  knockSets.push({kind:'tree', spots:small, ims:[instanced(geoMerge([trunk(6), ball(2, 1.45)]), mat, small, {far:geoMerge([trunk(3), ball(1, 1.45)]), dist:110, size:5, shadowFar:true})]});
+  knockSets.push({kind:'tree', spots:big, ims:[instanced(trunkGeo, M('#ffffff', {vertexColors:true, roughness:.95}), big, LOD_PALM(trunkFarGeo)), instanced(crownGeo, M('#ffffff', {side:THREE.DoubleSide, roughness:.8, vertexColors:true}), big, LOD_PALM(crownFarGeo))]});
+  knockSets.push({kind:'lamp', spots:lamps, ims:[instanced(postGeo, M('#3b3f44', {metalness:.4, roughness:.5}), lamps, LOD_LAMP(postFarGeo)), instanced(bulbGeo, bulbMat, lamps, LOD_LAMP(bulbFarGeo))]});
 }
 /* switch the lifted things between the A zone's levels and flat ground (black-hole mode) */
 function azSyncFlat(){

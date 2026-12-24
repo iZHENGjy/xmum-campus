@@ -923,16 +923,6 @@ body.sp-run .topbar,body.sp-run #acts,body.sp-run #joy,body.sp-run #prompt,body.
 .tn-p i,.tn-gain i,.tn-cost .pt i{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:5px;background:var(--c);color:#fff;font-style:normal;font-size:11px;font-weight:700;flex:none}
 .tn-p b{font-family:var(--display);font-size:14px;font-variant-numeric:tabular-nums}
 .tn-q{display:grid;gap:4px;flex:none;margin-bottom:8px}
-.tn-bay{position:relative;display:flex;align-items:center;gap:8px;min-height:36px;padding:3px 6px 3px 10px;border-radius:var(--r-md);border:1px solid var(--line);overflow:hidden;isolation:isolate}
-.tn-bay::before{content:"";position:absolute;inset:0;z-index:-1;transform-origin:left;transform:scaleX(var(--k,0));background:color-mix(in srgb,var(--tile) 16%,transparent);transition:transform .9s linear}
-.tn-bay.ready{border-color:color-mix(in srgb,var(--ok) 60%,var(--line))}
-.tn-bay.ready::before{background:color-mix(in srgb,var(--ok) 16%,transparent)}
-.tn-bay b{font-family:var(--display);font-size:13.5px;white-space:nowrap}
-.tn-bay span{flex:1;min-width:0;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tn-bay .btn{min-height:28px;padding:0 9px;font-size:12px;flex:none}
-.tn-bay.idle{border-style:dashed}
-.tn-bay2{min-height:28px;border:1px dashed var(--line);border-radius:var(--r-md);background:transparent;color:var(--muted);font:inherit;font-size:12px;cursor:pointer}
-.tn-bay2:disabled{opacity:.55;cursor:default}
 .tn-list{flex:1;min-height:0;overflow:auto;margin:0 -4px;padding:0 4px 4px;overscroll-behavior:contain}
 .tn-list h4{margin:6px 0 5px;font-family:var(--display);font-size:13.5px;color:var(--muted);font-weight:700}
 .tn-list .wd-grid{overflow:visible;flex:none;margin:0;padding:0}
@@ -961,8 +951,6 @@ body.wd-open #tnGain{top:auto;bottom:calc(var(--safe-b) + 24px);left:calc((100% 
   .tn-inv{gap:3px;margin-bottom:6px}
   .tn-p{min-height:28px;gap:3px}
   .tn-p i{width:16px;height:16px;font-size:10px}
-  .tn-bay{min-height:32px}
-  .tn-bay .btn{padding:0 7px}
   .tn-list .wd-grid{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}
   .tn-ic svg{width:21px;height:21px}
   #tune .wd-foot{flex-wrap:wrap}
@@ -972,7 +960,7 @@ body.wd-open #tnGain{top:auto;bottom:calc(var(--safe-b) + 24px);left:calc((100% 
   #tnGain{top:calc(var(--safe-t) + 150px)}
   body.wd-open #tnGain{top:calc(var(--safe-t) + 12px);bottom:auto;left:50%}
 }
-@media (prefers-reduced-motion: reduce){ .tn-gain{animation:none} .tn-bay::before{transition:none} }
+@media (prefers-reduced-motion: reduce){ .tn-gain{animation:none} }
 /* ---------- 改装第二轮：稀有度、配方、改前改后数值、尾焰开关、结算面板的零件、氮气按钮（js/93-tuning-ui.js、js/94-tuning-drive.js） ---------- */
 .tn-inv{display:flex;overflow-x:auto;scrollbar-width:none;gap:4px;padding-bottom:2px}
 .tn-inv::-webkit-scrollbar{display:none}
@@ -1042,8 +1030,6 @@ body.wd-open #tnGain{top:auto;bottom:calc(var(--safe-b) + 24px);left:calc((100% 
 @media (max-width:760px){
   #tune{height:min(70vh,600px)}
   .tn-q{gap:3px;margin-bottom:6px}
-  .tn-bay{min-height:28px}
-  .tn-bay.idle span{font-size:11.5px}
   .tn-stats{gap:4px;margin-bottom:6px}
   .tn-stats b{font-size:12.5px}
   .tn-inv .tn-p{min-width:42px}
@@ -1410,6 +1396,7 @@ body #offer.mini{top:auto;left:auto;right:calc(var(--safe-r) + 12px);bottom:calc
 #embedTip i{position:absolute;top:0;right:14px;font-style:normal;font-size:20px;font-weight:700;animation:embedNudge 1.2s ease-in-out infinite;pointer-events:none}
 @keyframes embedNudge{0%,100%{transform:translate(0,0)}50%{transform:translate(3px,-3px)}}
 @media (prefers-reduced-motion: reduce){ #embedTip i{animation:none} }
+#embedTip.pc{padding-right:12px;background:#1f2a33;color:#fff}   /* 「用电脑玩更好」：没有右上角箭头，颜色比微信那条安静 */
 body:not(.titled) #embedTip{display:none}
 body.titled:has(#embedTip:not([hidden])) #title .t-wrap{padding-top:56px}
 /* 有进度但没登录：账号那一行亮一点 */
@@ -1879,3 +1866,43 @@ body.fit-3.naiwa #mini{position:fixed}   /* js/ui-fit.js 把它放到钱包面�
 .gb-grp:first-child .gb-g{margin-top:0}
 @media (min-width:640px){ .gb-grps{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px} .gb-grp:nth-child(2) .gb-g{margin-top:0} }
 @media (max-height:520px){ .gb-t{min-height:58px} .gb-t i{font-size:20px} }
+
+/* ---------- 标题页：三个玩法以外的按钮收进「更多」 ---------- */
+#title:not(.more) .t-more{display:none}
+.t-moretog{align-self:flex-start;gap:9px;max-width:100%}
+.t-moretog b{font-weight:700}
+.t-moretog span{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.t-moretog i{font-style:normal;transition:transform .2s}
+#title.more .t-moretog i{transform:rotate(180deg)}
+@media (max-width:560px){ .t-moretog{flex:none;align-self:stretch;height:44px;justify-content:center} }
+@media (max-height:520px) and (min-width:561px){
+  .t-moretog{grid-column:2;grid-row:3;align-self:start}
+  .t-more{grid-row:4}
+  #title.more .t-wrap{grid-template-rows:auto auto auto 1fr}
+}
+
+/* ---------- 手机上的数值用到才出现（js/ui-calm.js） ---------- */
+@media (pointer:coarse) and (max-width:560px), (pointer:coarse) and (max-height:520px){
+  body.calm-hud.naiwa:not(.dm-in):not(.st-star) #gstat .grow:nth-child(3),
+  body.calm-hud.naiwa:not(.dm-in):not(.st-hurt) #gstat .grow:nth-child(5),
+  body.calm-hud.naiwa:not(.dm-in):not(.st-wet) #gstat .grow:nth-child(6){display:none}
+  body.calm-hud.ch1-new #act-w,body.calm-hud.ch1-new #garageBtn,body.calm-hud.ch1-new #act-q{display:none}
+}
+@media (pointer:coarse) and (max-width:560px){
+  /* money, speed, 车行 and 暂停 share the first line; whatever comes up goes on the line below */
+  body.calm-hud.naiwa:not(.dm-in) #gstat .gbtn{grid-row:1}
+  body.calm-hud.naiwa:not(.dm-in) #gstat .mission{grid-column:1 / -1}
+}
+/* upright phones: the car radio's strip hangs where the order card opens */
+@media (max-width:560px){ body:has(#offer:not([hidden]):not(.mini)) #radio{visibility:hidden} }
+
+/* 改装车间, one system (js/93-tuning-ui.js): the backpack line, the upgrades every car shares, the crossed-out full price */
+.tn-inv{display:block;margin-bottom:8px}
+.tn-bag{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--card-bg);font-size:12.5px;color:var(--muted);cursor:pointer}
+.tn-bag b{font-family:var(--display);font-size:14px;color:var(--gold)} .tn-bag em{margin-left:auto;font-style:normal;color:var(--ink);font-weight:600}
+.tn-bag.sel{border-color:var(--tile)} .tn-bag:focus-visible{outline:2px solid var(--tile);outline-offset:1px}
+.tn-ups{display:grid;gap:5px;margin-bottom:4px}
+.tn-up{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:1px 9px;padding:6px 8px 6px 11px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--card-bg)}
+.tn-up b{font-family:var(--display);font-size:13.5px} .tn-up span{grid-column:1/3;grid-row:2;font-size:12px;color:var(--muted)} .tn-up .btn{grid-column:3;grid-row:1/3;min-height:34px;padding:0 12px;font-size:12.5px}
+.tn-cost s{color:var(--muted);font-size:12px}
+.tn-it em.lk{opacity:.6}

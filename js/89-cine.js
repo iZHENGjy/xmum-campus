@@ -268,11 +268,27 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
     if (typeof oilPalmGeo !== 'undefined'){
       oilPalmGeo.userData.keep = true;
       const sp = LOWQ() ? 19 : TOUCH ? 16 : 14, pts = [], r = mkRng(77);
-      for (const s of [-1, 1]) for (let z = 80; z < 300; z += 12) for (let x = FX - 900 + ((z / 12) % 2) * sp / 2; x < FX + 900; x += sp) if (r() < .94) pts.push([x + (r() - .5) * 2, FZ + s * z + (r() - .5) * 2, .85 + r() * .35, r() * 6.28]);
+      for (const s of [-1, 1]) for (let z = 80; z < 300; z += 12) for (let x = FX - 900 + ((z / 12) % 2) * sp / 2; x < FX + 900; x += sp) if (r() < .94 && !(s < 0 && z < 168 && x > FX - 90 && x < FX + 580)) pts.push([x + (r() - .5) * 2, FZ + s * z + (r() - .5) * 2, .85 + r() * .35, r() * 6.28]);
       const im = new THREE.InstancedMesh(oilPalmGeo, new THREE.MeshStandardMaterial({vertexColors:true, side:THREE.DoubleSide, roughness:.85}), pts.length);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3();
       pts.forEach(([x, z, s, a], i) => { m4.compose(_a.set(x, 0, z), q.setFromAxisAngle(UP, a), sv.setScalar(s)); im.setMatrixAt(i, m4); });
       im.frustumCulled = false; gr.add(im);
+    }
+    /* the airport itself, beside the runway, behind the plane as it comes in: a long glass terminal with a white roof, the control tower, a parked fire engine, and lights along both edges */
+    {
+      const t = K().KB(), bx = (x0, y0, z0, x1, y1, z1, c) => K().kBox(t, FX + x0, y0, FZ + z0, FX + x1, y1, FZ + z1, c, '');
+      K().kFlat(t, FX - 640, FZ - 150, FX + 60, FZ - 40, .13, '#55585c');
+      bx(-560, 0, -150, -60, 5, -112, '#d9d4c8'); bx(-560, 5, -148, -60, 14, -114, '#3f6f8c'); bx(-564, 13.6, -154, -56, 16, -104, '#f3f0e8');
+      for (let x = -560; x <= -60; x += 20) bx(x - .5, 0, -112.4, x + .5, 14, -111, '#f3f0e8');
+      for (let x = -520; x < -60; x += 100){ bx(x, 4, -112, x + 5, 8, -84, '#e6e1d5'); bx(x + 1, 0, -86, x + 4, 4, -84, '#8d9298'); }   /* boarding bridges */
+      bx(-26, 0, -100, -16, 34, -90, '#e9e4d9'); bx(-30, 34, -104, -12, 36, -86, '#c4502a'); bx(-29, 36, -103, -13, 41, -87, '#2c4a5c'); bx(-31, 41, -105, -11, 42.5, -85, '#f3f0e8'); bx(-21.4, 42.5, -95.4, -20.6, 50, -94.6, '#c4502a');
+      bx(-70, 1, -52, -61, 3.6, -49, '#c8302a'); bx(-61, 1, -52, -58, 4.2, -49, '#e8e4da'); bx(-69, .1, -52.2, -59, 1, -48.8, '#1d1e21');
+      /* the taxiway the camera stands on, with its yellow line */
+      K().kFlat(t, FX - 600, FZ + 25.4, FX + 1390, FZ + 44, .13, '#6d7073'); K().kFlat(t, FX - 600, FZ + 33.6, FX + 1390, FZ + 34.1, .16, '#e8b62c');
+      for (let x = -600; x < 1390; x += 12) K().kFlat(t, FX + x, FZ + 25.4, FX + x + .25, FZ + 44, .15, '#5c5f62');
+      gr.add(kitMesh(t, {roughness:.8}));
+      const lt = K().KB(); for (let x = -580; x < 1380; x += 30) for (const s of [-1, 1]) K().kBox(lt, FX + x - .16, .16, FZ + s * 24.6 - .16, FX + x + .16, .62, FZ + s * 24.6 + .16, '#fff0c4', '');
+      gr.add(kitMesh(lt, {emissive:'#ffe9b0', emissiveIntensity:.8}));
     }
     /* low clouds below the cruising cabin, on the window side: they give the view out of the window some depth */
     const cg = [], cr = mkRng(9);
@@ -290,12 +306,16 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
     const NAVY = '#24345a', NAVY2 = '#2e4472', YEL = '#f6c63c';
     k.kQuad(b, [-L, .02, W], [L, .02, W], [L, .02, -W], [-L, .02, -W], '#5e6676');
     k.kQuad(b, [-L, .03, .5], [L, .03, .5], [L, .03, -.5], [-L, .03, -.5], '#8d6f3b');
-    k.kQuad(b, [-L, H, -W], [L, H, -W], [L, H, W], [-L, H, W], '#f3efe6');
-    k.kBox(b, -L, H - .08, -.25, L, H - .03, .25, '#fff6d8', '');
+    /* ceiling, light strip and overhead bins: their own mesh with more light of its own (faces looking down only got the green bounce off the grass) */
+    const up = k.KB();
+    k.kQuad(up, [-L, H, -W], [L, H, -W], [L, H, W], [-L, H, W], '#8f8d87');
+    k.kBox(up, -L, H - .08, -.25, L, H - .03, .25, '#ffffff', '');
     for (const s of [1, -1]){
       /* overhead bins and their yellow lip */
-      k.kBox(b, -L, 2.78, s > 0 ? 2.25 : -W, L, H, s > 0 ? W : -2.25, '#ece7dc', '');
+      k.kBox(up, -L, 2.78, s > 0 ? 2.25 : -W, L, H, s > 0 ? W : -2.25, '#8a867e', '');
       k.kBox(b, -L, 2.76, s > 0 ? 2.2 : -2.3, L, 2.84, s > 0 ? 2.3 : -2.2, YEL, '');
+      for (let x = -6.25; x < L; x += 2.5){ k.kBox(up, x - .015, 2.86, s * 2.25 - .012, x + .015, H - .02, s * 2.25 + .012, '#3a3833', ''); k.kBox(up, x + 1.05, 2.9, s * 2.25 - .03, x + 1.45, 2.97, s * 2.25 + .03, '#4a4842', '');   /* bin doors and their latches */
+        k.kBox(up, x + 1.0, 2.755, s * 2.9 - .16, x + 1.5, 2.79, s * 2.9 + .16, '#4a4842', ''); k.kBox(up, x + 1.18, 2.745, s * 2.9 - .06, x + 1.32, 2.78, s * 2.9 + .06, '#ffffff', ''); }
       /* seats: rows facing +x, two either side of the aisle */
       for (const rx of [-5, -2.5, 0, 2.5, 5]) for (const z of [1.4, 2.65]){
         const zz = s * z, z0 = zz - .5, z1 = zz + .5;
@@ -308,7 +328,7 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
     }
     /* the end walls: the galley curtain behind, a bulkhead with a flight-info screen ahead */
     k.kSign(b, 'x', -L, -W, W, 0, H, 1, null, '#d8d2c6'); k.kSign(b, 'x', L, -W, W, 0, H, -1, null, '#e4ded2');
-    const cab = kitMesh(b, {roughness:.7, emissive:'#3a3934', emissiveIntensity:1}); gr.add(cab);
+    const cab = kitMesh(b, {roughness:.7, emissive:'#3a3934', emissiveIntensity:1}); gr.add(cab, kitMesh(up, {roughness:.8, emissive:'#7d7a72', emissiveIntensity:1}));
     /* side walls with oval windows (cut out of a canvas, alpha-tested) */
     const WIN = [-4.2, -1.6, 1.0, 3.5, 6.0];
     const wallTex = canvasTex(1024, 256, (c, w, h) => {
@@ -338,6 +358,18 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
     const cup = new THREE.Mesh(new THREE.CylinderGeometry(.1, .08, .26, 12, 1, true), new THREE.MeshStandardMaterial({color:'#e8f2f6', transparent:true, opacity:.45, roughness:.1, side:THREE.DoubleSide, depthWrite:false}));
     const juice = new THREE.Mesh(new THREE.CylinderGeometry(.088, .075, .18, 12), new THREE.MeshStandardMaterial({color:'#ff9a1f', roughness:.3, emissive:'#5a2a00'}));
     cup.position.set(1.55, 1.17, 2.75); juice.position.set(1.55, 1.13, 2.75); cup.renderOrder = 2; gr.add(juice, cup);
+    /* other students on the same flight: heads over the seat backs ahead and across the aisle, one asleep against the window */
+    const PG = [], who = (x, z, c, hair, tilt) => {
+      const at = g2 => g2.rotateX(tilt || 0).translate(x + .02, .58, z);
+      PG.push(geoTint(at(new THREE.SphereGeometry(1, 16, 12).scale(.42, .72, .44).translate(0, .62, 0)), c), geoTint(at(new THREE.SphereGeometry(1, 16, 12).scale(.33, .44, .34).translate(0, 1.42, 0)), c));
+      for (const s of [-1, 1]) PG.push(geoTint(at(new THREE.SphereGeometry(.045, 8, 6).translate(.29, 1.5, s * .13)), '#1c1c1e'), geoTint(at(new THREE.SphereGeometry(1, 10, 8).scale(.32, .13, .13).translate(.3, .2, s * .2)), c));
+      if (hair) PG.push(geoTint(at(new THREE.SphereGeometry(1, 14, 8, 0, 6.29, 0, 1.45).scale(.36, .38, .37).translate(-.03, 1.55, 0)), hair));
+    };
+    who(2.5, 2.65, '#f2b8c6', '#2b2622'); who(2.5, -1.4, '#f4f1ea', '#5a3a26'); who(-2.5, 2.65, '#f0a15e', '#2b2622', .14); who(5, 1.4, '#9ed0c4', '#2b2622'); who(-2.5, 1.4, '#f4f1ea', '#2b2622'); who(5, -2.65, '#ffd23a', null);
+    gr.add(new THREE.Mesh(geoMerge(PG.map(x => x.index ? x.toNonIndexed() : x)), new THREE.MeshStandardMaterial({vertexColors:true, roughness:.75, emissive:'#2a2926'})));
+    /* headrest covers with the airline's stripe, and a magazine in each seat pocket */
+    const hb = K().KB(); for (const rx of [-5, -2.5, 0, 2.5, 5]) for (const z of [-2.65, -1.4, 1.4, 2.65]){ K().kBox(hb, rx - .68, 1.2, z - .3, rx - .62, 1.5, z + .3, '#1b2848', ''); K().kBox(hb, rx - .7, 1.32, z - .17, rx - .66, 1.62, z + .1, (rx * 2 + z * 4) % 3 > 0 ? '#f3f0e8' : '#c4502a', ''); }
+    gr.add(kitMesh(hb, {roughness:.8, emissive:'#2a2926'}));
     return {gr, seat:[0.02, .58, 2.65]};
   }
   /* the airliner for the landing: a clone of the yellow 奶娃航空 plane (shared geometry and materials) with landing gear of its own */
@@ -508,6 +540,8 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
   /* ---------- 开场 ---------- */
   function introShots(){
     const S = skies();
+    /* the landing's lens: on an upright phone long at first (or the plane is a dot), wider as it rolls past */
+    const LF = t => camera.aspect < 1 ? 19 + 15 * ease((t - 3.8) / 2.6) : 46 - 8 * ease((t - 1) / 5);
     const cabinAt = () => C.set.fly.cabin.gr.position;
     const CL = (x, y, z) => _b.set(x, y, z).add(cabinAt());   /* cabin-local to world */
     return [
@@ -537,8 +571,8 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
       { /* ③ 降落 */ dur:9, enter(){
           const F = C.set.fly; F.cabin.gr.visible = false; F.clouds.visible = false; hideActors();
           if (F.plane){ F.plane.root.visible = true; F.plane.root.rotation.set(0, Math.PI / 2, 0); }
-          C.px = FX - 520; C.pv = 97; fov(46); C.td = false;
-          camTo(V(FX + 175, 2.2, FZ + 36), V(FX - 520, 52, FZ));
+          C.px = FX - 520; C.pv = 97; fov(LF(0)); C.td = false;
+          camTo(V(FX + 175, 1.7, FZ + 27), V(FX - 520, 52, FZ));
           g(() => noise(2.6, .05, 260));
         },
         cues:[[6.2, () => cap('吉隆坡国际机场 KLIA\n当地时间 15:40 · 32°C', 2600)]],
@@ -549,8 +583,8 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
           else { C.pv = Math.max(55, C.pv - 16 * dt); C.px += C.pv * dt; y = 4.5; if (!C.td){ C.td = true; g(() => { noise(1.4, .16, 380); tone('sawtooth', 160, 70, .6, .05); }); } }
           P.root.position.set(C.px, y, FZ); P.root.rotation.x = -(t < 6.6 ? .06 + .05 * ease((t - 4.5) / 2) : Math.max(0, .11 - (t - 6.6) * .12));
           for (const l of P.legs) l.scale.y = .15 + .85 * ease(t / 1.4);
-          camTo(V(FX + 175, 2.2, FZ + 36), _a.set(C.px - 6, y - 1, FZ).clone(), t < .05 ? 1 : camK(dt, 5));
-          fov(46 - 8 * ease((t - 1) / 5));
+          camTo(V(FX + 175, 1.7, FZ + 27), _a.set(C.px - 6, y - 1 + Math.abs(FX + 175 - C.px) * .045, FZ).clone(), t < .05 ? 1 : camK(dt, 5));
+          fov(LF(t));
         } },
       { /* ④ 到达大厅 */ dur:13, enter(){
           freeSet('fly'); const H = need('hall', buildHall); inSet(S.hall); fov(54); hideActors();
@@ -597,6 +631,18 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
           const k = ease((t - .3) / 5.4); playPose(_a, _b);
           camTo(C.g0.clone().lerp(_a, k), C.g1.clone().lerp(_b, k));
         } }
+    ];
+  }
+  /* the opening a new player gets (about 15 s, 2026-12-23): the cabin, the landing, the gate. Half the players leave within 2.3 minutes and the
+     whole film took one of them, before they could touch anything. 「重看开场」 in the diary still plays all six shots (playIntro(true)) */
+  function introQuick(){
+    const [cabin, , land, , , gate] = introShots();
+    /* the same shot, from second `from` on, played in `dur` seconds */
+    const quick = (s, dur, from, cues) => { const k = (s.dur - from) / dur; return Object.assign({}, s, {dur, cues, step:(t, dt) => s.step(from + t * k, dt * k)}); };
+    return [
+      quick(cabin, 4.6, 0, [[.4, () => cap('奶娃航空 XM 2026 · 飞往吉隆坡\nNAIWA AIR · KUL', 1900)], [2, () => think('第一次一个人出远门……', 2400)]]),
+      quick(land, 4.6, 4.3, [[1.7, () => cap('吉隆坡国际机场 KLIA\n当地时间 15:40 · 32°C', 2100)]]),
+      Object.assign({}, gate, {enter(){ freeSet('fly'); gate.enter(); }, dur:5.4, cues:[[.8, () => cap('XMUM · 南门\n厦门大学马来西亚分校', 3000)]], step:(t, dt) => gate.step(t * gate.dur / 5.4, dt)})
     ];
   }
   function giveFlagOnce(A){ if (!A.flag) giveFlag(A); }
@@ -1203,7 +1249,7 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
     if (typeof mode !== 'undefined' && mode !== 'naiwa') return false;
     if (g(() => titleOpen, false) || !K() || typeof makeNaiwa !== 'function') return false;
     begin('film'); C.id = id; C.onDone = typeof o.onDone === 'function' ? o.onDone : null;
-    C.shots = id === 'intro' ? introShots() : id === 'ending' ? endingShots() : id === 'year1' ? yearShots() : id === 'f1' ? f1Shots() : id === 'library' ? libraryShots() : birthdayShots();
+    C.shots = id === 'intro' ? (o.quick ? introQuick() : introShots()) : id === 'ending' ? endingShots() : id === 'year1' ? yearShots() : id === 'f1' ? f1Shots() : id === 'library' ? libraryShots() : birthdayShots();
     /* straight to black (no fade from the game), then the first shot fades in */
     NW.root.visible = false; fadeEl.style.transition = 'none'; fade(1); void fadeEl.offsetWidth; fadeEl.style.transition = '';
     C.i = -1; C.next = 0; C.ph = 'out'; C.ft = 0;

@@ -572,6 +572,7 @@ function scRefresh(){
 }
 /* I made the display: a toast when I get a better place than last time, and the achievement for the front three */
 function scCheckMine(){
+  if (window.XCh1End && XCh1End.first()) return;   /* a new player's first minutes: the Myvi alone put them on the last booth, not worth a toast. It comes after chapter 1 */
   if (!owned.size) return;   /* no car yet (a new player in chapter 1): no 「你上了豪车展台 · 总资产 RM 0」 over 小满's welcome; it comes with the first car.
                                 (it used to ask XQuest.carLocked(), which is always false since the story locks were removed) */
   const i = SCX.list.findIndex(e => e && e.mine); if (i < 0) return;
