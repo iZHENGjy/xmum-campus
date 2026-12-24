@@ -94,14 +94,14 @@ const LOOKRAIN = window.LOOKRAIN = (() => {
     splash.visible = on && camera.position.y < 40; rainLines.visible = rainLines.visible && mode !== 'orbit';
     const lit = .5 + .5 * Math.min(1, hemi.intensity * 1.3);
     if (splash.visible){ su.cam.value.copy(camera.position); su.t.value = T % 1000; su.k.value = Math.min(1, r * 1.2) * (.62 + .3 * wx.storm); su.gy.value = typeof groundAt === 'function' ? Math.max(0, groundAt(camera.position.x, camera.position.z)) : 0;
-      su.col.value.copy(scene.background).lerp(_c.setRGB(1, 1, 1), .55).multiplyScalar(lit); sg.setDrawRange(0, Math.floor(SN * XQ.pick(.22, .5, 1)) * 6); }
+      su.col.value.copy(scene.background).lerp(_c.setRGB(1, 1, 1), .55).multiplyScalar(lit); sg.setDrawRange(0, Math.floor(SN * XQ.pick(.15, .5, 1)) * 6); }
     veil.visible = on && XQ.tier > 1 && camera.position.y < 60;
     if (veil.visible){ veil.position.copy(camera.position); veil.position.y += 12; vu.k.value = r * (.16 + .30 * wx.storm); vu.t.value = T % 1000; vu.sl.value = .25 + .9 * wx.storm; vu.col.value.copy(scene.background).lerp(_c.setRGB(1, 1, 1), .4).multiplyScalar(lit); }
     if (XQ.tier > 0) puddles.visible = false;   /* 标准 / 高清 have puddles in the ground shader instead of these discs */
     if (wx.flash < .01) skyU.flashD.value.w = 0;
     else { const b = XWeather.state.bolt; if (b) skyU.flashD.value.set(b[0], .12, b[1], wx.flash); }
   }
-  XQ.onChange(() => rainGeo.setDrawRange(0, Math.floor(RAIN_N * XQ.pick(.34, .6, 1)) * 6));
+  XQ.onChange(() => rainGeo.setDrawRange(0, Math.floor(RAIN_N * XQ.pick(.27, .6, 1)) * 6));
   return {S, tick, splash, veil};
 })();
 { const base = gfxRender; gfxRender = function(dt, T){ LOOKRAIN.tick(dt, T); base(dt, T); }; }

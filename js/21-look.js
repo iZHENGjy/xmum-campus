@@ -22,7 +22,7 @@ const LOOK = window.LOOK = (() => {
     lookMap:{value:share(mapRT.texture)},
     lookBox:{value:v4(BOX.x0, BOX.z0, 1 / BOX.w, 1 / BOX.h)},
     lookK:{value:v4()},                         /* x: 夜里灯光的强度  y: 接触阴影的强度  z: 太阳方向的暖雾  w: 地面湿的程度 */
-    lookFlood:{value:v4(1, .8, .56, 1)}, lookLamp:{value:v4(1, .74, .42, 1)}
+    lookFlood:{value:v4(1, .8, .56, .8)}, lookLamp:{value:v4(1, .74, .42, 1)}
   };
   const k = {ao:.42, lamp:.95, flood:1.05, haze:.55};
 
@@ -145,7 +145,7 @@ const LOOK = window.LOOK = (() => {
     }
     #endif`;
   /* 流畅 pays for the map lookup with work nobody can see there: the highlight on rough ground and walls */
-  C.lights_physical_pars_fragment = C.lights_physical_pars_fragment.replace(/#ifdef USE_SHEEN\s+reflectedLight\.directSpecular/, m => m.replace('#ifdef USE_SHEEN', `#if !defined( TONE_MAPPING ) && ( defined( LOOK_GROUND ) || defined( LOOK_WALL ) )
+  C.lights_physical_pars_fragment = C.lights_physical_pars_fragment.replace(/#ifdef USE_SHEEN\s+reflectedLight\.directSpecular/, m => m.replace('#ifdef USE_SHEEN', `#if !defined( TONE_MAPPING ) && ( defined( LOOK_GROUND ) || defined( LOOK_WALL ) || defined( LOOK_LEAF ) || defined( LOOK_ROOF ) )
     #elif defined( USE_SHEEN )`));
   /* old plaster and old tiles (标准 / 高清): runs of rain down the walls, darker courses and odd tiles on the roofs */
   C.lights_physical_fragment = `
@@ -273,7 +273,11 @@ const LOOK = window.LOOK = (() => {
     #ifdef USE_FOG
       float fogFactor = smoothstep( fogNear, fogFar, fogDepth );
       #ifdef TONE_MAPPING
-        fogFactor = max( fogFactor, 0.8 * ( 1.0 - exp( - fogDepth * 0.8 / fogFar ) ) );
+        #ifdef LOOK_MAP
+          fogFactor = max( fogFactor, lookFlood.w * ( 1.0 - exp( - fogDepth * 0.8 / fogFar ) ) );
+        #else
+          fogFactor = max( fogFactor, 0.8 * ( 1.0 - exp( - fogDepth * 0.8 / fogFar ) ) );
+        #endif
       #endif
       #ifdef LOOK_ADD   /* light added on top (lamp pools, beacons, light columns): mist swallows it. Mixing in the fog colour would ADD fog, which is how they used to glow white through a storm */
         gl_FragColor.rgb *= 1.0 - fogFactor * LOOK_ADD;
@@ -532,7 +536,7 @@ const LOOK = window.LOOK = (() => {
   function tick(dt, T){
     const out = XWeather.outside(), lamp = Math.min(1, bulbMat.emissiveIntensity), hole = typeof mode !== 'undefined' && mode === 'hole';
     U.lookK.value.x = out ? lamp : 0; U.lookK.value.y = k.ao * (hole ? 0 : 1); U.lookK.value.w = wx.wet; U.lookK.value.z = out && Math.abs(camera.position.x) < 2500 && Math.abs(camera.position.z) < 2500 ? 1 : 0;   /* z: no rain streaks on walls in rooms and film sets */
-    const nt = st.night = Math.max(0, Math.min(1, 1 - (sun.intensity * (1 - cur.moon) - .15) / .6)), fl = k.flood * (.2 + .8 * nt) * (1 - .7 * Math.min(1, hemi.intensity * (1 - cur.moon) * Math.max(wx.rain, wx.storm, wx.cloud) * 1.6)); U.lookFlood.value.x = fl; U.lookFlood.value.y = fl * .76; U.lookFlood.value.z = fl * .47;   /* at dusk the sun still does the work: the floodlights only fade in */
+    const nt = st.night = Math.max(0, Math.min(1, 1 - (sun.intensity * (1 - cur.moon) - .15) / .6)), fl = k.flood * (.2 + .8 * nt) * (1 - .7 * Math.min(1, hemi.intensity * (1 - cur.moon) * Math.max(wx.rain, wx.storm, wx.cloud) * 1.6)); U.lookFlood.value.x = fl; U.lookFlood.value.y = fl * .76; U.lookFlood.value.z = fl * .47; U.lookFlood.value.w = .8 - .62 * Math.max(0, Math.min(1, (camera.position.y - 50) / 200)) * (1 - Math.max(wx.rain, wx.haze));   /* w: the thin haze. On a clear day it lifts as you climb, so the overview keeps its colours */   /* at dusk the sun still does the work: the floodlights only fade in */
     U.lookLamp.value.x = k.lamp; U.lookLamp.value.y = k.lamp * .74; U.lookLamp.value.z = k.lamp * .42;
     const c3 = (u, c, k3) => { u.value.x = c.r * k3; u.value.y = c.g * k3; u.value.z = c.b * k3; };
     U.lookTime.value.x = REDUCED ? 0 : T % 1000; U.lookTime.value.y = REDUCED ? 0 : wx.rain; c3(U.lookHor, skyU.hor.value, 1); c3(U.lookTop, skyU.top.value, 1);
