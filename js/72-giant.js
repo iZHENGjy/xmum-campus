@@ -778,7 +778,7 @@
     tip(p){
       const d = sim.dir || {x:1, z:0}, aim = tipAim(d), dx = aim.x * F.c - aim.z * F.s, dz = aim.x * F.s + aim.z * F.c;
       let pv = 0; for (let i = 0; i < N; i++) if (stt[i] === HOME && layer[i] === 0) pv = Math.max(pv, C[i * 3] * dx + C[i * 3 + 2] * dz);
-      if (Math.hypot(F.x - nw.x, F.z - nw.z) < 120 && clk - G.tipT > 3.2){ G.tipT = clk; G.tipD = aim; G.tipY = Math.atan2(-aim.x, -aim.z); G.tipY += camSide(G.tipY, [.8, -.8, .5, -.5, 1.15, -1.15, 1.5, -1.5], camYaw + G.orb, 9); } sim.tip = {dx, dz, wx:aim.x, wz:aim.z, th:0, w:sim.chain ? .34 : .2, pv:pv * .8, bend:0, hits:new Set([B]), next:.55}; snd.collapse(1); snd.boom(.8); shake(1.5); if (!sim.chain) slowmo(.4, .45); breakWindows({x:0, z:0}, 90, 90);
+      if (Math.hypot(F.x - nw.x, F.z - nw.z) < 120 && clk - G.tipT > 3.2){ G.tipT = clk; G.tipD = aim; { const mx = F.x + aim.x * TOP * .45 - nw.x, mz = F.z + aim.z * TOP * .45 - nw.z; G.tipY = Math.atan2(-mx, -mz); } G.tipY += camSide(G.tipY, innerHeight > innerWidth ? [.38, .2, -.38, -.2, .55, -.55] : [.6, .4, .85, 1.1, -.6, -.4, -.85, -1.1], camYaw + G.orb, 9, 14); } sim.tip = {dx, dz, wx:aim.x, wz:aim.z, th:0, w:sim.chain ? .34 : .2, pv:pv * .8, bend:0, hits:new Set([B]), next:.55}; snd.collapse(1); snd.boom(.8); shake(1.5); if (!sim.chain) slowmo(.4, .45); breakWindows({x:0, z:0}, 90, 90);
       em(0, 1.4, pick(8, 18, 28), () => surge(dx * pv * .4, dz * pv * .4, HX * .5, HZ * .5));
     },
     /* the middle goes first, the walls are pulled in after it */
@@ -1085,7 +1085,13 @@
     let best = null, bs = 1e9;
     for (const b of G.nb){
       if (!alive(b)) continue; const s = b.sim, x = inXb(b, nw.x, nw.z), z = inZb(b, nw.x, nw.z), side = b.sp.fam === 'a3' && s.stage === 2 ? -s.wing : 0, mx = Math.max(0, b.HX - 13), mz = Math.max(0, b.HZ - 14);
-      const dx = clamp(x, side > 0 ? 8 : -mx, side < 0 ? -8 : mx) - x, dz = clamp(z, -mz, mz) - z, d = Math.hypot(dx, dz); if (d > 70) continue;
+      let dx = clamp(x, side > 0 ? 8 : -mx, side < 0 ? -8 : mx) - x, dz = clamp(z, -mz, mz) - z;
+      const X = nw.x + dx * b.F.c + dz * b.F.s, Z = nw.z - dx * b.F.s + dz * b.F.c;
+      if (!side && !b.ST.cols.some(c => inCol(c, X, Z, 1))){   /* a yard or a gap between two wings: come down on the nearest wing instead of on nothing */
+        let q = null, qs = 1e9; for (const c of b.ST.cols){ const hx = c.t ? c.r : c.hx, hz = c.t ? c.r : c.hz; if (Math.min(hx, hz) < 2.9) continue; const cs = c.t ? 1 : c.c, sn = c.t ? 0 : c.s, ex = X - c.cx, ez = Z - c.cz, u = ex * cs - ez * sn, v = ex * sn + ez * cs, u2 = clamp(u, -Math.max(0, hx - 6), Math.max(0, hx - 6)), v2 = clamp(v, -Math.max(0, hz - 6), Math.max(0, hz - 6)), l = Math.hypot(u2 - u, v2 - v); if (l < qs){ qs = l; q = [c.cx + u2 * cs + v2 * sn, c.cz - u2 * sn + v2 * cs]; } }
+        if (q){ const wx = q[0] - nw.x, wz = q[1] - nw.z; dx = wx * b.F.c - wz * b.F.s; dz = wx * b.F.s + wz * b.F.c; }
+      }
+      const d = Math.hypot(dx, dz); if (d > 70) continue;
       const wx = dx * b.F.c + dz * b.F.s, wz = -dx * b.F.s + dz * b.F.c, c = d < 6 ? 1 : (wx * fx + wz * fz) / d; if (c < .42) continue; const v = (d + 8) * (1.9 - c) * (b.sp.fam === 'small' ? 2 : 1); if (v < bs){ bs = v; best = {wx, wz, d}; }
     }
     if (best){ j.vx = best.wx / 2.02; j.vz = best.wz / 2.02; if (best.d > 3) nw.h = Math.atan2(best.wx, best.wz); }
@@ -1190,23 +1196,43 @@
     for (let k = 1; k <= 8; k++){ const e = 10 + (d - 10) * k / 8, x = tx + sx * e, y = ty + sp * e, z = tz + sz * e; for (const i of camS) if (y < solidTop[i] + 2 && inCol(solids[i].c, x, z, 2.5)) return false; if (k > 1) for (const b of camB){ const h = topOf(b, x, z); if (h && y - b.F.y < h + 2) return false; } }
     return true;
   }
-  function freeDist(tx, ty, tz, d, p, yaw){   /* how far back the camera can go before a building is in the way */
+  /* how far back the camera can go before a building is in the way. The one he sits in does not count until the view has left it (within 28 m), or the camera would jump into his face as he comes down */
+  function freeDist(tx, ty, tz, d, p, yaw){
+    for (const b of camB) b.inn = !!topOf(b, nw.x, nw.z) || !!topOf(b, tx, tz);
     const cp = Math.cos(p), sp = Math.sin(p), sx = Math.sin(yaw) * cp, sz = Math.cos(yaw) * cp;
-    for (let e = 16; e <= d; e += 5){ const x = tx + sx * e, y = ty + sp * e, z = tz + sz * e; for (const i of camS) if (y < solidTop[i] + 2 && inCol(solids[i].c, x, z, 2.5)) return e - 5; for (const b of camB){ const h = topOf(b, x, z); if (h && y - b.F.y < h + 2) return e - 5; } for (const b of camH){ const h = heapOf(b, x, z); if (h > .3 && y - b.F.y < h + 2.5) return e - 5; } }
+    for (let e = 16; e <= d; e += 5){ const x = tx + sx * e, y = ty + sp * e, z = tz + sz * e; for (const i of camS) if (y < solidTop[i] + 2 && inCol(solids[i].c, x, z, 2.5)) return e - 5; for (const b of camB){ const h = topOf(b, x, z); if (h && y - b.F.y < h + 2){ if (!b.inn || e > 28) return e - 5; } else b.inn = false; } for (const b of camH){ const h = heapOf(b, x, z); if (h > .3 && y - b.F.y < h + 2.5) return e - 5; } }
     return d;
   }
   function camNear(d){ camS.length = camB.length = 0; for (let i = 0; i < solids.length; i++){ const s = solids[i], c = s.c; if (!s.b && Math.hypot(c.cx - nw.x, c.cz - nw.z) < d + 13 + (c.t ? c.r : Math.hypot(c.hx, c.hz))) camS.push(i); } for (const b of G.nb) if (b.sp.fam !== 'small' && b.sim.stage < 3 && Math.hypot(b.F.x - nw.x, b.F.z - nw.z) < d + 17 + b.rad) camB.push(b); camH.length = 0; for (const b of G.nb) if (!b.original && b.sim.stage > 1 && Math.hypot(b.F.x - nw.x, b.F.z - nw.z) < d + 60 + b.rad) camH.push(b); }
   /* the best height and distance for looking from this side: [how bad, pitch, distance] */
   function camPick(yaw, d, ty, off, down, step){
-    const tip = tipping(), hard = tip ? 22 : 34, up = tip ? 115 : 62, tx = nw.x + Math.cos(yaw) * off, tz = nw.z - Math.sin(yaw) * off, want = clamp(camPitch - (G.pitch0 || .32) - .1 + down * .05, -.16, 1.2); let p = want, near = d, best = 1e9;
-    for (let q = want; q < 1.2; q += step){ const f = freeDist(tx, ty, tz, d, q, yaw), c = (q - want) * up + (d - f) * .8 + (f < hard ? 60 + (hard - f) * 5 : 0); if (c < best - .01){ best = c; p = q; near = Math.max(16, f); } if (c <= (q - want) * up + .01) break; }
+    const tip = tipping(), hard = innerHeight > innerWidth ? (tip ? 48 : 42) : tip ? 22 : 34, up = tip ? 115 : 62, tx = nw.x + Math.cos(yaw) * off, tz = nw.z - Math.sin(yaw) * off, want = clamp(camPitch - (G.pitch0 || .32) - .1 + down * .05, -.16, 1.2); let p = want, near = d, best = 1e9;
+    for (let q = want; q < 1.2; q += step){ const f = freeDist(tx, ty, tz, d, q, yaw), c = (q - want) * up + (d - f) * .8 + (f < hard ? 60 + (hard - f) * 5 : 0) + (tip ? Math.max(0, 3 - Math.sin(q) * f) * 4 : 0); if (c < best - .01){ best = c; p = q; near = Math.max(16, f); } if (c <= (q - want) * up + .01) break; }   /* a tower is going over: from above the treetops */
     return [best, p, near];
   }
   const tipping = () => clk - G.tipT < 3.2 && G.st === 'on';
   /* which way round to look, out of a few turns away from `from`: the clearest, and of two equal ones the nearer */
-  function camSide(from, turns, now, price){
+  function camSide(from, turns, now, price, left = 0){   /* left: what a turn to the left costs. He stands left of the middle, so what lies behind him shows on the right after a turn to the right */
     const d = G.camD, tall = innerHeight > innerWidth, ty = lerp(Math.max(-.9, groundAt(nw.x, nw.z)), floorAt(nw.x, nw.z), .5) + 15 * G.sc; camNear(d); let o = 0, bs = 1e9;
-    for (const t of turns){ const c = camPick(from + t, d, ty, tall ? 3 : 13, 0, .22)[0] + Math.abs(wrapA(from + t - now)) * price; if (c < bs){ bs = c; o = t; } } return o;
+    for (const t of turns){ const c = camPick(from + t, d, ty, tall ? 3 : 13, 0, .22)[0] + Math.abs(wrapA(from + t - now)) * price + (t < 0 ? left : 0); if (c < bs){ bs = c; o = t; } } return o;
+  }
+  /* tree crowns between the camera and him: how high the camera has to be to look over them. The list is made once, sorted into 40 m squares */
+  let crowns = null, crownN = 0, crownY = 0, crownG = -99; const crownBox = new THREE.Box3();
+  function crownList(){
+    crowns = new Map(); const sets = knockSets.concat(typeof OUT_SETS !== 'undefined' ? OUT_SETS : []);
+    for (const set of sets){
+      if (set.kind !== 'tree') continue; let top = 0, rad = 0; for (const im of set.ims){ const g = im.geometry || (im.all && im.all.geometry); if (!g) continue; if (!g.boundingBox) g.computeBoundingBox(); crownBox.copy(g.boundingBox); top = Math.max(top, crownBox.max.y); rad = Math.max(rad, Math.min(crownBox.max.x, crownBox.max.z)); }
+      for (const o of set.spots){ const k = (Math.floor(o.x / 40) + 500) * 1000 + Math.floor(o.z / 40) + 500; let L = crowns.get(k); if (!L) crowns.set(k, L = []); L.push(o, top, rad); }
+    }
+  }
+  function crownNeed(x, z, yT, X, Z){   /* camera at x, z; he is at X, Z, the lowest part of him that has to be seen at yT */
+    if (!crowns) crownList(); const dx = X - x, dz = Z - z, D = Math.hypot(dx, dz) || 1, ux = dx / D, uz = dz / D; let need = -99;
+    const a = Math.floor((Math.min(x, X) - 12) / 40), b = Math.floor((Math.max(x, X) + 12) / 40), c = Math.floor((Math.min(z, Z) - 12) / 40), d = Math.floor((Math.max(z, Z) + 12) / 40);
+    for (let i = a; i <= b; i++) for (let k = c; k <= d; k++){
+      const L = crowns.get((i + 500) * 1000 + k + 500); if (!L) continue;
+      for (let q = 0; q < L.length; q += 3){ const o = L[q]; if (o.down || o.hidden) continue; const s = o.s == null ? 1 : o.s, ox = o.x - x, oz = o.z - z, e = ox * ux + oz * uz, r = L[q + 2] * s; if (e < -r - 1 || e > D * .6 || Math.abs(ox * uz - oz * ux) > r + 2 + Math.max(0, 5 * e / D)) continue; const f = clamp(e / D, 0, .6), top = (o.y || 0) + L[q + 1] * s + 1; need = Math.max(need, (top - yT * f) / (1 - f)); }
+    }
+    return need;
   }
   function giantCam(dt){
     const tall = innerHeight > innerWidth, q = clk - G.downT, down = G.lastB && q < 4.5 ? (G.lastB.sp.fam === 'tip' || G.lastB.sp.fam === 'a3' ? 1 : .6) * (1 - smooth(3.2, 4.5, q)) : 0;
@@ -1216,6 +1242,7 @@
     camNear(d); const [, p, near] = camPick(yaw, d, ty, off, down, .1);
     G.camP += (p - G.camP) * (1 - Math.exp(-dt * (G.st === 'grow' ? 12 : p > G.camP ? 6 : 1.4))); G.camF += (near / d - G.camF) * (1 - Math.exp(-dt * (near / d < G.camF ? 9 : 1.6)));
     const cp = Math.cos(G.camP), sp = Math.sin(G.camP); const e = d * G.camF; _t.set(tx + Math.sin(yaw) * e * cp, 0, tz + Math.cos(yaw) * e * cp); _t.y = Math.max(groundAt(_t.x, _t.z) + Math.max(5.5, heapAt(_t.x, _t.z) + 4.5), ty + e * sp);
+    if (++crownN % 5 === 0 || !dt) crownG = crownNeed(_t.x, _t.z, ty - 8, nw.x, nw.z); { const up = clamp(crownG - _t.y, 0, 26); crownY += (up - crownY) * (1 - Math.exp(-dt * (up > crownY ? 5 : 1.2))); _t.y += crownY; }
     _w.set(tx, ty + 7 + down * 2, tz); G.up += ((clk - G.tipT < 2 ? 13 * G.camF * G.camF : 0) - G.up) * (1 - Math.exp(-dt * 2.4)); _w.y += G.up; return d;
   }
   const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -1381,7 +1408,7 @@
     #gnHud{position:fixed;z-index:7;left:50%;top:calc(var(--safe-t,0px) + 14px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.55)}
     #gnHud[hidden]{display:none} #gnHud .t{font:800 34px/1 var(--display);font-variant-numeric:tabular-nums} #gnHud .t.low{color:#ffd24a;animation:gnP .5s infinite alternate}
     #gnHud .t.plus{animation:gnT .5s} @keyframes gnT{30%{transform:scale(1.5);color:#8dffb0}} #gnHud .m{font:800 19px/1 var(--display);font-variant-numeric:tabular-nums;color:#ffe3a1}
-    #gnHud small{font-size:12.5px;font-weight:600} #gnSay{position:fixed;z-index:7;left:50%;top:24%;transform:translate(-50%,-50%);font:900 min(clamp(34px,7vw,74px),calc(90vw / var(--n,1)))/1.1 var(--display);color:#fff;-webkit-text-stroke:2px #7a1f10;text-shadow:0 5px 0 #7a1f10,0 12px 26px rgba(0,0,0,.45);pointer-events:none;opacity:0;white-space:nowrap}
+    #gnHud small{font-size:12.5px;font-weight:600;text-align:center} #gnSay{position:fixed;z-index:7;left:50%;top:24%;transform:translate(-50%,-50%);font:900 min(clamp(34px,7vw,74px),calc(90vw / var(--n,1)))/1.1 var(--display);color:#fff;-webkit-text-stroke:2px #7a1f10;text-shadow:0 5px 0 #7a1f10,0 12px 26px rgba(0,0,0,.45);pointer-events:none;opacity:0;white-space:nowrap}
     #gnSay.go{animation:gnS 1.5s cubic-bezier(.2,1.5,.4,1) both} @keyframes gnS{0%{opacity:0;transform:translate(-50%,-50%) scale(.3) rotate(-7deg)}14%{opacity:1;transform:translate(-50%,-50%) scale(1.12) rotate(-3deg)}22%,72%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(-3deg)}100%{opacity:0;transform:translate(-50%,-80%) scale(1) rotate(-3deg)}} @keyframes gnP{to{transform:scale(1.14)}}
     #gnFlash{position:fixed;inset:0;z-index:5;background:#fff6dc;opacity:0;pointer-events:none}
     body.giant #compass,body.giant #combo,body.giant #act-f,body.giant #act-q,body.giant #act-w,body.giant #act-soc,body.giant #act-n,body.giant #gstat,body.giant #help,body.giant #radio,body.giant #joinHint,body.giant .topbar,body.giant #hstat,body.giant #mini,body.giant #labels,body.giant #card,body.giant #gPickTip,body.giant #lpRow,body.giant #gxach,body.giant #gxcall,body.giant #qhint,body.giant #qphone,body.giant #prompt,body.giant .lbl.minor,body.giant .lbl.gn{display:none!important}
