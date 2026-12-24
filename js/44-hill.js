@@ -10,11 +10,10 @@ const hlInfo = {name:'后山观景亭', tag:'景观', spawn:[HL.x, HL.z + 9, Mat
   desc:'校园西北角的后山，满山是树林和油棕，山顶有一座两层檐的红顶凉亭。从山脚的石阶步道走上去大约 26 米高，能看到 LY 宿舍楼、音乐岛和整片湖；山脊往东一直通到猴山。'};
 
 /* ---------- the routes: a stone stair up from the forest road, and a dirt track along the ridge to 猴山 ---------- */
-/* the stair starts just off the forest road's pavement (the road runs from (-390, -116.4) to (-306, -68.4), 4.8 m half width with the pavement)
-   and ends square on the pavilion's front steps, coming straight up from the south */
-const HL_STAIR = [[-352.4, -100.9], [-366, -112], [-357, -124], [-336, -128], [-318, -133], [-333, -142], [-318, -150], [-306, -151.6], [-299.6, -152.7], [-296.6, -154.9], [-296, -157.6]];
-const HL_ROAD = {a:[-390, -116.4], b:[-306, -68.4]};
-const HL_RIDGE = [[-283, -165], [-262, -170], [-240, -168], [-222, -173], [-209, -176]];
+/* the stair leaves the real footpath over the hill (it runs past the tower, 15 m to the west) where that path comes round the south of the summit, and climbs to the pavilion's front steps */
+const HL_ROAD = {a:[-282, -67.8], b:[-282.3, -100.9]};
+const HL_STAIR = [[-279.6, -72], [-271, -66], [-262, -68], [-255, -74], [-251.5, -81], [-250.9, -89.3]];
+const HL_RIDGE = [[-241, -101], [-232, -116], [-222, -132], [-212, -150], [-203, -166], [-197, -176]];
 function hlCurve(pts, step){
   const cv = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal'), n = Math.ceil(cv.getLength() / step);
   return cv.getSpacedPoints(n).map(v => [v.x, v.z]);
@@ -26,11 +25,11 @@ const hlNear = (x, z, line, w) => { for (let i = 0; i < line.length - 1; i += 2)
 (function(){
   const rr = mkRng(9071), trees = [], palms = [];
   for (let k = 0, n = 0; n < Math.min(TOUCH ? 120 : 150, XQ.pick(90, 130, 150)) && k < 4000; k++){
-    const x = -380 + rr() * 200, z = -232 + rr() * 150, h = terrainY(x, z);
-    if (h < 2.5 || !inPoly(x, z, FOREST) || hillTopD(x, z) < 8) continue;
+    const x = -470 + rr() * 360, z = -285 + rr() * 330, h = terrainY(x, z);
+    if (h < 8 || !inPoly(x, z, FOREST) || hillTopD(x, z) < 8) continue;
     if (hlNear(x, z, HL.stair, 4) || hlNear(x, z, HL.ridge, 3.5) || Math.hypot(x - HILL.mx, z - HILL.mz) < 30 || hitsBuilding(x, z, 2.5) || onRoad(x, z, 2.5)) continue;
     /* oil palms low down on the south and west, jungle trees everywhere else */
-    (rr() < .22 && h < 16 ? palms : trees).push({x, z, r:rr() * 6.28, s:(1.05 + rr() * .45) * (.85 + rr() * .35)}); n++;
+    (rr() < .22 && h < 22 ? palms : trees).push({x, z, r:rr() * 6.28, s:(1.05 + rr() * .45) * (.85 + rr() * .35)}); n++;
   }
   const set = {kind:'tree', spots:trees, ims:[instanced(stumpGeo, bark, trees, LOD_TREE(stumpFarGeo)), instanced(canopyGeo, M('#4f8f3c', {flatShading:true, vertexColors:true}), trees, LOD_TREE(canopyFarGeo))]};
   const pset = {kind:'tree', spots:palms, ims:[instanced(trunkGeo, M('#ffffff', {vertexColors:true, roughness:.95}), palms, LOD_PALM(trunkFarGeo)), instanced(crownGeo, M('#ffffff', {side:THREE.DoubleSide, roughness:.8, vertexColors:true}), palms, LOD_PALM(crownFarGeo))]};
@@ -80,7 +79,7 @@ const hlNear = (x, z, line, w) => { for (let i = 0; i < line.length - 1; i += 2)
   const lm = new THREE.Mesh(geoMerge(lamps), bulbMat); scene.add(lm); HL.meshes.push(lm);
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.7, .62), plaqueMat('后山步道')); const [sx, sz] = HL.stair[0];
   sign.position.set(SG.x, groundAt(SG.x, SG.z) + 1.9, SG.z); sign.rotation.y = SG.ry; sign.translateZ(-.04); scene.add(sign); HL.meshes.push(sign);
-  addLabel('上山步道', sx, groundAt(sx, sz) + 6, sz, true);
+  addLabel('上山步道', sx, 6, sz, true);   /* heights over the ground: azFollow (js/09-azone.js) adds the ground itself */
 })();
 
 /* ---------- the pavilion: a stone platform, four red columns with benches between them, a painted beam, and two tiers of tiled roof ---------- */
@@ -134,7 +133,7 @@ const hlNear = (x, z, line, w) => { for (let i = 0; i < line.length - 1; i += 2)
   /* the four columns and the three bench sides stop you; the front is open */
   for (const sx of [-1, 1]) for (const sz of [-1, 1]){ const [x, z] = hlW(sx * C, sz * C); HL.cols.push(addCircle(x, z, .3)); }
   { let [x, z] = hlW(C, 0); HL.cols.push(addBox(x, z, .3, C - .25, HL.rot)); [x, z] = hlW(-C, 0); HL.cols.push(addBox(x, z, .3, C - .25, HL.rot)); [x, z] = hlW(0, -C); HL.cols.push(addBox(x, z, C - .25, .3, HL.rot)); }
-  addLabel('后山观景亭', HL.x, Y + yP + 4, HL.z, true);
+  addLabel('后山观景亭', HL.x, yP + 4, HL.z, true);
   if (!hlInfo._reg){ hlInfo._reg = true; infos.push(hlInfo); }
 })();
 

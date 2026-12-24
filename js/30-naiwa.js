@@ -131,7 +131,7 @@ function makeNaiwa(shapeKey){
   });
 }
 const NW = makeNaiwa(); scene.add(NW.root);
-const nw = {x:110, z:204, y:0, vy:0, h:Math.PI, air:false, state:'idle', t:0, walkT:0, spd:0, spin:0, vx:0, vz:0};
+const nw = {x:campusNew(110, 204)[0], z:campusNew(110, 204)[1], y:groundRaw(...campusNew(110, 204)), vy:0, h:Math.PI, air:false, state:'idle', t:0, walkT:0, spd:0, spin:0, vx:0, vz:0};
 NW.root.position.set(nw.x, 0, nw.z); NW.root.rotation.y = nw.h;
 
 /* Arm angles are given for the left arm (+x side); the right arm mirrors z.

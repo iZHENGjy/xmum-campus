@@ -5,7 +5,7 @@
    在 js/10-world.js 里先放了一个跟旧礼堂一样大的占位碰撞框（AUDI_GHOST），树和小物件按它摆好以后，这里换成真的。 */
 'use strict';
 const AUDI = (() => {
-  const [x, z] = P(815, 680), rot = 18 * D2R;   /* same spot and heading as the old 礼堂: the front faces the road along the south hedge */
+  const [x, z] = P(815, 680), rot = 18 * D2R + CF.AUDI.ry;   /* its real place and heading: the front looks down the A row's promenade */
   return {x, z, rot, R:55, ZF:12.5, W:21, BACK:-22, HF:21};
 })();
 /* local (x across the front, z out of the front) -> world */
@@ -24,7 +24,8 @@ const audiInfo = {name:'陈华春音乐厅', tag:'礼堂', floors:4, spawn:[...a
   desc:'陈华春音乐厅（Tan Hua Choon Auditorium），A1 西边那栋米白色石材的大楼，有 607 个座位。毕业典礼、学术会议、讲座和文艺演出都在这里办。' +
     '正面是一道弧形的大立面：六根粗大的方柱、正门两边两根圆柱，柱间是深蓝色的竖条玻璃窗，正门上方竖写着金色的「陈华春音乐厅」。门前是一大片灰色石砖广场。'};
 
-(function(){
+const AUDI_Y = groundRaw(AUDI.x, AUDI.z);
+inFrame(CF_HERE, () => {
   const {R, ZF, W, BACK, HF} = AUDI, C0 = ZF - R, TH = Math.asin(W / R);
   const st = newStruct(audiInfo), prev = curStruct; curStruct = st;
   const g = new THREE.Group(); g.position.set(AUDI.x, 0, AUDI.z); g.rotation.y = AUDI.rot; scene.add(g); regGroup(st, g);
@@ -130,10 +131,10 @@ const audiInfo = {name:'陈华春音乐厅', tag:'礼堂', floors:4, spawn:[...a
   curStruct = prev;
   /* the stand-in from js/10-world.js goes */
   { const i = colliders.indexOf(AUDI_GHOST); if (i >= 0) colliders.splice(i, 1); }
-})();
+}, AUDI_Y);
 
 /* ---------- the plaza: grey granite setts from the steps to the road ---------- */
-(function(){
+inFrame(CF_HERE, () => {
   const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d'), rr = mkRng(4417);
   g.fillStyle = '#5a5855'; g.fillRect(0, 0, 256, 256);
   for (let r = 0; r < 16; r++) for (let k = 0; k < 17; k++){
@@ -162,7 +163,7 @@ const audiInfo = {name:'陈华春音乐厅', tag:'礼堂', floors:4, spawn:[...a
       if (!o.hidden && (inPoly(o.x, o.z, AUDI_PLAZA.poly) || inHall(o.x, o.z))){ o.down = true; o.hidden = true; o.s = 0; setKnock(set, i, false, 0, 0); }
     });
   };
-})();
+}, AUDI_Y);
 
 /* the tall windows glow a little after dark */
 { const base = applyTime; applyTime = function(k){ base(k); AUDI.glass.emissiveIntensity = Math.min(.35, cur.win * .3); }; }

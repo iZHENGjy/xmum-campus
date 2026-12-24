@@ -311,11 +311,11 @@ body.wd-open #socStat,body.wd-open #socMenu,body.wd-open #socCard,body.wd-open #
   actSoc.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ac(); sheetEl.hidden ? openSheet() : closeSheet(); });
 
   /* hint over the player you can talk to; it is a button, so on a phone you just tap it */
-  const hintL = addLabel('', 0, -999, 0, false); hintL.dead = true;
+  const hintL = addLabel('', 0, -999, 0, false); hintL.dead = hintL.abs = true;
   hintL.el.className = 'lbl soc-hint'; hintL.el.setAttribute('role', 'button');
   hintL.el.innerHTML = TOUCH ? '点我互动' : '<kbd>F</kbd>互动';
   hintL.el.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); ac(); if (S.target) openMenu(S.target); });
-  const itL = addLabel('👻', 0, -999, 0, false); itL.dead = true; itL.el.className = 'lbl soc-it';
+  const itL = addLabel('👻', 0, -999, 0, false); itL.dead = itL.abs = true; itL.el.className = 'lbl soc-it';
 
   /* ---------- 菜单 ---------- */
   function menuOpts(p){
@@ -422,7 +422,7 @@ body.wd-open #socStat,body.wd-open #socMenu,body.wd-open #socCard,body.wd-open #
   }
   function showBubble(uid, kind, i){
     let B = S.bubbles.get(uid);
-    if (!B){ const L = addLabel('', 0, -999, 0, false); L.dead = true; B = {L, until:0}; S.bubbles.set(uid, B); }
+    if (!B){ const L = addLabel('', 0, -999, 0, false); L.dead = L.abs = true; B = {L, until:0}; S.bubbles.set(uid, B); }
     const emo = kind === 'e';
     B.L.el.className = 'lbl soc-bub' + (emo ? ' emo' : '');
     B.L.el.textContent = emo ? (EMOTES[i] || EMOTES[0]).icon : PHRASES[i] || '…';

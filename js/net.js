@@ -827,7 +827,7 @@
   }
   XNet.lod = {LOD_FULL, LOD_FULL_OUT, LOD_MID, LOD_MID_OUT, GHOST_CAP, liteNaiwa, liteCar, liteGeo};   // 调试：比对简化版和完整版
   function makeGhost(r){
-    const L = addLabel(r.d.name || '?', 0, -999, 0, false);
+    const L = addLabel(r.d.name || '?', 0, -999, 0, false); L.abs = true;
     L.el.style.borderColor = r.d.color || ''; L.el.style.boxShadow = '0 0 0 2px ' + (r.d.color || '#f1c84b');
     L.el.setAttribute('data-net', '1');
     /* n / car：现在的模型（远处为 null）；lod：'full' | 'mid' | 'far'；on：在画（至少有名字）；vis：模型在画（js/96-social.js 看这个） */

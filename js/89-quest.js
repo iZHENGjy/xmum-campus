@@ -113,7 +113,7 @@
   const carStep = () => ({id:'c1_car0', solo:true, text:'坐上你的 Myvi（车就停在旁边）', at:() => { const c = g(() => myCar, null); return c ? [c.x, c.z] : null; }, r:0,
     hint:{pc:'走到车旁按 <kbd>F</kbd> 上车；开车：<kbd>W</kbd><kbd>S</kbd> 油门刹车，<kbd>A</kbd><kbd>D</kbd> 转向', touch:'走到车旁点「上车」；左下摇杆开车', flash:'#act-f'}});
   /* after the last chapter: the 大一 ending (js/89-yearend.js) — go to the A3 steps, everyone is there. Once (flag y1end) */
-  const Y1 = {id:'y1_end', solo:true, text:'大一的最后一天：去 A3 大台阶，大家都在', at:[105, 128], r:7,
+  const Y1 = {id:'y1_end', solo:true, text:'大一的最后一天：去 A3 大台阶，大家都在', at:campusAt([105, 128]), r:7,
     hint:{pc:'期末考完了。走到 A3 大台阶前面（开着车就下车走过去），大家都在等你', touch:'期末考完了。走到 A3 大台阶前面（开着车就下车走过去），大家都在等你'}};
   const yearStep = () => S.ph === 'done' && !S.flags.y1end ? Y1 : null;
   function curStep(){
@@ -266,7 +266,7 @@
     g(() => nwDress(N, Object.assign(wdLook(null), n.look || {})));
     N.root.traverse(o => { if (o.isMesh){ o.castShadow = !TOUCH && !(typeof XQ !== 'undefined' && XQ.level === 'low'); o.receiveShadow = false; } });
     scene.add(N.root);
-    const gy = g(() => groundAt(at[0], at[1]), 0), lbl = addLabel(n.short || n.name, at[0], gy + 3.3, at[1], true); lbl.el.classList.add('q-npc');
+    const gy = g(() => groundAt(at[0], at[1]), 0), lbl = addLabel(n.short || n.name, at[0], gy + 3.3, at[1], true); lbl.abs = true; lbl.el.classList.add('q-npc');
     lbl.el.addEventListener('click', e => { e.stopPropagation(); if (npcNearId() === id) talk(id); });
     const o = {id, N, x:at[0], z:at[1], h:at[2] || 0, lbl, vis:true, t:Math.random() * 6, wave:0, mark:null};
     N.root.position.set(o.x, g(() => groundAt(o.x, o.z), 0), o.z); N.root.rotation.y = o.h;
@@ -504,7 +504,7 @@
   const ringsOff = () => false;
 
   /* ---------- the intro: the first time a new player goes into 奶娃 mode ---------- */
-  const GATE = {x:96, z:242, h:Math.PI};   /* just inside the main gate (the 南门 spawn of walk mode), facing up the axis toward A3 */
+  const [gateX, gateZ, gateH] = campusAt([96, 242, Math.PI]), GATE = {x:gateX, z:gateZ, h:gateH};   /* just inside the main gate (the 南门 spawn of walk mode), facing up the axis toward A3 */
   function placeAtGate(){
     if (g(() => driving, null)) g(() => leaveCar());
     nw.x = GATE.x; nw.z = GATE.z; nw.h = GATE.h; nw.y = g(() => groundAt(nw.x, nw.z), 0); nw.state = 'idle'; nw.air = false;
