@@ -327,7 +327,7 @@
   function sleep(){
     original = true; ST.groups.forEach(g => { g.visible = true; }); for (const m of meshes) m.o.visible = false;
     ST.lbls.forEach(L => { L.dead = false; }); ST.fps.forEach(f => { if ('_gc' in f){ f.color = f._gc; delete f._gc; } });
-    Object.assign(sim, {stage:0, D:0, next:'', moving:false, gone:0, back:false, check:0, lights:1}); sim.sw.fill(0); sim.emit.length = 0; homeAll(); upload(); heapClear();
+    Object.assign(sim, {stage:0, D:0, next:'', moving:false, fell:false, gone:0, back:false, check:0, lights:1}); sim.sw.fill(0); sim.emit.length = 0; homeAll(); upload(); heapClear();
   }
   function loose(i, delay, vx, vy, vz, wx, wy, wz, crush){
     if (stt[i] !== HOME) return; stt[i] = LOOSE; T0[i] = sim.t + delay; const a = i * 3; V[a] = vx; V[a + 1] = vy; V[a + 2] = vz; W[a] = wx; W[a + 1] = wy; W[a + 2] = wz; bnc[i] = 0; crushIt[i] = crush ? 1 : 0; sim.gone++; sim.moving = true;
@@ -420,7 +420,7 @@
   const glassG = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.5, 0, -.35, .55, 0, -.2, .05, 0, .6], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); return g; })();
   const kinds = {};
   function kind(name, geo, mat, n, o){
-    const im = new THREE.InstancedMesh(geo, mat, n); im.frustumCulled = false; im.userData.xp = true; im.castShadow = !!o.shadow && Q > 0; im.receiveShadow = true; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.instanceMatrix.array.fill(0);
+    const im = new THREE.InstancedMesh(geo, mat, n); im.frustumCulled = false; im.userData.xp = true; im.castShadow = !!o.shadow && Q > 0 && !TOUCH; im.receiveShadow = true; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.instanceMatrix.array.fill(0);
     im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); im.visible = false; root.add(im);
     kinds[name] = Object.assign({im, n, i:0, live:0, any:false, p:new Float32Array(n * 3), v:new Float32Array(n * 3), q:new Float32Array(n * 4), w:new Float32Array(n * 3), s:new Float32Array(n), st:new Uint8Array(n), b:new Uint8Array(n), g:15, drag:.05, bounce:.32, lift:.2, flat:.5}, o);
   }
@@ -475,8 +475,8 @@
   function bitsClear(){ for (const n in kinds){ const k = kinds[n]; k.st.fill(0); k.im.instanceMatrix.array.fill(0); k.im.instanceMatrix.needsUpdate = true; k.im.visible = false; k.any = false; } }
 
   /* a big piece breaks up where it is */
-  const RATE = pick(.32, .7, 1);
-  const cnt = v => { v *= RATE; return (v | 0) + (R() < v % 1 ? 1 : 0); };
+  const RATE = pick(.32, .7, 1); let fxK = 1;
+  const cnt = v => { v *= RATE * fxK; return (v | 0) + (R() < v % 1 ? 1 : 0); };
   function shatter(i, energy){
     const a = i * 3, x = P[a], y = P[a + 1], z = P[a + 2], ex = E[a], ey = E[a + 1], ez = E[a + 2], l = Math.hypot(x, z) || 1, ox = x / l, oz = z / l, edge = smooth(.35, 1, Math.max(Math.abs(x) / HX, Math.abs(z) / HZ));
     const at = (n, k, s0, s1) => { for (let q = cnt(k); q > 0; q--){ const o = rr(1, 7) * energy * (.35 + edge); bit(n, x + rr(-ex, ex), Math.max(y + rr(-ey, ey), ground(x, z) + .5), z + rr(-ez, ez), V[a] * .4 + ox * o + rr(-3.5, 3.5), rr(1.5, 9) * energy, V[a + 2] * .4 + oz * o + rr(-3.5, 3.5), rr(s0, s1)); } };
@@ -552,9 +552,9 @@
   }
   function allDown(p){
     sim.stage = 3; sim.tStage = sim.tDown = sim.t; sim.next = '';
-    bringDown(() => true, p, 46, 1.15);
+    bringDown(() => true, p, 58, 1.15);
     sim.emit.push({t1:sim.t + 3.4, rate:pick(11, 26, 44), acc:0, f(){ surge(0, 0, HX, HZ); }}, {t0:sim.t + .6, t1:sim.t + 6.5, rate:pick(4, 8, 13), acc:0, f(){ plume(0, 0, HX * .75, HZ * .75); }}, {t0:sim.t + 2, t1:sim.t + 14, rate:pick(1, 2, 3), acc:0, f(){ const x = rr(-HX, HX), z = rr(-HZ, HZ); dust(x, heap(x, z), z, rr(-1, 1), rr(.5, 2), rr(-1, 1), 6, rr(16, 26), rr(5, 9), .26, .8, .5, 0); }});
-    snd.collapse(1.2); slowmo(.26, 1.25); shake(2.4); ST.lbls.forEach(L => { L.dead = true; }); G.score.a3 = 1; say('A3 没了！！');
+    snd.collapse(1.2); slowmo(.34, .85); shake(2.4); sim.up = 1; ST.lbls.forEach(L => { L.dead = true; }); G.score.a3 = 1; sim.fell = false;
   }
   function mapGrey(){ ST.fps.forEach(f => { if (!('_gc' in f)) f._gc = f.color; f.color = '#8d857a'; }); }
   /* dust racing out along the ground from the foot of the walls, and dust climbing above them */
@@ -587,7 +587,7 @@
   /* ====================================================================================================================
      4. dust: one draw call, moved by the shader
      ==================================================================================================================== */
-  const DN = pick(90, 210, 380), DA = {a:4, b:4, c:4, d:4}, dGeo = new THREE.InstancedBufferGeometry(), dAt = {};
+  const DN = Math.round(pick(90, 210, 380) * (TOUCH ? .7 : 1)), THIN = TOUCH ? .66 : 1, DA = {a:4, b:4, c:4, d:4}, dGeo = new THREE.InstancedBufferGeometry(), dAt = {};
   dGeo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); dGeo.setIndex([0, 1, 2, 0, 2, 3]); dGeo.instanceCount = DN;
   for (const k in DA){ dAt[k] = new THREE.InstancedBufferAttribute(new Float32Array(DN * 4), 4); dAt[k].setUsage(THREE.DynamicDrawUsage); dGeo.setAttribute('d' + k, dAt[k]); }
   for (let i = 0; i < DN; i++) dAt.a.setW(i, -999);
@@ -629,7 +629,7 @@
   function dustW(x, y, z, vx, vy, vz, s0, s1, life, al, drag, rise, tint, gy){
     const i = dI++ % DN; dAt.a.setXYZW(i, x, y, z, sim.t); dAt.b.setXYZW(i, vx, vy, vz, life); dAt.c.setXYZW(i, s0, s1, al, R()); dAt.d.setXYZW(i, Math.max(.05, drag), rise, gy, tint || 0); dUntil = Math.max(dUntil, sim.t + life); dDirty = true;
   }
-  function dust(x, y, z, vx, vy, vz, s0, s1, life, al, drag, rise, tint){ dustW(toX(x, z), F.y + y, toZ(x, z), vx * F.c + vz * F.s, vy, -vx * F.s + vz * F.c, s0, s1, life, al, drag, rise, tint, F.y + ground(x, z)); }
+  function dust(x, y, z, vx, vy, vz, s0, s1, life, al, drag, rise, tint){ const k = THIN * fxK; if (k < 1 && R() > k) return; if (k < 1) al = Math.min(.8, al * (1.25 - .25 * k)); dustW(toX(x, z), F.y + y, toZ(x, z), vx * F.c + vz * F.s, vy, -vx * F.s + vz * F.c, s0, s1, life, al, drag, rise, tint, F.y + ground(x, z)); }
   function dustRing(x, z, n, v, s0, s1, life, al){ const g = groundAt(x, z); for (let k = 0; k < n; k++){ const a = (k + R()) / n * 6.283, c = Math.cos(a), s = Math.sin(a), w = v * rr(.7, 1.15), r = rr(3, 6); dustW(x + c * r, g + rr(.5, 2), z + s * r, c * w, rr(.3, 2.5), s * w, s0 * rr(.8, 1.2), s1 * rr(.8, 1.2), life * rr(.75, 1.2), al * rr(.7, 1), 1.9, rr(.1, .5), 0, g); } }
   const _v = new THREE.Vector3();
   function dustLook(){
@@ -693,7 +693,7 @@
   /* ====================================================================================================================
      6. the giant
      ==================================================================================================================== */
-  const G = {on:false, st:'off', t:0, left:TIME, k:1, slow:1, slowTo:1, slowT:0, vy:0, jump:null, sit:0, sx:0, svx:0, stepN:0, cd:0, laughT:0, touch:0, trauma:0, camP:0, camD:62, cam0:null, camK:0, score:null, stuckT:0, noise:0, smashT:0, endT:0, card:false, hit0:false};
+  const G = {on:false, st:'off', t:0, left:TIME, k:1, slow:1, slowTo:1, slowT:0, vy:0, jump:null, sit:0, sx:0, svx:0, stepN:0, cd:0, laughT:0, touch:0, trauma:0, camP:0, camD:62, cam0:null, camK:0, score:null, stuckT:0, noise:0, look:0, orb:0, orbTo:0, idle:0, smashT:0, endT:0, card:false, hit0:false};
   const newScore = () => ({a3:0, win:0, tree:0, lamp:0, car:0, npc:0}); G.score = newScore();
   const shake = v => { if (!REDUCED) G.trauma = Math.min(3, G.trauma + v); };
   const slowmo = (k, s) => { if (REDUCED) return; G.slowTo = k; G.slowT = s; };
@@ -735,7 +735,7 @@
   /* ---------- cars: thrown by the shock wave, flattened under a foot; put back when he shrinks ---------- */
   const carsHit = new Map();
   const keepCar = c => { if (!carsHit.has(c)){ carsHit.set(c, {x:c.x, z:c.z, h:c.h, hp:c.hp, flat:1}); G.score.car++; } return carsHit.get(c); };
-  function throwCars(x, z, r, v){ for (const c of cars){ if (c === driving || c.air) continue; const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz); if (d > r) continue; keepCar(c); const f = 1 - d / r * .7, l = d || 1; c.vx += dx / l * v * f; c.vz += dz / l * v * f; c.air = true; c.airT = 0; c.vy = v * .85 * f; } }
+  function throwCars(x, z, r, v){ for (const c of cars){ if (c === driving || c.air) continue; const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz); if (d > r) continue; keepCar(c); const f = 1 - d / r * .7, l = d || 1; c.vx += dx / l * v * f; c.vz += dz / l * v * f; c.air = true; c.airT = 0; c.vy = v * 1.75 * f; } }
   function stampCars(x, z, r){ for (const c of cars){ if (c === driving) continue; if (Math.hypot(c.x - x, c.z - z) > r + 1) continue; const k = keepCar(c); if (k.flat < 1) continue; k.flat = .2; c.root.scale.y = .2; snd.glass(.7); if (soundOn) sfx.horn(); dustW(c.x, c.y + 1, c.z, 0, 2, 0, 3, 9, 1.4, .5, 1.5, .3, 0, c.y); } }
   function carsBack(){ carsHit.forEach((k, c) => { c.root.scale.y = 1; if (c === driving) return; Object.assign(c, {x:k.x, z:k.z, h:k.h, hp:k.hp, vx:0, vz:0, vy:0, air:false, lastVy:0, pitch:0, steer:0, y:groundAt(k.x, k.z)}); c.root.position.set(c.x, c.y, c.z); c.root.rotation.set(0, c.h, 0); }); carsHit.clear(); }
 
@@ -775,7 +775,7 @@
   }
   function doJump(){
     if (G.st !== 'on' || G.jump || G.sit > 0 || (nw.state === 'laugh' && G.laughT < 9)) return; nw.state = 'idle';
-    G.jump = {ph:'crouch', t:0}; G.svx -= 3.2;
+    G.jump = {ph:'crouch', t:0}; G.svx -= 3.2; pickSide();
   }
   function launch(){
     const j = G.jump; j.ph = 'air'; j.t = 0; j.v = 49; const fx = Math.sin(nw.h), fz = Math.cos(nw.h), x = lx(), z = lz(); j.vx = fx * G.mv * 15; j.vz = fz * G.mv * 15;
@@ -793,7 +793,7 @@
       if (d < 38 && sim.stage < 3){ if (on){ smash({x:a.x, y:7, z:a.z}, 12, 11, 0, 0); smash({x:a.x, y:20, z:a.z}, 9.5, 7, 0, 0); } hitA3(p, on ? 1 : lerp(.62, .3, d / 38), 'sit'); if (on) crackOpenMore(p); } }
   }
   function crackOpenMore(p){ for (let i = 0; i < N; i++) if (stt[i] === HOME){ const a = i * 3; crkTo[i] = Math.max(crkTo[i], clamp(1.4 - Math.hypot(C[a] - p.x, C[a + 2] - p.z) / 60, .3, 1)); } breakWindows(p, 70, 80); sim.emit.push({t1:sim.t + 1.6, rate:pick(14, 36, 60), acc:0, f(){ tileFall(p, 70); }}); }
-  function doLaugh(){ if (G.st !== 'on' || G.jump || G.sit > 0 || (nw.state === 'laugh' && G.laughT < 9)) return; nw.state = 'laugh'; nw.t = 0; G.laughT = 0; snd.laugh(); }
+  function doLaugh(){ if (G.st !== 'on' || G.jump || G.sit > 0 || (nw.state === 'laugh' && G.laughT < 9)) return; nw.state = 'laugh'; nw.t = 0; G.laughT = 0; snd.laugh(); pickSide(); }
   function laughTick(h){
     const t0 = G.laughT; G.laughT += h; const fx = Math.sin(nw.h), fz = Math.cos(nw.h), y = nw.y + 29;
     if (((G.laughT / .3) | 0) !== ((t0 / .3) | 0) && G.laughT < 1.95){ ring(nw.x + fx * 7, y - 1, nw.z + fz * 7, {x:fx, z:fz}, 3, 25, .85, .55, 92, '#fff3c4'); shake(.3); for (let k = 0; k < 2; k++) spawnPart('ha', nw.x + rr(-9, 9), y + rr(2, 9), nw.z + rr(-9, 9), rr(6, 10), {vy:7, vx:rr(-3, 3), life:1.3, op:1, color:'#d8402c'}); }
@@ -811,8 +811,8 @@
   const hidden = [];
   function start(){
     const w = canStart(); if (w !== 'ok'){ if (w) toast(w, '', 1400); return false; }
-    finishNow(); despawnChasers(); heat = 0; closeShop(); cardEl.hidden = true; G.score = newScore();
-    Object.assign(G, {on:true, st:'grow', t:0, left:TIME, k:1, slow:1, slowTo:1, slowT:0, jump:null, sit:0, sx:0, svx:0, trauma:0, touch:null, camK:0, camP:-.1, camD:62, mv:0, endT:0, step0:0, pitch0:camPitch, hit0:false});
+    finishNow(); loadOn(); despawnChasers(); heat = 0; closeShop(); cardEl.hidden = true; G.score = newScore();
+    Object.assign(G, {on:true, st:'grow', t:0, left:TIME, k:1, slow:1, slowTo:1, slowT:0, jump:null, sit:0, sx:0, svx:0, trauma:0, touch:null, camK:0, camP:-.1, camD:62, mv:0, endT:0, step0:0, look:0, orb:0, orbTo:0, idle:0, pitch0:camPitch, hit0:false});
     G.cam0 = {p:camera.position.clone(), l:camLook.clone(), fov:camera.fov}; nw.spd = 0;
     hidden.length = 0; for (const o of scene.children) if (o.userData.ring && o.visible){ hidden.push(o); o.visible = false; } for (const p of PICKUPS) if (p.m.visible){ hidden.push(p.m); p.m.visible = false; } for (const c of CPS) if (c.g.visible){ hidden.push(c.g); c.g.visible = false; } if (destMark.visible){ hidden.push(destMark); destMark.visible = false; }
     document.body.classList.add('giant'); hud.box.hidden = false; btn.hidden = true; updateActs(); snd.grow(); flash(.5); scare(60); return true;
@@ -823,7 +823,7 @@
     const e = G.hop || {x1:nw.x, z1:nw.z}, g = groundAt(e.x1, e.z1) + 2.4, q = G.pitch0 != null ? G.pitch0 : .32; G.cam0 = {p:new THREE.Vector3(e.x1 + Math.sin(camYaw) * camDist * Math.cos(q), g + camDist * Math.sin(q), e.z1 + Math.cos(camYaw) * camDist * Math.cos(q)), l:new THREE.Vector3(e.x1, g, e.z1), fov:G.cam0.fov}; }   /* he hops out in front of A3, so he is not left standing inside the rubble */
   /* back to normal size: used at the end and by a mode switch */
   function small(){
-    G.on = false; G.st = 'off'; G.k = 1; NW.root.scale.setScalar(NAI_S); if (gfxNwBlob) gfxNwBlob.scale.setScalar(1); ownBlob.visible = false; nw.state = driving ? 'sit' : 'idle'; nw.air = false; nw.vy = 0; nw.spd = 0;
+    loadOff(); G.on = false; G.st = 'off'; G.k = 1; G.look = G.orb = 0; for (const e of NW.eyes) e.scale.x = e.scale.z = 1; NW.root.scale.setScalar(NAI_S); if (gfxNwBlob) gfxNwBlob.scale.setScalar(1); ownBlob.visible = false; nw.state = driving ? 'sit' : 'idle'; nw.air = false; nw.vy = 0; nw.spd = 0;
     if (!driving){ if (footBlocked(nw.x, nw.z)){ const s = shoreNear(nw.x, nw.z); nw.x = s[0]; nw.z = s[1]; } nw.y = groundAt(nw.x, nw.z); }
     for (const o of hidden) o.visible = true; hidden.length = 0; carsBack(); calm(); footIM.visible = false; footIM.instanceMatrix.array.fill(0); footIM.instanceMatrix.needsUpdate = true; crater.visible = false;
     camPitch = G.pitch0 != null ? G.pitch0 : .32; document.body.classList.remove('giant'); hud.box.hidden = true; btn.hidden = false; updateActs(); G.endT = sim.t;
@@ -840,12 +840,23 @@
   function giantCam(dt){
     const tall = innerHeight > innerWidth, down = sim.stage === 3 && sim.t - sim.tDown < 7 ? 1 : sim.stage === 2 && sim.t - sim.tStage < 3 ? .5 : 0;
     G.camD += ((tall ? 84 : 66) + down * 26 + (G.jump && G.jump.ph === 'air' ? 10 : 0) - G.camD) * (1 - Math.exp(-dt * 1.6)); const d = G.camD, g = Math.max(-.9, groundAt(nw.x, nw.z));
-    const ty = lerp(g, floorAt(nw.x, nw.z), .5) + 15 + (nw.y - g) * .5, off = tall ? 3 : 13, rx = Math.cos(camYaw), rz = -Math.sin(camYaw), tx = nw.x + rx * off, tz = nw.z + rz * off;
+    const ty = lerp(g, floorAt(nw.x, nw.z), .5) + 15 + (nw.y - g) * .5, off = tall ? 3 : 13, yaw = camYaw + G.orb, rx = Math.cos(yaw), rz = -Math.sin(yaw), tx = nw.x + rx * off, tz = nw.z + rz * off;
     near.length = 0; for (let i = 0; i < solids.length; i++){ const c = solids[i]; if (!c.dead && Math.hypot(c.cx - tx, c.cz - tz) < d + (c.t ? c.r : Math.hypot(c.hx, c.hz))) near.push(i); }
-    const want = clamp(camPitch - (G.pitch0 || .32) - .1 + down * .05, -.16, 1.2); let p = want; while (p < 1.1 && !clearView(tx, ty, tz, d, p, camYaw)) p += .08;
+    const want = clamp(camPitch - (G.pitch0 || .32) - .1 + down * .05, -.16, 1.2); let p = want; while (p < 1.1 && !clearView(tx, ty, tz, d, p, yaw)) p += .08;
     G.camP += (p - G.camP) * (1 - Math.exp(-dt * (p > G.camP ? 5 : 1.5)));
-    const cp = Math.cos(G.camP), sp = Math.sin(G.camP); _t.set(tx + Math.sin(camYaw) * d * cp, 0, tz + Math.cos(camYaw) * d * cp); _t.y = Math.max(groundAt(_t.x, _t.z) + 5.5, ty + d * sp);
+    const cp = Math.cos(G.camP), sp = Math.sin(G.camP); _t.set(tx + Math.sin(yaw) * d * cp, 0, tz + Math.cos(yaw) * d * cp); _t.y = Math.max(groundAt(_t.x, _t.z) + 5.5, ty + d * sp);
     _w.set(tx, ty + 7 + down * 2, tz); return d;
+  }
+  const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+  /* where the camera goes for a jump or a laugh: round to the side with the clearer view, so his face and the building are both in the picture. camYaw (what the keys steer by) is never touched */
+  const nearA3 = () => ready && !sim.back && Math.abs(lx()) < HX + 26 && Math.abs(lz()) < HZ + 26;
+  function pickSide(){ G.dive = false; if (REDUCED){ G.orbTo = 0; return; } const d = G.camD, g = groundAt(nw.x, nw.z) + 16; giantCam(0); const f = o => { let n = 0; for (const p of [0, .12, .3]) if (clearView(nw.x, g, nw.z, d, p, camYaw + o)) n++; return n; }; const a = f(1), b = f(-1); G.orbTo = Math.max(a, b) ? (a === b ? (G.orbLast || 1) : a > b ? 1 : -1) : 0; G.orbLast = G.orbTo || G.orbLast; if (sim.stage > 1 && nearA3()) G.orbTo *= .45; }   /* standing among the neighbours: swing less */
+  function turnTick(dt){
+    const roar = G.st === 'grow' || (nw.state === 'laugh' && G.laughT >= 9), laugh = nw.state === 'laugh' && !roar, act = !!G.jump || G.sit > .3, idle = G.st === 'on' && !act && G.sit <= 0 && !laugh && !roar && !(nw.spd > .3);
+    G.idle = idle ? (G.idle || 0) + dt : 0; if (!act) G.dive = false; else if (nearA3() && (!G.jump || (G.jump.ph === 'air' && G.jump.v < 14))) G.dive = true; const dive = G.dive;   /* coming down on A3: back to the open front, or the walls would hide him */
+    const to = (act || laugh) ? (G.orbTo || 0) * (dive ? .3 : 1) : 0; G.orb += (to - G.orb) * (1 - Math.exp(-dt * (to && !dive ? 3.4 : 2.6)));
+    let c = wrapA(camYaw + G.orb - nw.h); if (Math.abs(c) > 2.2 && G.look * c < 0) c += c > 0 ? -2 * Math.PI : 2 * Math.PI;   /* keep turning the same way round */
+    const want = G.st === 'shrink' ? 0 : roar || G.idle > .35 ? c + (roar ? 0 : .28) : act ? c * (dive ? .74 : .5) : laugh ? c * .42 : 0; G.look += (want - G.look) * (1 - Math.exp(-dt * (idle || roar ? 7 : 9)));
   }
   function placeCam(dt, k){   /* k: 0 = the normal camera behind a small 奶娃, 1 = the giant's */
     giantCam(dt); const c = G.cam0, e = nwSmooth(k);
@@ -855,10 +866,23 @@
     fitShadow(Math.round(nw.x / 20) * 20, Math.round(nw.z / 20) * 20, 150);
   }
 
+  /* ---------- keep it smooth: twice a second look at the real frame time; too slow = fewer pixels, less dust, fewer bits; smooth again = back up. The size he had before comes back at the end ---------- */
+  const load = {lv:0, ema:16, last:0, next:0, ok:0, pr:0, n:0}, L_PR = [1, .86, .75, .66, .58], L_FX = [1, .8, .64, .5, .4];
+  function setLoad(v){ v = clamp(v, 0, 4); if (v === load.lv || !load.pr) return; load.lv = v; fxK = L_FX[v]; renderer.setPixelRatio(Math.max(.6, load.pr * L_PR[v])); }
+  function loadTick(){
+    const n = performance.now(), d = n - load.last; load.last = n; if (d > 250 || d < 4) return; load.ema += (d - load.ema) * .1;   /* < 4 ms: not a real frame */
+    if (n < load.next) return;
+    if (load.ema > 20.5){ load.next = n + 450; load.ok = 0; setLoad(load.lv + (load.ema > 30 ? 2 : 1)); load.ema = Math.min(load.ema, 22); }
+    else if (load.ema < 17.6){ load.next = n + 1000; if (++load.ok > 4 && G.st === 'on' && (sim.stage < 2 || (sim.fell && sim.t - sim.tFell > 6))){ load.ok = 0; setLoad(load.lv - 1); } }
+  }
+  const loadOn = () => { load.pr = renderer.getPixelRatio(); load.lv = 0; load.ema = 16; load.last = performance.now(); load.next = load.last + 900; load.ok = 0; fxK = 1; }, loadOff = () => { if (load.pr && load.lv) renderer.setPixelRatio(load.pr); load.pr = load.lv = 0; fxK = 1; };
+  if (typeof gfxShadowTick === 'function'){ const base = gfxShadowTick; gfxShadowTick = function(){ base(); if (TOUCH && !original && sim.stage > 1 && ++load.n % 2) renderer.shadowMap.needsUpdate = false; }; }   /* phones redraw the shadows every other frame while it falls */
+
   /* ---------- a frame as a giant (replaces updateNaiwaMode) ---------- */
   function giantFrame(dt){
+    loadTick();
     G.slowT -= dt; if (G.slowT <= 0) G.slowTo = 1; G.slow += (G.slowTo - G.slow) * Math.min(1, dt * (G.slowTo < G.slow ? 16 : 4)); const h = dt * G.slow;
-    G.t += dt; camYawHold = Math.max(0, camYawHold - dt);
+    G.t += dt; camYawHold = Math.max(0, camYawHold - dt); turnTick(dt);
     for (const c of cars) updateCar(c, h, {thr:0, steer:0, brake:true}); carCollisions();
     /* squash and stretch: a spring that steps, jumps and landings push */
     G.svx += (-G.sx * 150 - G.svx * 13) * h; G.sx = clamp(G.sx + G.svx * h, -.42, .4);
@@ -872,7 +896,7 @@
       placeCam(dt, 1 - smooth(.3, 1, k)); if (k >= 1){ dustRing(nw.x, nw.z, pick(5, 8, 12), 8, 1.5, 6, 1.6, .6); small(); cardLater(); return; }
     } else giantMove(h, dt);
     if (G.st === 'on'){ G.left -= dt; if (G.left <= 0){ G.left = 0; if (!G.jump && G.sit <= 0 && G.slow > .8) finish(); } placeCam(dt, 1); }
-    NW.root.position.set(nw.x, nw.y, nw.z); NW.root.rotation.y = nw.h;
+    NW.root.position.set(nw.x, nw.y, nw.z); NW.root.rotation.y = nw.h + G.look;
     sim.bodyPush = G.k > 6 ? {x:lx(), y:nw.y - F.y, z:lz(), r:BODY_R} : null;
     if (!promptEl.hidden) promptEl.hidden = true;
     hud.tick(); simTick(h);
@@ -908,14 +932,18 @@
       if (!G.on){ base(dt, T); return; }
       if (nw.state !== 'laugh') nw.state = 'idle'; nw.air = false; base(dt, T);
       const B = NW.body, [aL, aR] = NW.arms, [eL, eR] = NW.elbows, [lL, lR] = NW.legs, j = G.jump, tm = sim.t;
-      const pose = (k, legs, sz, sx, ex, drop, lean) => { lL.rotation.x = lerp(lL.rotation.x, legs, k); lR.rotation.x = lerp(lR.rotation.x, legs, k); lL.rotation.z = lerp(lL.rotation.z, .3, k); lR.rotation.z = lerp(lR.rotation.z, -.3, k); aL.rotation.set(lerp(aL.rotation.x, sx, k), 0, lerp(aL.rotation.z, sz, k)); aR.rotation.set(lerp(aR.rotation.x, sx, k), 0, lerp(aR.rotation.z, -sz, k)); for (const e of [eL, eR]) e.rotation.x = lerp(e.rotation.x, ex, k); B.position.y = lerp(B.position.y, drop, k); B.rotation.x = lerp(B.rotation.x, lean, k); };
+      const pose = (k, legs, sz, sx, ex, drop, lean) => { lL.rotation.x = lerp(lL.rotation.x, legs, k); lR.rotation.x = lerp(lR.rotation.x, legs, k); lL.rotation.z = lerp(lL.rotation.z, .48, k); lR.rotation.z = lerp(lR.rotation.z, -.48, k); aL.rotation.set(lerp(aL.rotation.x, sx, k), 0, lerp(aL.rotation.z, sz, k)); aR.rotation.set(lerp(aR.rotation.x, sx, k), 0, lerp(aR.rotation.z, -sz, k)); for (const e of [eL, eR]) e.rotation.x = lerp(e.rotation.x, ex, k); B.position.y = lerp(B.position.y, drop, k); B.rotation.x = lerp(B.rotation.x, lean, k); };
       if (j && j.ph === 'crouch') pose(smooth(0, .2, j.t), -.75, .7, .7, -.4, -.2, .22);
       else if (j){ const k = smooth(.0, .3, j.t), s = smooth(18, -14, j.v); pose(k, lerp(.25, -1.42, s), lerp(2.7, 2.25, s) + Math.sin(tm * 22) * .12, 0, -.15, 0, lerp(-.08, -.12, s)); NW.mouth.scale.y = lerp(.05, .16, s); }
       else if (G.sit > 0){ const k = smooth(0, .35, G.sit); pose(k, -1.42, lerp(.5, 1.5, smooth(1, 1.35, G.sit)), -.35, -.5, -NW_SIT_DROP, .04); NW.mouth.scale.y = .1; }
-      else if (nw.spd > .3){ const w = nw.walkT; lL.rotation.x = Math.sin(w) * .62 - Math.max(0, Math.cos(w)) * .22; lR.rotation.x = -Math.sin(w) * .62 - Math.max(0, -Math.cos(w)) * .22; aL.rotation.set(-Math.sin(w) * .5, 0, .85); aR.rotation.set(Math.sin(w) * .5, 0, -.85); eL.rotation.x = eR.rotation.x = -.75; B.rotation.z = Math.sin(w) * .13; B.rotation.x = .06; if (G.touch != null){ aL.rotation.x -= 1.25; aR.rotation.x -= 1.25; B.rotation.x = .16; } }
-      else if (G.touch != null && nw.state !== 'laugh') B.rotation.x = .08;
+      else if (nw.spd > .3){ const w = nw.walkT; lL.rotation.x = Math.sin(w) * .8 - Math.max(0, Math.cos(w)) * .34; lR.rotation.x = -Math.sin(w) * .8 - Math.max(0, -Math.cos(w)) * .34; aL.rotation.set(-Math.sin(w) * .95, 0, 1.1 + Math.cos(w) * .3); aR.rotation.set(Math.sin(w) * .95, 0, -1.1 + Math.cos(w) * .3); eL.rotation.x = eR.rotation.x = -.6; B.rotation.z = Math.sin(w) * .2; B.rotation.y = Math.sin(w) * .42; B.rotation.x = .07; if (G.touch != null){ aL.rotation.x -= 1.25; aR.rotation.x -= 1.25; B.rotation.x = .16; } }
+      else if (G.st === 'on' && nw.state !== 'laugh' && G.idle > .2){   /* standing, face to the camera: cheers over fresh ruins, waves, or pats his belly */
+        const k = smooth(.2, .7, G.idle), won = sim.stage > 1 && tm - (sim.fell ? sim.tFell : sim.tStage) < 4.5, q = G.idle % 5;
+        if (won){ const u = Math.sin(tm * 10); aL.rotation.set(0, 0, lerp(.4, 2.5 + u * .35, k)); aR.rotation.set(0, 0, -lerp(.4, 2.5 - u * .35, k)); eL.rotation.x = eR.rotation.x = -.25; B.rotation.z = u * .11 * k; B.position.y += Math.abs(Math.sin(tm * 10)) * .09 * k; NW.mouth.scale.y = .1 + Math.abs(u) * .06; }
+        else if (q < 2.4){ const e = k * smooth(0, .3, q) * (1 - smooth(2, 2.4, q)); aR.rotation.set(lerp(aR.rotation.x, 0, e), 0, lerp(aR.rotation.z, -2.45 + Math.sin(tm * 11) * .4, e)); eR.rotation.x = lerp(eR.rotation.x, -.2, e); B.rotation.z = -.09 * e; NW.mouth.scale.y = lerp(NW.mouth.scale.y, .07, e); }
+      }
       if (nw.state === 'laugh') NW.mouth.scale.y = Math.max(NW.mouth.scale.y, .1 + Math.abs(Math.sin(T * 13)) * .1);
-      NW.belly.scale.z += -G.sx * .55; const s = NAI_S * G.k; NW.root.scale.set(s * (1 - G.sx * .5), s * (1 + G.sx), s * (1 - G.sx * .5));
+      for (const e of NW.eyes){ e.scale.x = 1.32; e.scale.y *= 1.32; e.scale.z = 1.25; } NW.belly.scale.z += -G.sx * .55; const s = NAI_S * G.k; NW.root.scale.set(s * (1 - G.sx * .5), s * (1 + G.sx), s * (1 - G.sx * .5));
       if (gfxNwBlob) gfxNwBlob.scale.setScalar(.0001); ownBlob.visible = !renderer.shadowMap.enabled; if (ownBlob.visible){ ownBlob.position.set(nw.x, groundAt(nw.x, nw.z) + .2, nw.z); ownBlob.scale.setScalar(G.k * 1.6); }
     }; }
 
@@ -925,6 +953,8 @@
   function simTick(h){
     sim.t += h; if (!ready) return;
     if (sim.next && sim.t >= sim.nextT){ const n = sim.next, p = sim.nextP; if (n === 'wing') wingDown(p); else allDown(p); }
+    /* "gone" is said when it is: nearly every piece is on the heap (or broken up) */
+    if (sim.stage === 3 && !sim.fell && !sim.back){ let up = 0; for (let i = 0; i < N; i++){ const a = i * 3; if (stt[i] === HOME || (stt[i] === LOOSE && P[a + 1] > 13)) up++; } sim.up = up / N; if (up < N * .035 || sim.t - sim.tDown > 7){ sim.fell = true; sim.tFell = sim.t; say('A3 没了！！'); snd.boom(.7); shake(.8); } }
     if (sim.lightsOut){ const q = sim.t - sim.lightsOut; sim.lights = q > 1.1 ? 0 : q > 0 ? (R() < .5 ? .15 : 1) : 1; if (q > 1.1) sim.lightsOut = 0; }
     for (let k = sim.emit.length - 1; k >= 0; k--){ const e = sim.emit[k]; if (e.t0 && sim.t < e.t0) continue; if (e.once){ sim.emit.splice(k, 1); e.f(); continue; } if (sim.t > e.t1){ sim.emit.splice(k, 1); continue; } e.acc += e.rate * h; while (e.acc >= 1){ e.acc--; e.f(); } }
     if (!original){
@@ -966,14 +996,14 @@
     #gnHud small{font-size:12.5px;font-weight:600} #gnSay{position:fixed;z-index:7;left:50%;top:24%;transform:translate(-50%,-50%);font:900 clamp(34px,7vw,74px)/1.1 var(--display);color:#fff;-webkit-text-stroke:2px #7a1f10;text-shadow:0 5px 0 #7a1f10,0 12px 26px rgba(0,0,0,.45);pointer-events:none;opacity:0;white-space:nowrap}
     #gnSay.go{animation:gnS 1.5s cubic-bezier(.2,1.5,.4,1) both} @keyframes gnS{0%{opacity:0;transform:translate(-50%,-50%) scale(.3) rotate(-7deg)}14%{opacity:1;transform:translate(-50%,-50%) scale(1.12) rotate(-3deg)}22%,72%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(-3deg)}100%{opacity:0;transform:translate(-50%,-80%) scale(1) rotate(-3deg)}} @keyframes gnP{to{transform:scale(1.14)}}
     #gnFlash{position:fixed;inset:0;z-index:5;background:#fff6dc;opacity:0;pointer-events:none}
-    body.giant #compass,body.giant #combo,body.giant #act-f,body.giant #act-q,body.giant #act-w,body.giant #act-soc,body.giant #act-n,body.giant #gstat,body.giant #help,body.giant #radio,body.giant #joinHint,body.giant #qhint,body.giant #qphone,body.giant #prompt,body.giant .lbl.minor,body.giant .lbl.gn{display:none!important}
+    body.giant #compass,body.giant #combo,body.giant #act-f,body.giant #act-q,body.giant #act-w,body.giant #act-soc,body.giant #act-n,body.giant #gstat,body.giant #help,body.giant #radio,body.giant #joinHint,body.giant .topbar,body.giant #hstat,body.giant #mini,body.giant #labels,body.giant #card,body.giant #gPickTip,body.giant #lpRow,body.giant #gxach,body.giant #gxcall,body.giant #qhint,body.giant #qphone,body.giant #prompt,body.giant .lbl.minor,body.giant .lbl.gn{display:none!important}
     body.giant #toast,body.giant #ntWrap{display:none!important} #gnBtn{grid-column:1/-1;border-color:#e2502f!important} body:not([data-mode=naiwa]) #gnBtn{display:none}
     #gnCard{position:fixed;z-index:9;left:24px;bottom:24px;width:min(350px,calc(100% - 32px));box-sizing:border-box;padding:18px 20px 16px;background:var(--panel-solid);border-top:4px solid var(--tile);max-height:calc(100% - 48px);overflow:auto;animation:gnC .45s cubic-bezier(.2,1.5,.4,1)} #gnCard[hidden]{display:none} @keyframes gnC{from{transform:translateY(40px) scale(.85);opacity:0}}
     #gnCard .eyebrow{color:var(--tile);font-weight:700;letter-spacing:.2em;font-size:12px} #gnCard h2 small{display:block;font-size:15px;font-weight:600} #gnCard h2{white-space:nowrap;font:800 clamp(21px,6vw,28px)/1.25 var(--display);margin:6px 0 10px;font-variant-numeric:tabular-nums} #gnCard ul{list-style:none;margin:0 0 10px;padding:0;font-size:13.5px} #gnCard li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line)} #gnCard li b{font-variant-numeric:tabular-nums;white-space:nowrap} #gnCard p{margin:0 0 13px;font-size:12.5px;line-height:1.65;color:var(--muted)}
     @media (max-width:700px){ #gnHud{top:calc(var(--safe-t,0px) + 58px)} #gnHud .t{font-size:28px} #gnCard{left:50%;margin-left:calc(min(350px,100% - 32px) / -2);bottom:calc(var(--safe-b,0px) + 14px);padding:14px 16px 12px} #gnCard li{padding:3px 0;font-size:13px} }`; document.head.appendChild(s); }
   const el = (id, h, cls) => { const d = document.createElement('div'); d.id = id; if (cls) d.className = cls; d.innerHTML = h || ''; document.body.appendChild(d); return d; };
   const hud = {box:el('gnHud', '<span class="t">45</span><div class="hp"><i></i></div><small></small>'), say:el('gnSay'), last:'', tick(){
-    const s = Math.ceil(G.left), a = sim.stage === 3 ? 'A3：已经没了' : sim.stage === 0 ? (TOUCH ? '摇杆走路踩 · 坐下 · 大笑' : 'WASD 走路踩 · 空格 跳起来坐下 · R 大笑') : 'A3 还能撑', hp2 = clamp(1 - sim.D / 1.9, 0, 1) * (sim.stage === 3 ? 0 : 1), key = s + a + hp2.toFixed(2);
+    const s = Math.ceil(G.left), a = sim.fell ? 'A3：已经没了' : sim.stage === 3 ? 'A3 撑不住了！' : sim.stage === 0 ? (TOUCH ? '摇杆走路踩 · 坐下 · 大笑' : 'WASD 走路踩 · 空格 跳起来坐下 · R 大笑') : 'A3 还能撑', hp2 = clamp(1 - sim.D / 1.9, 0, 1) * (sim.stage === 3 ? 0 : 1) + (sim.stage === 3 && !sim.fell ? .22 * sim.up : 0), key = s + a + hp2.toFixed(2);
     if (key === this.last) return; this.last = key; const t = this.box.children[0]; t.textContent = s; t.classList.toggle('low', s <= 10); this.box.children[1].firstChild.style.transform = `scaleX(${hp2})`; this.box.children[2].textContent = a; }};
   hud.box.hidden = true;
   const flashEl = el('gnFlash'); const flash = v => { if (REDUCED) return; flashEl.style.transition = 'none'; flashEl.style.opacity = v; void flashEl.offsetWidth; flashEl.style.transition = 'opacity .5s'; flashEl.style.opacity = 0; };
@@ -1001,5 +1031,5 @@
   function slice(){ if (ready) return; const t = performance.now(); let r; do r = job.next(); while (!r.done && performance.now() - t < 9); cutMs += performance.now() - t; if (r.done) done(); else setTimeout(slice, 12); }
   setTimeout(slice, 900);
 
-  window.XGiant = {start, finish, jump:doJump, laugh:doLaugh, reset:hardReset, G, sim, hit:hitA3, get ready(){ return ready; }, get info(){ return {cells:N, cutMs:Math.round(cutMs), original, home:N ? stt.filter(v => v === HOME).length : 0, trees:trees.list.length, cars:carsHit.size, flee:fleeing.size, bits:Object.fromEntries(Object.entries(kinds).map(([k, v]) => [k, v.st.reduce((a, s) => a + (s ? 1 : 0), 0)])), tris:meshes.map(m => [m.b.kind, m.o.geometry.attributes.position.count / 3])}; }};
+  window.XGiant = {load, start, parts:{dust:dMesh, dustGeo:dGeo, kinds, cells:() => meshes.map(m => m.o), heap:heapMesh}, finish, jump:doJump, laugh:doLaugh, reset:hardReset, G, sim, hit:hitA3, get ready(){ return ready; }, get info(){ return {cells:N, cutMs:Math.round(cutMs), original, home:N ? stt.filter(v => v === HOME).length : 0, trees:trees.list.length, cars:carsHit.size, flee:fleeing.size, bits:Object.fromEntries(Object.entries(kinds).map(([k, v]) => [k, v.st.reduce((a, s) => a + (s ? 1 : 0), 0)])), tris:meshes.map(m => [m.b.kind, m.o.geometry.attributes.position.count / 3])}; }};
 })();
