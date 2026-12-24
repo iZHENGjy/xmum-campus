@@ -376,16 +376,17 @@
     attribute vec2 aCell; attribute float aSlot; uniform sampler2D uCells; uniform vec2 uCellN;
     vec4 gCell(float row){ return texture2D(uCells, vec2(floor(aCell.x * 65535.0 + .5) + .5, aSlot * 5.0 + row + .5) / uCellN); }
     vec3 gRot(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }`;
-  const VS_POS = `
+  /* near: a loose piece flying at the camera shrinks away instead of filling the picture (not in the shadow pass, where the camera is the sun) */
+  const VS_POS = near => `
     vec4 gc0 = gCell(0.0), gc3 = gCell(3.0), gs = texture2D(uCells, vec2(.5, aSlot * 5.0 + 4.5) / uCellN);
-    vec3 transformed = gRot(gCell(1.0), (position - gCell(2.0).xyz) * gc0.w) + gc0.xyz;
+    vec3 transformed = gRot(gCell(1.0), (position - gCell(2.0).xyz) * gc0.w${near ? ' * max(step(.5, gc3.z), smoothstep(11.0, 27.0, length((viewMatrix * modelMatrix * vec4(gc0.xyz, 1.0)).xyz)))' : ''}) + gc0.xyz;
     transformed.xz += gs.xy * pow(clamp(position.y / max(gs.z, 1.0), 0.0, 1.2), 1.5) * gc3.z;`;
   function patch(m, lit, wall){
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, {uCells:U.cells, uCellN:U.size, uCrack:U.crack});
       let v = sh.vertexShader.replace('#include <common>', '#include <common>' + VS_HEAD + (lit ? '\nvarying vec4 vGfx; varying vec3 vHome; varying vec3 vHomeN;' : ''));
       if (lit) v = v.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = gRot(gCell(1.0), normal); vHomeN = normal; vHome = position;');
-      v = v.replace('#include <begin_vertex>', VS_POS + (lit ? '\nvGfx = gc3;' : '\n#ifdef USE_COLOR\nvColor *= gc3.w;\n#endif'));
+      v = v.replace('#include <begin_vertex>', VS_POS(lit) + (lit ? '\nvGfx = gc3;' : '\n#ifdef USE_COLOR\nvColor *= gc3.w;\n#endif'));
       sh.vertexShader = v;
       if (lit) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vGfx; varying vec3 vHome; varying vec3 vHomeN; uniform sampler2D uCrack;')
         .replace('#include <map_fragment>', '#include <map_fragment>' + (wall ? `
@@ -886,7 +887,7 @@
       float a = texture2D(noise, uv + warp + vec2(dr, -dr)).r, b = texture2D(noise, vUv * .55 - o + warp * 1.6 - vec2(dr * 1.5, dr)).g, n = a * .68 + b * .32;
       float body = 1.0 - r2, dens = body * 1.18 - (1.0 - n) * (.62 + vI.y * .75), al = smoothstep(.0, .5, dens);
       al *= vI.x * (1.0 - smoothstep(.45, 1.0, vI.y)) * clamp(vY, 0.0, 1.0);
-      al *= 1.0 - .72 * vG.z * (1.0 - smoothstep(.55, 1.25, length(vG.xy * vec2(1.25, .85))));   /* dust between the camera and him is thinner: the player never loses him */
+      al *= 1.0 - .87 * vG.z * (1.0 - smoothstep(.55, 1.25, length(vG.xy * vec2(1.25, .85))));   /* dust between the camera and him is thinner: the player never loses him */
       if (al < .006) discard;
       vec2 L = vec2(sunV.x * cos(vRot) + sunV.y * sin(vRot), -sunV.x * sin(vRot) + sunV.y * cos(vRot));
       float a2 = texture2D(noise, uv + warp + vec2(dr, -dr) + L * .035).r;
