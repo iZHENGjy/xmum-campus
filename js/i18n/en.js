@@ -986,13 +986,13 @@ XI18N.add({
 '开车特效（镜头晃动、速度线）':'Driving effects (camera shake, speed lines)',
 
 /* ---------- the giant dream: a new player's first minute (js/89-giant-intro.js, js/89-cine.js, js/89-quest-data.js) ---------- */
-'坐下去':'Sit down', '空格':'Space', '对准 A3，坐下去！':'Aim at A3 and sit down!', '再坐一下！':'Again!',
+'坐下去':'Sit down', '空格':'Space', '坐塌前面那栋楼！':'Sit on that building and flatten it!', '再坐一下！':'Again!',
 '损失账单':'DAMAGE BILL', '你刚刚坐塌了 A3，一共':'You just sat A3 flat. Total:',
 'A3 百姓大楼 × 1（整栋）':'A3 Baixing Building × 1 (all of it)', 'A3 百姓大楼（半栋）':'A3 Baixing Building (half)', '图书馆的书（全部逾期）':'Library books (all overdue)',
 '窗户 × {0}':'Windows × {0}', '树 × {0}':'Trees × {0}', '路灯、长椅 × {0}':'Lamps and benches × {0}', '停着的车 × {0}':'Parked cars × {0}', '被吓跑的同学 × {0}（奶茶赔礼）':'Students scared off × {0} (bubble tea to say sorry)',
 '校方回复：系统显示 A3「维护中」，明天早八照常上课。':'The university says: A3 shows as "under maintenance". 8 a.m. class goes ahead as usual.', '校方回复：系统显示这栋楼「维护中」，明天早八照常上课。':'The university says: the building shows as "under maintenance". 8 a.m. class goes ahead as usual.',
 '……嗯？':'…huh?', '……！':'…!', '原来是做梦……A3 应该还好好的吧？':'Just a dream… A3 is still standing, right?',
-'欢迎来到 XMUM！我是小满。你在大巴上睡得好香，还说梦话「A3……坐下去……」':'Welcome to XMUM! I\'m Xiaoman. You slept like a log on the bus, and talked in your sleep: "A3… sit down…"',
+'欢迎来到 XMUM！我是小满。你在大巴上又睡着了，还说梦话「A3……坐下去……」':'Welcome to XMUM! I\'m Xiaoman. You fell asleep again on the bus, and talked in your sleep: "A3… sit down…"',
 '送完第一单外卖就能变大':'Deliver your first order to unlock going giant', '你现在也能变大了':'You can go giant now',
 '点右下的「变大」，当 45 秒巨人':'Tap "Giant" at the bottom right to be a giant for 45 s', '按 B 变大，当 45 秒巨人':'Press B to be a giant for 45 s',
 });

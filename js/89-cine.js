@@ -640,9 +640,15 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
     const [cabin, , land, , , gate] = introShots(o), woke = !!(o && o.woke);
     /* the same shot, from second `from` on, played in `dur` seconds */
     const quick = (s, dur, from, cues) => { const k = (s.dur - from) / dur; return Object.assign({}, s, {dur, cues, step:(t, dt) => s.step(from + t * k, dt * k)}); };
+    /* woke (after the giant dream, 2026-12-25): he has already played 20 s, so the way to 小满 is shorter still, about 11 s: a cabin to wake up in, the wheels
+       touching down, the gate. The quick fades in, too: the dips to black were the dark bits people noticed */
+    if (woke) return [
+      Object.assign(quick(cabin, 3.6, 0, [[.15, () => think('……！', 800)], [.8, () => think('原来是做梦……A3 应该还好好的吧？', 2700)], [2.2, () => cap('奶娃航空 XM 2026 · 飞往吉隆坡\nNAIWA AIR · KUL', 1300)]]), {fadeIn:.5}),
+      Object.assign(quick(land, 2.6, 5.8, [[.2, () => cap('吉隆坡国际机场 KLIA\n当地时间 15:40 · 32°C', 2200)]]), {fadeIn:.25}),
+      Object.assign({}, gate, {enter(){ freeSet('fly'); gate.enter(); }, dur:3.8, fadeIn:.45, cues:[[.4, () => cap('XMUM · 南门\n厦门大学马来西亚分校', 2800)]], step:(t, dt) => gate.step(t * gate.dur / 3.8, dt)})
+    ];
     return [
-      quick(cabin, 4.6, 0, woke ? [[.2, () => think('……！', 1000)], [1.2, () => think('原来是做梦……A3 应该还好好的吧？', 2600)], [3.1, () => cap('奶娃航空 XM 2026 · 飞往吉隆坡\nNAIWA AIR · KUL', 1500)]]
-        : [[.4, () => cap('奶娃航空 XM 2026 · 飞往吉隆坡\nNAIWA AIR · KUL', 1900)], [2, () => think('第一次一个人出远门……', 2400)]]),
+      quick(cabin, 4.6, 0, [[.4, () => cap('奶娃航空 XM 2026 · 飞往吉隆坡\nNAIWA AIR · KUL', 1900)], [2, () => think('第一次一个人出远门……', 2400)]]),
       quick(land, 4.6, 4.3, [[1.7, () => cap('吉隆坡国际机场 KLIA\n当地时间 15:40 · 32°C', 2100)]]),
       Object.assign({}, gate, {enter(){ freeSet('fly'); gate.enter(); }, dur:5.4, cues:[[.8, () => cap('XMUM · 南门\n厦门大学马来西亚分校', 3000)]], step:(t, dt) => gate.step(t * gate.dur / 5.4, dt)})
     ];

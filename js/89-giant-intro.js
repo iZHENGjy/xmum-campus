@@ -27,6 +27,8 @@
   /* ---------- what is on screen: one line, one big button, 跳过; the bill; the white of waking up ---------- */
   const css = document.createElement('style'); css.textContent = `
 body.gi-bill #joy,body.gi-on #gnHud,body.gi-on #acts,body.gi-on #qhint,body.gi-on #qbar,body.gi-on #gPickTip{display:none!important}
+/* the game's own HUD is off from the click on (js/72-giant.js hides it only once he grows): the first second is A3 and the small 奶娃, nothing else */
+body.gi-on .topbar,body.gi-on #hstat,body.gi-on #mini,body.gi-on #compass,body.gi-on #combo,body.gi-on #gstat,body.gi-on #help,body.gi-on #radio,body.gi-on #joinHint,body.gi-on #labels,body.gi-on #card,body.gi-on #lpRow,body.gi-on #gxach,body.gi-on #gxcall,body.gi-on #qphone,body.gi-on #prompt,body.gi-on #toast,body.gi-on #ntWrap{display:none!important}
 #giLine{position:fixed;z-index:8;left:50%;top:calc(var(--safe-t,0px) + 22px);transform:translateX(-50%);max-width:calc(100% - 32px);box-sizing:border-box;padding:10px 20px;border-radius:999px;
   background:rgba(20,16,12,.55);color:#fff;font:800 clamp(17px,4.4vw,24px)/1.3 var(--display);text-align:center;pointer-events:none;white-space:nowrap;text-shadow:0 2px 6px rgba(0,0,0,.4)}
 #giLine[hidden],#giBtn[hidden],#giSkip[hidden],#giBill[hidden]{display:none}
@@ -51,11 +53,12 @@ body.gi-bill #joy,body.gi-on #gnHud,body.gi-on #acts,body.gi-on #qhint,body.gi-o
 #giBill li b{white-space:nowrap;font-variant-numeric:tabular-nums}
 #giBill p{margin:8px 0 0;color:#5a4a3a;font-size:13px}
 #giBill .go{display:block;margin:12px auto 0;padding:9px 22px;border-radius:999px;border:0;background:#c8401f;color:#fff;font:800 15px/1 var(--body);cursor:pointer}
-#giWhite{position:fixed;z-index:10;inset:0;background:#fffaf0;opacity:0;pointer-events:none;transition:opacity .55s}
+#giWhite{position:fixed;z-index:45;inset:0;background:#fffaf0;opacity:0;pointer-events:none;transition:opacity .55s}
 #giWhite.on{opacity:1}`;
   document.head.appendChild(css);
   const mk = (tag, id, html) => { const e = document.createElement(tag); e.id = id; if (html) e.innerHTML = html; e.hidden = true; document.body.appendChild(e); return e; };
   const line = mk('div', 'giLine'), btn = mk('button', 'giBtn'), skip = mk('button', 'giSkip', '跳过 ›'), bill = mk('div', 'giBill'), white = mk('div', 'giWhite');
+  white.className = 'cine-ui';   /* js/89-cine.js hides everything that is not .cine-ui while a film plays; the white has to stay over its first second */
   white.hidden = false; btn.type = skip.type = 'button';
   btn.innerHTML = '坐下去' + (TOUCH ? '' : '<small>空格</small>');
   const say = s => { if (line.textContent !== s) line.textContent = s; line.hidden = !s; };
@@ -103,8 +106,8 @@ body.gi-bill #joy,body.gi-on #gnHud,body.gi-on #acts,body.gi-on #qhint,body.gi-o
     replaying = again; st = 'wait'; t = 0; inputT = 0; sits = 0; fellT = -1; times.click = performance.now(); times.ctrl = times.bill = times.film = 0;
     hour0 = g(() => XClock.hour(), null); g(() => XClock.set(18.25));   /* golden hour: the best light on A3 */
     standAtA3(); ui(true); btn.hidden = true; say('……');
-    g(() => { if (GI().prepare) GI().prepare('A3'); });
-    loop();
+    g(() => GI().prepare('A3'));
+    tryGrow(); loop();                            /* A3 was cut on the title page: he grows on the click, no second of the normal camera */
   }
   /* waits (walking about, small) until A3 is cut (XGiant.prepare, started on the title page), at most 4 s; then grows */
   function tryGrow(){
@@ -116,8 +119,9 @@ body.gi-bill #joy,body.gi-on #gnHud,body.gi-on #acts,body.gi-on #qhint,body.gi-o
     /* intro mode: no card, no cool-down, no record; place:false = he stays where standAtA3 put him (the wide camera above is set for that spot) */
     const ok = !!G.start({intro:true, time:TIME, target:'A3', place:false, onEnd});
     if (!ok){ giveUp(); return false; }                   /* can't be a giant right now (js/72-giant.js says why only to itself): the opening as before */
+    softFlash();
     if (!replaying) g(() => XQuest.flag('giantDream'));
-    st = 'giant'; t = 0; inputT = 0; say('对准 A3，坐下去！'); btn.hidden = false;
+    st = 'giant'; t = 0; inputT = 0; say('坐塌前面那栋楼！'); btn.hidden = false;
     return true;
   }
   /* js/72-giant.js: called once when he has shrunk back by himself (his 20 s ran out first), or with null when a mode switch or a reset ended him */
@@ -126,6 +130,8 @@ body.gi-bill #joy,body.gi-on #gnHud,body.gi-on #acts,body.gi-on #qhint,body.gi-o
     if (!b){ setTimeout(() => { if (st === 'giant' || st === 'wait') (mode === 'naiwa' ? wake : cleanup)(); }, 0); return; }
     if (st === 'giant') showBill(b);
   }
+  /* js/72-giant.js flashes the screen white (.5) as he grows; on a white plaza at dusk that hid A3 for half a second. Here: a short, faint one */
+  function softFlash(){ const f = document.getElementById('gnFlash'); if (!f) return; f.style.transition = 'none'; f.style.opacity = .15; void f.offsetWidth; f.style.transition = 'opacity .3s'; f.style.opacity = 0; }
   /* he could not grow: no dream, and nothing to wake up from: the opening film as before */
   function giveUp(){ cleanup(); g(() => XQuest.playIntro(false)); }
   function tick(dt){
@@ -137,6 +143,10 @@ body.gi-bill #joy,body.gi-on #gnHud,body.gi-on #acts,body.gi-on #qhint,body.gi-o
     const Z = C.G, sim = C.sim;
     if (!G.on){ if (Z.st === 'off') wake(); return; }      /* something else ended him: go on with the story */
     G = C;
+    /* the camera stays in front of A3, a little to one side. js/72-giant.js swings it up to ~55° round for a jump; on a wide screen that put it over the
+       wings, it climbed to clear them and looked straight down on the roof, 奶娃 out of the picture. 0.3 keeps him and the falling half in view (2026-12-25,
+       until js/72-giant.js has a camera option for the intro) */
+    if (Math.abs(Z.orbTo || 0) > .3) Z.orbTo = Math.sign(Z.orbTo) * .3;
     if (g(() => XGuide.on, false)){ g(() => XGuide.close()); g(() => XGuide.closeMap()); }   /* P / M pressed by chance: the guide and the map wait until he is awake */
     if (g(() => gx.paused, false)) return;                /* paused, or the tab is in the background: the dream waits too */
     if (want && performance.now() < want && canSit()){ want = 0; G.jump(); }
@@ -145,7 +155,8 @@ body.gi-bill #joy,body.gi-on #gnHud,body.gi-on #acts,body.gi-on #qhint,body.gi-o
     t += dt;
     if (sim.stage > 0 && sits === 0) sits = 1;
     /* the words: one line at a time */
-    say(sim.fell ? '' : sim.stage === 3 ? '' : sim.stage === 2 ? '再坐一下！' : sim.stage === 1 ? '' : '对准 A3，坐下去！');
+    say(sim.stage === 3 ? '' : sim.stage === 2 ? '再坐一下！' : sim.stage === 1 ? '' : '坐塌前面那栋楼！');
+    if (sim.stage === 3 && !btn.hidden){ btn.hidden = true; btn.classList.remove('pulse'); }   /* all down: nothing on the ruins but the skip */
     /* standing there doing nothing: the button asks, then he sits by himself */
     const idle = t - inputT;
     btn.classList.toggle('pulse', sim.stage < 3 && idle > 2.5);
@@ -153,7 +164,7 @@ body.gi-bill #joy,body.gi-on #gnHud,body.gi-on #acts,body.gi-on #qhint,body.gi-o
     if (sim.stage < 3 && t > SAVE_AT) bringDown();
     if (t > TIME && sim.stage < 3) bringDown();
     if (sim.fell && fellT < 0) fellT = t;
-    if (fellT >= 0 && t - fellT > 2.4) showBill();
+    if (fellT >= 0 && t - fellT > 1.6) showBill();
     if (t > TIME + 6) showBill();                          /* never stuck in the dream */
   }
   function loop(){
@@ -187,7 +198,7 @@ body.gi-bill #joy,body.gi-on #gnHud,body.gi-on #acts,body.gi-on #qhint,body.gi-o
     const n = bill.querySelector('.n'), t0 = performance.now();
     const up = () => { if (bill.hidden) return; const k = Math.min(1, (performance.now() - t0) / 1100); n.textContent = rm(sum * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(up); };
     up(); g(() => sfx.ding());
-    setTimeout(() => { if (st === 'bill') wake(); }, 4600);
+    setTimeout(() => { if (st === 'bill') wake(); }, 3800);
   }
 
   /* ---------- waking up: white, the giant and A3 put back, the clock back, then the opening film from the cabin ---------- */
@@ -199,7 +210,9 @@ body.gi-bill #joy,body.gi-on #gnHud,body.gi-on #acts,body.gi-on #qhint,body.gi-o
       bill.hidden = true; document.body.classList.remove('gi-bill'); ui(false);
       if (hour0 != null) g(() => XClock.set(hour0)); hour0 = null;
       film();
-      setTimeout(() => white.classList.remove('on'), 120);
+      /* the white stays until the cabin is on screen: the film builds the plane under it (about a second), so he wakes from light into the cabin, never into black */
+      const t0 = performance.now(), off = () => { const c = g(() => XCine.state, null); if (!c || !c.on || (c.shot >= 0 && c.ph === 'play') || performance.now() - t0 > 4000) white.classList.remove('on'); else requestAnimationFrame(off); };
+      requestAnimationFrame(off);
     }, 600);
   }
   function film(){
