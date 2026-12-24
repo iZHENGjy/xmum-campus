@@ -175,7 +175,7 @@ const LOOK = window.LOOK = (() => {
           diffuseColor.rgb *= mix( vec3( 1.0 ), mix( vec3( 0.80, 0.76, 0.76 ), vec3( 1.16, 1.12, 1.04 ), lah ), laf );
         #endif
       #else
-      if ( abs( laN.y ) < 0.5 && length( vViewPosition ) < 140.0 ) {
+      if ( lookK.z > 0.5 && abs( laN.y ) < 0.5 && length( vViewPosition ) < 140.0 ) {
         float lau = dot( laW.xz, normalize( vec2( - laN.z, laN.x ) ) );
         float las = texture2D( lookNoise, vec2( lau * 0.093, laW.y * 0.0055 ) ).r * 0.55 + texture2D( lookNoise, vec2( lau * 0.31 + 0.2, laW.y * 0.013 ) ).r * 0.45, lab = texture2D( lookNoise, vec2( lau * 0.011, laW.y * 0.019 + 0.6 ) ).r;
         diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.80, 0.79, 0.77 ), smoothstep( 0.50, 0.74, las ) * smoothstep( 0.25, 0.6, lab ) * smoothstep( 140.0, 90.0, length( vViewPosition ) ) ) * ( 0.95 + 0.10 * lab );
@@ -472,9 +472,12 @@ const LOOK = window.LOOK = (() => {
   const GLASS = new Set([millGlassMat, LY3_GLASS, glassRoofMat]);   /* models of glass, whole material */
   const seen = new WeakSet();   /* objects, not materials: one material can sit on a kerb first and on a tower later */
   const tall = o => { const g = o.geometry; if (!g || !g.attributes || !g.attributes.position) return false; if (!g.boundingBox) g.computeBoundingBox(); const im = o.isInstancedMesh && o.instanceMatrix.array; return (g.boundingBox.max.y - g.boundingBox.min.y) * o.matrixWorld.getMaxScaleOnAxis() * (im ? Math.hypot(im[4], im[5], im[6]) : 1) > 7; };
+  /* rain streaks are for buildings: never on cars, people or whatever turns up later in the game (they would slide over a moving white body) */
+  const house = o => { if (st.marks > 4 || o.isSkinnedMesh || o.isInstancedMesh || !o.geometry.attributes.position) return false; for (let p = o; p; p = p.parent) if (p.userData.xpDyn) return false; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() > 7; };
   function mark(){
+    st.marks = (st.marks || 0) + 1;
     const def = (m, n, v) => { if (m.defines && m.defines[n]) return; m.defines = m.defines || {}; m.defines[n] = v || 1; m.needsUpdate = true; };
-    scene.traverse(o => { if (!o.material || seen.has(o)) return; seen.add(o); for (const m of [].concat(o.material)){ if (groundish(m)){ def(m, 'LOOK_GROUND'); if (!grassy(m) && m !== waterMat) def(m, 'LOOK_HARD'); } else if (m.isMeshStandardMaterial && !m.transparent){ if (m.map === tileTex) def(m, 'LOOK_ROOF'); if (GLASS.has(m)) def(m, 'LOOK_GLASS', 2); if (m.color.r + m.color.g + m.color.b > 1.5 || tall(o)){ def(m, 'LOOK_WALL'); if (m.map && m.map !== tileTex) def(m, 'LOOK_GLASS'); } } } });
+    scene.traverse(o => { if (!o.material || seen.has(o)) return; seen.add(o); for (const m of [].concat(o.material)){ if (groundish(m)){ def(m, 'LOOK_GROUND'); if (!grassy(m) && m !== waterMat) def(m, 'LOOK_HARD'); } else if (m.isMeshStandardMaterial && !m.transparent){ if (m.map === tileTex) def(m, 'LOOK_ROOF'); if (GLASS.has(m)) def(m, 'LOOK_GLASS', 2); if (tall(o) || (m.color.r + m.color.g + m.color.b > 1.5 && house(o))){ def(m, 'LOOK_WALL'); if (m.map && m.map !== tileTex) def(m, 'LOOK_GLASS'); } } } });
     for (const m of wallMats){ def(m, 'LOOK_WALL'); def(m, 'LOOK_GLASS'); }
   }
 
@@ -482,7 +485,7 @@ const LOOK = window.LOOK = (() => {
   let T0 = 0;
   function tick(dt, T){
     const out = XWeather.outside(), lamp = Math.min(1, bulbMat.emissiveIntensity), hole = typeof mode !== 'undefined' && mode === 'hole';
-    U.lookK.value.x = out ? lamp : 0; U.lookK.value.y = k.ao * (hole ? 0 : 1); U.lookK.value.w = wx.wet;
+    U.lookK.value.x = out ? lamp : 0; U.lookK.value.y = k.ao * (hole ? 0 : 1); U.lookK.value.w = wx.wet; U.lookK.value.z = out && Math.abs(camera.position.x) < 2500 && Math.abs(camera.position.z) < 2500 ? 1 : 0;   /* z: no rain streaks on walls in rooms and film sets */
     const nt = st.night = Math.max(0, Math.min(1, 1 - (sun.intensity * (1 - cur.moon) - .15) / .6)), fl = k.flood * (.2 + .8 * nt) * (1 - .7 * Math.min(1, hemi.intensity * (1 - cur.moon) * Math.max(wx.rain, wx.storm, wx.cloud) * 1.6)); U.lookFlood.value.x = fl; U.lookFlood.value.y = fl * .76; U.lookFlood.value.z = fl * .47;   /* at dusk the sun still does the work: the floodlights only fade in */
     U.lookLamp.value.x = k.lamp; U.lookLamp.value.y = k.lamp * .74; U.lookLamp.value.z = k.lamp * .42;
     const c3 = (u, c, k3) => { u.value.x = c.r * k3; u.value.y = c.g * k3; u.value.z = c.b * k3; };
