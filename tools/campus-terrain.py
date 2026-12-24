@@ -43,9 +43,14 @@ WATER = -7.7
 pads = []
 def pad(k, w, d, y=None, dx=0, dz=0, r=0):
     x, z, a = FR[k]; a += r; c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); pads.append([k, x + dx, z + dz, w, d, a, y])
-for k, y in dict(LY1=None, LY2=3, LY4=-1.8, LY5=-2, LY6=None, LY7=None, LY8=None, LY9=None).items(): pad(k, 46, 46, y, r=24 if k == 'LY1' else 45 if k in ('LY5', 'LY9') else 38)
+for k, y in dict(LY1=None, LY2=3, LY4=-1.8, LY5=-2, LY6=None, LY7=None, LY8=None, LY9=None).items():   # the two arms of the cross, and the corner on the east side where the way in is (js/09-ly.js)
+    r = 24 if k == 'LY1' else 45 if k in ('LY5', 'LY9') else 38; t, lx, lz = math.radians(r), *((27, 30.2) if k == 'LY1' else (22.7, 22.7)); h = 14
+    if y is None: y = float(np.mean([S(nat, FR[k][0] + a, FR[k][1] + b) for a in (-15, 0, 15) for b in (-15, 0, 15)]))
+    pad(k, lx * 2 + 5, 20, y, r=r); pad(k, 20, lz * 2 + 5, y, r=r); pad(k, 20, 20, y, dx=h * math.cos(t) + h * math.sin(t), dz=h * math.sin(t) - h * math.cos(t), r=r)
 pad('LY3', 62, 70, 3, r=-7.7); pads.append(['LY3f', 65, -243, 68, 46, -7.7, 3])
-for k, y in dict(D1=-2, D2=-2, D3=-2, D4=-2, D5=None).items(): pad(k, 52, 52, y)
+# the D blocks: the box round the four wings, in the block's own directions: x0, x1, z0, z1 of js/09-dzone.js, its angle, height
+for k, (x0, x1, y0, y1, r, y) in dict(D1=(-40.4, 37.8, -27.1, 27, -18.7, -2), D2=(-40.8, 37.2, -27.3, 27.9, -17.6, -2), D3=(-35.8, 39, -27.2, 29, -14.6, -2), D4=(-44.9, 38.9, -27.3, 28, 7.1, -2), D5=(-39.7, 45.5, -27.5, 27.8, 11.2, None)).items():
+    mx, mz, t = (x0 + x1) / 2, (y0 + y1) / 2, math.radians(r); pad(k, x1 - x0 + 5, y1 - y0 + 5, y, dx=mx * math.cos(t) - mz * math.sin(t), dz=mx * math.sin(t) + mz * math.cos(t), r=r)
 pads += [['D6', *FR['D6'][:2], 56, 56, 43, -2], ['B1', FR['B1'][0] + 1, FR['B1'][1] + 8, 132, 78, .5, -2.6], ['COURTS', *FR['COURTS'][:2], 118, 58, 0, -4], ['FIELD', *FR['FIELD'][:2], 112, 176, 11.2, -6]]
 pads += [['AUDI', *FR['AUDI'][:2], 46, 48, -33.9, 2.6], ['AUDIP', FR['AUDI'][0] + 17.3, FR['AUDI'][1] + 25.7, 52, 44, -33.9, 2.6]]   # the hall and its forecourt
 ia = lambda t, r: (-236.2 + r * math.sin(math.radians(t)), 8.3 + r * math.cos(math.radians(t)))

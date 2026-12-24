@@ -177,7 +177,7 @@ for (let i = 0; i < NPC_WALK; i++){
 /* small groups chatting on the plazas (their own random stream, so the shared sequence is unchanged) */
 const npcGroups = [];
 (function(){
-  const rr = mkRng(2468), spots = [[94, 127], [146, 127], [44, -139], [70, -140], [366, -128], [420, 7], [150, 190], [200, 125]].map(p => campusNew(p[0], p[1]));
+  const rr = mkRng(2468), spots = [[94, 127], [146, 127], [44, -139], [70, -140], [366, -128], [420, 7], [150, 190], [200, 125]].map(p => campusNew(p[0], p[1])); spots[4] = [324.6, -207];   /* by the footpath outside D4: the old spot is under D3's north wing now */
   const sizes = [3, 2, 2, 2, 3, 2, 0, 2];   /* members per group, 16 in all */
   spots.forEach(([gx, gz], k) => {
     const n = sizes[k], g = {x:gx, z:gz, r:.5 + n * .14, talk:0, next:1 + rr() * 3};

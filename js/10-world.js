@@ -258,10 +258,11 @@ const p2 = {name:'研究生研究中心（二期）', tag:'二期', desc:'平面
 p2.spawn = [-438, -10, Math.PI];   /* on its service road, in front of the middle block */
 
 /* LY dorm towers + LY3 dining */
-const lyDesc = '校内宿舍楼。十字形平面的高层塔楼，房间带独立卫浴。';
+const lyDesc = '校内宿舍楼。十六层的十字形塔楼，下面六层红砖、上面白墙，红色钢架托着瓦顶，房间带独立卫浴。';
+dzPave = regWet(flatMat('#ffffff', 2, {vertexColors:true}), .4);   /* the brick paving of the dorms */
 [['LY6',820,95],['LY7',945,95],['LY8',1200,90],['LY9',1340,90],['LY2',975,190],['LY4',1200,175],['LY5',1320,178]].forEach(([n, px, py]) =>
-  inFrame(CF[n], () => crossB({name:n, tag:'宿舍', desc:lyDesc, px, py, rot:{LY5:45, LY9:45}[n] || 38, placeRot:0, ap:64, tp:22, bp:64, floors:16, variant:2, roof:'#c24d2a', minor:true, brick:4, crown:true, digit:+n.slice(2)})));
-inFrame(CF.LY1, () => crossB({name:'LY1', tag:'LY 区', desc:'LY 区的一栋。官网的住宿页没有列出它的用途。', px:870, py:205, rot:24, placeRot:0, ap:64, tp:22, bp:64, floors:16, variant:2, roof:'#c24d2a', minor:true, brick:4, crown:true, digit:1}));
+  inFrame(CF[n], () => lyTower({name:n, tag:'宿舍', desc:lyDesc, at:P(px, py), rot:{LY5:45, LY9:45}[n] || 38, LX:22.7, LZ:22.7})));   /* js/09-ly.js */
+inFrame(CF.LY1, () => lyTower({name:'LY1', tag:'LY 区', desc:'LY 区的一栋，比另外八栋大一圈。官网的住宿页没有列出它的用途。', at:P(870, 205), rot:24, LX:27, LZ:30.2}));
 inFrame(CF_HERE, () => { ly3Build(); xmumBuild(); }, campusRaw(60, -292.9));   /* js/09-lakeside.js */
 
 /* D dorms around D6 dining (js/09-dzone.js) */
