@@ -18,7 +18,7 @@ const LOOK = window.LOOK = (() => {
   const mapRT = new THREE.WebGLRenderTarget(4, 2, {minFilter:THREE.LinearFilter, magFilter:THREE.LinearFilter, format:THREE.RGBAFormat, generateMipmaps:false});
   const hgtRT = new THREE.WebGLRenderTarget(4, 2, {minFilter:THREE.LinearFilter, magFilter:THREE.LinearFilter, format:THREE.RGBAFormat, generateMipmaps:false});   /* R: buildings, G: trees; height above the ground / 90 */
   const U = {
-    lookHgt:{value:share(hgtRT.texture)}, lookNoise:{value:null}, lookTime:{value:v4()}, lookHor:{value:v4()}, lookTop:{value:v4()}, lookLit:{value:v4()}, lookCloud:{value:null}, lookLeaf:{value:null}, lookWind:{value:v4()}, lookCld:{value:v4()},
+    lookHgt:{value:share(hgtRT.texture)}, lookNoise:{value:null}, lookTime:{value:v4()}, lookHor:{value:v4()}, lookTop:{value:v4()}, lookLit:{value:v4()}, lookCloud:{value:null}, lookLeaf:{value:null}, lookFogC:{value:v4()}, lookWind:{value:v4()}, lookCld:{value:v4()},
     lookMap:{value:share(mapRT.texture)},
     lookBox:{value:v4(BOX.x0, BOX.z0, 1 / BOX.w, 1 / BOX.h)},
     lookK:{value:v4()},                         /* x: 夜里灯光的强度  y: 接触阴影的强度  z: 太阳方向的暖雾  w: 地面湿的程度 */
@@ -258,17 +258,26 @@ const LOOK = window.LOOK = (() => {
   C.fog_fragment = `
     #ifdef USE_FOG
       float fogFactor = smoothstep( fogNear, fogFar, fogDepth );
-      vec3 lkFog = fogColor;
       #ifdef TONE_MAPPING
         fogFactor = max( fogFactor, 0.8 * ( 1.0 - exp( - fogDepth * 0.8 / fogFar ) ) );
-        #if defined( STANDARD ) && NUM_DIR_LIGHTS > 0
-          float lkS = max( dot( - normalize( vViewPosition ), directionalLights[ 0 ].direction ), 0.0 );
-          lkFog += directionalLights[ 0 ].color * ( 0.055 * lkS * lkS * lkS * lkS );
-        #endif
-        lkFog = toneMapping( lkFog );
       #endif
-      gl_FragColor.rgb = mix( gl_FragColor.rgb, lkFog, fogFactor );
+      #ifdef LOOK_ADD   /* light added on top (lamp pools, beacons, light columns): mist swallows it. Mixing in the fog colour would ADD fog, which is how they used to glow white through a storm */
+        gl_FragColor.rgb *= 1.0 - fogFactor * LOOK_ADD;
+      #else
+        #ifdef STANDARD
+          /* the fog takes the colour the sky has in that direction: under a storm lid it gets darker higher up, so a tower sinks into the cloud behind it instead of standing there as a pale slab */
+          vec3 lkV = normalize( vViewPosition ); vec3 lkFog = lookFogC.rgb * ( 1.0 - lookFogC.w * smoothstep( 0.02, 0.30, - dot( lkV, viewMatrix[ 1 ].xyz ) ) );
+          #if defined( TONE_MAPPING ) && NUM_DIR_LIGHTS > 0
+            float lkS = max( - dot( lkV, directionalLights[ 0 ].direction ), 0.0 ); lkS *= lkS;
+            lkFog += directionalLights[ 0 ].color * ( 0.05 * lkS * lkS );
+          #endif
+        #else
+          vec3 lkFog = toneMapping( fogColor );
+        #endif
+        gl_FragColor.rgb = mix( gl_FragColor.rgb, lkFog, fogFactor );
+      #endif
     #endif`;
+  C.fog_pars_fragment += '\n#if defined( USE_FOG ) && defined( STANDARD )\n uniform vec4 lookFogC;\n#endif\n#ifndef TONE_MAPPING\n vec3 toneMapping( vec3 c ) { return c; }\n#endif\n';
 
   /* ---------- the cloud picture: cumulus built from hundreds of overlapping balls, stored as surface direction + height + cover ---------- */
   const CW = XQ.touch ? 1024 : 2048, CH = CW / 8, PXR = CW / (Math.PI * 2);
@@ -329,7 +338,7 @@ const LOOK = window.LOOK = (() => {
       c += sunCol * glow * (s4 * 0.05 + low * s8 * s8 * 0.16 * band + s8 * s8 * s8 * s8 * s8 * s8 * s8 * 0.26) * up;
       float disc = smoothstep(0.99955, 0.99975, s) * step(0.5, glow);
       /* high thin cloud: streaks on a flat ceiling */
-      #if HQ > 0
+      #if HQ > 1
       if (cK.w > 0.01 && d.y > 0.03){
         vec2 q = d.xz / (d.y + 0.16); float n = texture2D(cNoise, vec2(q.x * 0.10 + cDrift * 0.6, q.y * 0.33)).r * 0.6 + texture2D(cNoise, q * vec2(0.23, 0.6) + 0.4).r * 0.4;
         c = mix(c, cCol * 0.55 + sunCol * 0.5, smoothstep(0.46, 0.80, n) * cK.w * smoothstep(0.03, 0.22, d.y));
@@ -362,11 +371,11 @@ const LOOK = window.LOOK = (() => {
       /* overcast: a lid of soft lumps, darker bellies, a lighter strip near the horizon */
       if (cK.y > 0.01 && d.y > -0.02){
         vec2 q = d.xz / (max(d.y, 0.0) + 0.13) * 0.11 + cDrift * 3.0; float n = texture2D(cNoise, q).r;
-        #if HQ > 0
+        #if HQ > 1
           n = n * 0.65 + texture2D(cNoise, q * 2.7 + 0.3).r * 0.35;
         #endif
         float b = smoothstep(0.30, 0.68, n); vec3 lid = mix(hor * (1.10 + 0.10 * cK.z), hor * mix(0.80, 0.52, cK.z), b);
-        c = mix(c, mix(hor, lid, smoothstep(0.0, 0.16, d.y)), cK.y);
+        c = mix(c, mix(hor, lid, smoothstep(0.02, 0.30, d.y)), cK.y);
       }
       gl_FragColor = vec4(c, 1.0);
       #include <tonemapping_fragment>
@@ -487,7 +496,20 @@ const LOOK = window.LOOK = (() => {
     const def = (m, n, v) => { if (m.defines && m.defines[n]) return; m.defines = m.defines || {}; m.defines[n] = v || 1; m.needsUpdate = true; };
     scene.traverse(o => { if (!o.material || seen.has(o)) return; seen.add(o); for (const m of [].concat(o.material)){ if (groundish(m)){ def(m, 'LOOK_GROUND'); if (!grassy(m) && m !== waterMat) def(m, 'LOOK_HARD'); } else if (m.isMeshStandardMaterial && !m.transparent){ if (m.map === tileTex) def(m, 'LOOK_ROOF'); if (GLASS.has(m)) def(m, 'LOOK_GLASS', 2); if (tall(o) || (m.color.r + m.color.g + m.color.b > 1.5 && house(o))){ def(m, 'LOOK_WALL'); if (m.map && m.map !== tileTex) def(m, 'LOOK_GLASS'); } } } });
     for (const m of wallMats){ def(m, 'LOOK_WALL'); def(m, 'LOOK_GLASS'); }
+    /* added light fades with the fog. Light columns show the way, so they keep a third of their strength */
+    const soak = (m, v) => { if (!m || (m.defines && m.defines.LOOK_ADD)) return; m.fog = true; def(m, 'LOOK_ADD', v); };
+    for (const m of [glowMat, beamMat, washMat, XLight.streakMat, gfxAvi.red.m.material, gfxAvi.blue.m.material]) soak(m, '1.0');
+    scene.traverse(o => { const m = o.material; if (m && !Array.isArray(m) && m.isMeshBasicMaterial && m.fog && m.blending === THREE.AdditiveBlending) soak(m, m.customProgramCacheKey() === 'glowNear' ? '0.65' : '1.0'); });
   }
+  /* the tone curve of js/19-light.js, worked out here once a frame for the fog colour instead of at every pixel */
+  const tone = (c, out) => {
+    if (!XQ.tier){ out.x = c.r; out.y = c.g; out.z = c.b; return; }
+    const e = renderer.toneMappingExposure / .6, q = [c.r * c.r * e, c.g * c.g * e, c.b * c.b * e], M = (a, v) => [a[0] * v[0] + a[1] * v[1] + a[2] * v[2], a[3] * v[0] + a[4] * v[1] + a[5] * v[2], a[6] * v[0] + a[7] * v[1] + a[8] * v[2]];
+    const i = M([.59719, .35458, .04823, .07600, .90834, .01566, .02840, .13383, .83777], q).map(x => (x * (x + .0245786) - .000090537) / (x * (.983729 * x + .4329510) + .238081));
+    const f = M([1.60475, -.53108, -.07367, -.10208, 1.10813, -.00605, -.00327, -.07276, 1.07602], i).map(x => Math.sqrt(Math.max(0, Math.min(1, x)))), l = f[0] * .2126 + f[1] * .7152 + f[2] * .0722;
+    const o = [c.r, c.g, c.b].map((x, k) => { const s = x < .6 ? x : 1 - .4 * Math.exp(-(x - .6) / .4); return s + (Math.max(0, l + (f[k] - l) * 1.1) - s) * XTone.K; }), n = Math.max(0, o[1] - Math.max(o[0], o[2]));
+    out.x = o[0] + .16 * n; out.y = o[1] - .22 * n; out.z = o[2];
+  };
 
   /* ---------- every frame ---------- */
   let T0 = 0;
@@ -503,6 +525,7 @@ const LOOK = window.LOOK = (() => {
     const oc = Math.max(wx.cloud, wx.storm, wx.rain * .7), sy = cur.d.y;
     skyU.low.value = Math.max(0, Math.min(1, (.62 - sy) / .4)) * Math.min(1, sun.intensity) * (1 - oc) * (cur.moon > .3 ? 0 : 1);
     skyU.cK.value.set(cloudMat.opacity * (1 - oc) * (1 - wx.haze * .8), out ? oc : 0, Math.max(wx.storm, wx.rain * .4), (1 - oc) * (1 - wx.haze) * Math.min(1, cur.cloud) * .5);
+    tone(scene.fog.color, U.lookFogC.value); U.lookFogC.value.w = out ? skyU.cK.value.y * (.10 + .30 * skyU.cK.value.z) : 0;
     if (dt > 0 && !REDUCED) skyU.cDrift.value = (skyU.cDrift.value + dt * .00035) % 1;
     /* the picture from above: once everything is in place, again when the graphics context came back */
     if (st.want && ++st.at > 4 && window.XPerf && typeof gateCleared !== 'undefined' && gateCleared && !hole){ st.want = false; mark(); try { bake(); } catch(e){ console.error(e); } }

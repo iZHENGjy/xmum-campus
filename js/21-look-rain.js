@@ -73,7 +73,8 @@ const LOOKRAIN = window.LOOKRAIN = (() => {
     base(); if (!XWeather.outside()) return;
     if (wx.haze > .01){ const h = wx.haze, bg = scene.background; _c.copy(AH).multiplyScalar(Math.min(1.1, .25 + (bg.r + bg.g + bg.b) * .5)); bg.lerp(_c, .5 * h); scene.fog.color.copy(bg); skyU.hor.value.copy(bg); skyU.top.value.lerp(_c, .3 * h); scene.fog.far *= 1 - .12 * h; }
     const r = wx.rain, s = wx.storm, a = S.after, fog = scene.fog;
-    if (r > .01){ fog.near *= 1 - .7 * r; const w = 1 - .8 * cur.moon; fog.far *= (1 - .28 * r * w) * (1 - .34 * s * r * w);   /* by night the lit windows should still show through */ hemi.intensity *= 1 + r * (.12 + .42 * s + .45 * cur.moon); starMat.opacity *= 1 - r; stars.visible = starMat.opacity > .01; moonMat.opacity *= 1 - .9 * r; }
+    if (r > .01){ const w = 1 - .8 * cur.moon, up = 1 + 1.7 * r * Math.max(0, Math.min(1, (camera.position.y - 25) / 130));   /* rain mist lies low: from up in the air you look down through less of it, and the campus stays readable */
+      fog.near *= (1 - .7 * r) * up; fog.far *= (1 - .2 * r * w) * (1 - .1 * s * r * w) * up;   /* by night the lit windows should still show through */ hemi.intensity *= 1 + r * (.16 + .68 * s * (1 - .6 * cur.moon) + .45 * cur.moon); starMat.opacity *= 1 - r; stars.visible = starMat.opacity > .01; moonMat.opacity *= 1 - .9 * r; }
     if (a > .01){
       const day = Math.min(1, sun.intensity * 1.2) * (1 - cur.moon) * a, bg = scene.background;
       bg.lerp(_c.copy(AF).lerp(bg, .35), .55 * day); fog.color.copy(bg); skyU.hor.value.copy(bg); skyU.top.value.lerp(AT, .35 * day); skyU.glow.value += .5 * day;
@@ -93,14 +94,14 @@ const LOOKRAIN = window.LOOKRAIN = (() => {
     splash.visible = on && camera.position.y < 40; rainLines.visible = rainLines.visible && mode !== 'orbit';
     const lit = .5 + .5 * Math.min(1, hemi.intensity * 1.3);
     if (splash.visible){ su.cam.value.copy(camera.position); su.t.value = T % 1000; su.k.value = Math.min(1, r * 1.2) * (.62 + .3 * wx.storm); su.gy.value = typeof groundAt === 'function' ? Math.max(0, groundAt(camera.position.x, camera.position.z)) : 0;
-      su.col.value.copy(scene.background).lerp(_c.setRGB(1, 1, 1), .55).multiplyScalar(lit); sg.setDrawRange(0, Math.floor(SN * XQ.pick(.22, .7, 1)) * 6); }
+      su.col.value.copy(scene.background).lerp(_c.setRGB(1, 1, 1), .55).multiplyScalar(lit); sg.setDrawRange(0, Math.floor(SN * XQ.pick(.22, .5, 1)) * 6); }
     veil.visible = on && XQ.tier > 1 && camera.position.y < 60;
     if (veil.visible){ veil.position.copy(camera.position); veil.position.y += 12; vu.k.value = r * (.16 + .30 * wx.storm); vu.t.value = T % 1000; vu.sl.value = .25 + .9 * wx.storm; vu.col.value.copy(scene.background).lerp(_c.setRGB(1, 1, 1), .4).multiplyScalar(lit); }
     if (XQ.tier > 0) puddles.visible = false;   /* 标准 / 高清 have puddles in the ground shader instead of these discs */
     if (wx.flash < .01) skyU.flashD.value.w = 0;
     else { const b = XWeather.state.bolt; if (b) skyU.flashD.value.set(b[0], .12, b[1], wx.flash); }
   }
-  XQ.onChange(() => rainGeo.setDrawRange(0, Math.floor(RAIN_N * XQ.pick(.34, .7, 1)) * 6));
+  XQ.onChange(() => rainGeo.setDrawRange(0, Math.floor(RAIN_N * XQ.pick(.34, .6, 1)) * 6));
   return {S, tick, splash, veil};
 })();
 { const base = gfxRender; gfxRender = function(dt, T){ LOOKRAIN.tick(dt, T); base(dt, T); }; }

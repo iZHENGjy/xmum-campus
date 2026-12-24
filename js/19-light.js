@@ -125,6 +125,6 @@ const XLight = (() => {
     npcBlobInit();
     if (npcBlob) npcBlob.visible = !renderer.shadowMap.enabled && mode !== 'orbit';
   }
-  return {tick, cloudU, streaks, halo, get npcBlob(){ return npcBlob; }};
+  return {tick, cloudU, streaks, streakMat, halo, get npcBlob(){ return npcBlob; }};
 })();
 { const base = gfxRender; gfxRender = function(dt, T){ XLight.tick(dt); base(dt, T); }; }
