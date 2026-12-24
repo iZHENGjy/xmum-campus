@@ -763,7 +763,7 @@
     tip(p){
       const d = sim.dir || {x:1, z:0}, aim = tipAim(d), dx = aim.x * F.c - aim.z * F.s, dz = aim.x * F.s + aim.z * F.c;
       let pv = 0; for (let i = 0; i < N; i++) if (stt[i] === HOME && layer[i] === 0) pv = Math.max(pv, C[i * 3] * dx + C[i * 3 + 2] * dz);
-      if (Math.hypot(F.x - nw.x, F.z - nw.z) < 120 && clk - G.tipT > 3.2){ G.tipT = clk; G.tipD = aim; const y0 = Math.atan2(-aim.x, -aim.z), v = s => freeDist(nw.x, nw.y + 16, nw.z, 66, .05, y0 + s * .8); giantCam(0); G.tipS = v(1) > v(-1) + 4 ? 1 : v(-1) > v(1) + 4 ? -1 : wrapA(y0 - camYaw - G.orb) > 0 ? -1 : 1; } sim.tip = {dx, dz, wx:aim.x, wz:aim.z, th:0, w:sim.chain ? .34 : .2, pv:pv * .8, bend:0, hits:new Set([B]), next:.55}; snd.collapse(1); snd.boom(.8); shake(1.5); if (!sim.chain) slowmo(.4, .45); breakWindows({x:0, z:0}, 90, 90);
+      if (Math.hypot(F.x - nw.x, F.z - nw.z) < 120 && clk - G.tipT > 3.2){ G.tipT = clk; G.tipD = aim; G.tipY = Math.atan2(-aim.x, -aim.z); G.tipY += camSide(G.tipY, [.8, -.8, .5, -.5, 1.15, -1.15, 1.5, -1.5], camYaw + G.orb, 9); } sim.tip = {dx, dz, wx:aim.x, wz:aim.z, th:0, w:sim.chain ? .34 : .2, pv:pv * .8, bend:0, hits:new Set([B]), next:.55}; snd.collapse(1); snd.boom(.8); shake(1.5); if (!sim.chain) slowmo(.4, .45); breakWindows({x:0, z:0}, 90, 90);
       em(0, 1.4, pick(8, 18, 28), () => surge(dx * pv * .4, dz * pv * .4, HX * .5, HZ * .5));
     },
     /* the middle goes first, the walls are pulled in after it */
@@ -969,7 +969,7 @@
      7. the giant
      ==================================================================================================================== */
   yield;
-  const G = {on:false, st:'off', t:0, left:60, time:60, opt:{}, still:null, k:1, sc:1, slow:1, slowTo:1, slowT:0, vy:0, jump:null, sit:0, sx:0, svx:0, stepN:0, laughT:0, touch:null, push:null, trauma:0, camP:0, camD:62, cam0:null, camK:0, score:null, stuckT:0, noise:0, look:0, orb:0, orbTo:0, idle:0, smashT:0, endT:0, hit0:false, nb:[], fury:0, bonus:0, rm:0, downT:-99, wonT:-99, tipT:-99, tipD:null, tipS:1, camF:1, up:0, lastB:null, regrow:false, sang:false, quiet:0};
+  const G = {on:false, st:'off', t:0, left:60, time:60, opt:{}, still:null, k:1, sc:1, slow:1, slowTo:1, slowT:0, vy:0, jump:null, sit:0, sx:0, svx:0, stepN:0, laughT:0, touch:null, push:null, trauma:0, camP:0, camD:62, cam0:null, camK:0, score:null, stuckT:0, noise:0, look:0, orb:0, orbTo:0, idle:0, smashT:0, endT:0, hit0:false, nb:[], fury:0, bonus:0, rm:0, downT:-99, wonT:-99, tipT:-99, tipD:null, tipY:0, side:0, sideT:0, camF:1, up:0, lastB:null, regrow:false, sang:false, quiet:0};
   const newScore = () => ({down:[], prop:[], chain:1, link:0, win:0, tree:0, lamp:0, car:0, npc:0, pick:(R() * 97) | 0}); G.score = newScore();
   const shake = v => { if (!REDUCED) G.trauma = Math.min(3, G.trauma + v); };
   const slowmo = (k, s) => { if (REDUCED) return; G.slowTo = k; G.slowT = s; };
@@ -1126,7 +1126,7 @@
     G.still = {x:nw.x, y:nw.y, z:nw.z, h:nw.h};
     if (o.target && o.place !== false){ const b = find(o.target), f = b.F, u = b.HZ + 42, X = f.x + u * f.s, Z = f.z + u * f.c; Object.assign(nw, {x:X, z:Z, y:groundAt(X, Z), h:Math.atan2(f.x - X, f.z - Z), state:'idle', air:false, vy:0, spd:0}); camYaw = f.rot; camPitch = .32; G.still = {x:nw.x, y:nw.y, z:nw.z, h:nw.h}; }
     G.opt = o; G.time = o.time || 60; loadOn(); despawnChasers(); heat = 0; closeShop(); cardEl.hidden = true; G.score = newScore();
-    Object.assign(G, {on:true, st:'grow', t:0, left:G.time, k:1, sc:1, slow:1, slowTo:1, slowT:0, jump:null, sit:0, sx:0, svx:0, trauma:0, touch:null, camK:0, camP:-.1, camD:62, mv:0, endT:0, step0:0, look:0, orb:0, orbTo:0, idle:0, pitch0:camPitch, hit0:false, fury:0, bonus:0, rm:0, downT:-99, wonT:-99, tipT:-99, camF:1, up:0, lastB:null, regrow:false});
+    Object.assign(G, {on:true, st:'grow', t:0, left:G.time, k:1, sc:1, slow:1, slowTo:1, slowT:0, jump:null, sit:0, sx:0, svx:0, trauma:0, touch:null, camK:0, camP:-.1, camD:62, mv:0, endT:0, step0:0, look:0, orb:0, orbTo:0, idle:0, pitch0:camPitch, hit0:false, fury:0, bonus:0, rm:0, downT:-99, wonT:-99, tipT:-99, camF:1, up:0, side:0, sideT:0, lastB:null, regrow:false});
     G.cam0 = {p:camera.position.clone(), l:camLook.clone(), fov:camera.fov}; nw.spd = 0; near();
     hidden.length = 0; for (const o of scene.children) if (o.userData.ring && o.visible){ hidden.push(o); o.visible = false; } for (const p of PICKUPS) if (p.m.visible){ hidden.push(p.m); p.m.visible = false; } for (const c of CPS) if (c.g.visible){ hidden.push(c.g); c.g.visible = false; } if (destMark.visible){ hidden.push(destMark); destMark.visible = false; }
     document.body.classList.add('giant'); hud.start(); btn.hidden = true; updateActs(); snd.grow(); flash(.5); scare(60); return true;
@@ -1143,7 +1143,7 @@
     const e = G.hop || {x1:nw.x, z1:nw.z}, g = groundAt(e.x1, e.z1) + 2.4, q = G.pitch0 != null ? G.pitch0 : .32; G.cam0 = {p:new THREE.Vector3(e.x1 + Math.sin(camYaw) * camDist * Math.cos(q), g + camDist * Math.sin(q), e.z1 + Math.cos(camYaw) * camDist * Math.cos(q)), l:new THREE.Vector3(e.x1, g, e.z1), fov:G.cam0.fov}; }
   /* back to normal size: used at the end and by a mode switch */
   function small(){
-    loadOff(); G.on = false; G.st = 'off'; G.k = 1; G.look = G.orb = 0; G.still = null; for (const e of NW.eyes) e.scale.x = e.scale.z = 1; NW.root.scale.setScalar(NAI_S); if (gfxNwBlob) gfxNwBlob.scale.setScalar(1); ownBlob.visible = false; nw.state = driving ? 'sit' : 'idle'; nw.air = false; nw.vy = 0; nw.spd = 0;
+    loadOff(); glow(false); G.on = false; G.st = 'off'; G.k = 1; G.look = G.orb = 0; G.still = null; for (const e of NW.eyes) e.scale.x = e.scale.z = 1; NW.root.scale.setScalar(NAI_S); if (gfxNwBlob) gfxNwBlob.scale.setScalar(1); ownBlob.visible = false; nw.state = driving ? 'sit' : 'idle'; nw.air = false; nw.vy = 0; nw.spd = 0;
     if (!driving){ if (footBlocked(nw.x, nw.z)){ const s = shoreNear(nw.x, nw.z); nw.x = s[0]; nw.z = s[1]; } nw.y = groundAt(nw.x, nw.z); }
     for (const o of hidden) o.visible = true; hidden.length = 0; carsBack(); calm(); footIM.visible = false; footIM.instanceMatrix.array.fill(0); footIM.instanceMatrix.needsUpdate = true; crater.visible = false;
     camPitch = G.pitch0 != null ? G.pitch0 : .32; document.body.classList.remove('giant'); hud.box.hidden = true; btn.hidden = false; updateActs(); G.endT = clk; G.regrow = true; btn.disabled = !whole();
@@ -1173,17 +1173,28 @@
     for (let e = 16; e <= d; e += 5){ const x = tx + sx * e, y = ty + sp * e, z = tz + sz * e; for (const i of camS) if (y < solidTop[i] + 2 && inCol(solids[i].c, x, z, 2.5)) return e - 5; for (const b of camB){ const h = topOf(b, x, z); if (h && y - b.F.y < h + 2) return e - 5; } }
     return d;
   }
+  function camNear(d){ camS.length = camB.length = 0; for (let i = 0; i < solids.length; i++){ const s = solids[i], c = s.c; if (!s.b && Math.hypot(c.cx - nw.x, c.cz - nw.z) < d + 13 + (c.t ? c.r : Math.hypot(c.hx, c.hz))) camS.push(i); } for (const b of G.nb) if (b.sp.fam !== 'small' && b.sim.stage < 3 && Math.hypot(b.F.x - nw.x, b.F.z - nw.z) < d + 17 + b.rad) camB.push(b); }
+  /* the best height and distance for looking from this side: [how bad, pitch, distance] */
+  function camPick(yaw, d, ty, off, down, step){
+    const tip = tipping(), hard = tip ? 22 : 34, up = tip ? 115 : 62, tx = nw.x + Math.cos(yaw) * off, tz = nw.z - Math.sin(yaw) * off, want = clamp(camPitch - (G.pitch0 || .32) - .1 + down * .05, -.16, 1.2); let p = want, near = d, best = 1e9;
+    for (let q = want; q < 1.2; q += step){ const f = freeDist(tx, ty, tz, d, q, yaw), c = (q - want) * up + (d - f) * .8 + (f < hard ? 60 + (hard - f) * 5 : 0); if (c < best - .01){ best = c; p = q; near = Math.max(16, f); } if (c <= (q - want) * up + .01) break; }
+    return [best, p, near];
+  }
+  const tipping = () => clk - G.tipT < 3.2 && G.st === 'on';
+  /* which way round to look, out of a few turns away from `from`: the clearest, and of two equal ones the nearer */
+  function camSide(from, turns, now, price){
+    const d = G.camD, tall = innerHeight > innerWidth, ty = lerp(Math.max(-.9, groundAt(nw.x, nw.z)), floorAt(nw.x, nw.z), .5) + 15 * G.sc; camNear(d); let o = 0, bs = 1e9;
+    for (const t of turns){ const c = camPick(from + t, d, ty, tall ? 3 : 13, 0, .22)[0] + Math.abs(wrapA(from + t - now)) * price; if (c < bs){ bs = c; o = t; } } return o;
+  }
   function giantCam(dt){
     const tall = innerHeight > innerWidth, q = clk - G.downT, down = G.lastB && q < 4.5 ? (G.lastB.sp.fam === 'tip' || G.lastB.sp.fam === 'a3' ? 1 : .6) * (1 - smooth(3.2, 4.5, q)) : 0;
     G.camD += ((tall ? 84 : 66) * G.sc + down * 26 + (G.jump && G.jump.ph === 'air' ? 10 : 0) - G.camD) * (1 - Math.exp(-dt * 1.6)); const d = G.camD, g = Math.max(-.9, groundAt(nw.x, nw.z));
     const ty = lerp(g, floorAt(nw.x, nw.z), .5) + 15 * G.sc + (nw.y - g) * .5, off = tall ? 3 : 13, yaw = camYaw + G.orb, rx = Math.cos(yaw), rz = -Math.sin(yaw), tx = nw.x + rx * off, tz = nw.z + rz * off;
-    camS.length = camB.length = 0; for (let i = 0; i < solids.length; i++){ const s = solids[i], c = s.c; if (!s.b && Math.hypot(c.cx - tx, c.cz - tz) < d + (c.t ? c.r : Math.hypot(c.hx, c.hz))) camS.push(i); } for (const b of G.nb) if (b.sp.fam !== 'small' && b.sim.stage < 3 && Math.hypot(b.F.x - tx, b.F.z - tz) < d + b.rad + 4) camB.push(b);
     /* between the towers he cannot be seen from far away: come closer before going up (straight down is a poor view of a building falling over) */
-    const want = clamp(camPitch - (G.pitch0 || .32) - .1 + down * .05, -.16, 1.2); let p = want, near = d, best = 1e9;
-    for (let q = want; q < 1.2; q += .1){ const f = freeDist(tx, ty, tz, d, q, yaw), c = (q - want) * 62 + (d - f) * .8 + (f < 34 ? 120 : 0); if (c < best - .01){ best = c; p = q; near = Math.max(34, f); } if (c <= (q - want) * 62 + .01) break; }
-    G.camP += (p - G.camP) * (1 - Math.exp(-dt * (G.st === 'grow' ? 12 : p > G.camP ? 6 : 1.1))); G.camF += (near / d - G.camF) * (1 - Math.exp(-dt * (near / d < G.camF ? 7 : 1.6)));
+    camNear(d); const [, p, near] = camPick(yaw, d, ty, off, down, .1);
+    G.camP += (p - G.camP) * (1 - Math.exp(-dt * (G.st === 'grow' ? 12 : p > G.camP ? 6 : 1.4))); G.camF += (near / d - G.camF) * (1 - Math.exp(-dt * (near / d < G.camF ? 9 : 1.6)));
     const cp = Math.cos(G.camP), sp = Math.sin(G.camP); const e = d * G.camF; _t.set(tx + Math.sin(yaw) * e * cp, 0, tz + Math.cos(yaw) * e * cp); _t.y = Math.max(groundAt(_t.x, _t.z) + 5.5, ty + e * sp);
-    _w.set(tx, ty + 7 + down * 2, tz); G.up += ((clk - G.tipT < 2 ? 15 * G.camF * G.camF : 0) - G.up) * (1 - Math.exp(-dt * 2.4)); _w.y += G.up; return d;
+    _w.set(tx, ty + 7 + down * 2, tz); G.up += ((clk - G.tipT < 2 ? 13 * G.camF * G.camF : 0) - G.up) * (1 - Math.exp(-dt * 2.4)); _w.y += G.up; return d;
   }
   const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
   /* where the camera goes for a jump or a laugh: round to the side with the clearer view, so his face and the building are both in the picture. camYaw (what the keys steer by) is never touched */
@@ -1192,12 +1203,22 @@
   function turnTick(dt){
     const roar = G.st === 'grow' || (nw.state === 'laugh' && G.laughT >= 9), laugh = nw.state === 'laugh' && !roar, act = !!G.jump || G.sit > .3, idle = G.st === 'on' && !act && G.sit <= 0 && !laugh && !roar && !(nw.spd > .3);
     G.idle = idle ? (G.idle || 0) + dt : 0; if (!act) G.dive = false; else if ((!G.jump || (G.jump.ph === 'air' && G.jump.v < 14)) && nearB()) G.dive = true; const dive = G.dive;   /* coming down on a building: back to the open side, or the walls would hide him */
-    const tip = clk - G.tipT < 3.2 && G.st === 'on', to = tip ? clamp(wrapA(Math.atan2(-G.tipD.x, -G.tipD.z) + G.tipS * .8 - camYaw), -1.7, 1.7) : (act || laugh) ? (G.orbTo || 0) * (dive ? .3 : 1) : 0; G.orb += (to - G.orb) * (1 - Math.exp(-dt * (to && !dive ? 3.4 : 2.6)));
+    let to = tipping() ? wrapA(G.tipY - camYaw) : (act || laugh) ? (G.orbTo || 0) * (dive ? .3 : 1) : 0;
+    /* a building in the way of the camera: look round it, but only while he is not being steered (the keys go by camYaw) */
+    if (tipping() || (nw.spd > .3 && !act)) G.side = 0; else if ((G.sideT -= dt) <= 0){ G.sideT = .3; const f = camYaw + to; G.side = REDUCED ? 0 : camSide(f, [0, G.side, .4, -.4, .8, -.8, 1.2, -1.2, 1.7, -1.7], f + G.side, 14); if (G.st === 'grow' && G.t < .1) G.orb = to + G.side; }
+    to += G.side; G.orb += (to - G.orb) * (1 - Math.exp(-dt * (to && !dive ? 3.4 : 2.6)));
     let c = wrapA(camYaw + G.orb - nw.h); if (Math.abs(c) > 2.2 && G.look * c < 0) c += c > 0 ? -2 * Math.PI : 2 * Math.PI;   /* keep turning the same way round */
     const want = G.st === 'shrink' ? 0 : roar || G.idle > .35 ? c + (roar ? 0 : .28) : act ? c * (dive ? .74 : .5) : laugh ? c * .42 : 0; G.look += (want - G.look) * (1 - Math.exp(-dt * (idle || roar ? 7 : 9)));
   }
+  /* at night 35 metres of him would be a silhouette: his own colours glow a little. Only a uniform, no new shader; put back when he is small again */
+  const glowM = new Map();
+  function glow(on){
+    if (!on){ for (const [m, q] of glowM){ m.emissive.copy(q[0]); m.emissiveIntensity = q[1]; } glowM.clear(); return; }
+    if (!glowM.size) NW.root.traverse(o => { for (const m of [].concat(o.material || [])) if (m.emissive && !m.emissiveMap && m.emissive.getHex() === 0 && !glowM.has(m)) glowM.set(m, [m.emissive.clone(), m.emissiveIntensity]); });
+    const n = LOOK.st.night || 0; for (const m of glowM.keys()){ m.emissive.copy(m.color); m.emissiveIntensity = n * .34; }
+  }
   function placeCam(dt, k){   /* k: 0 = the normal camera behind a small 奶娃, 1 = the giant's */
-    giantCam(dt); const c = G.cam0, e = nwSmooth(k);
+    giantCam(dt); glow(true); const c = G.cam0, e = nwSmooth(k);
     if (k < 1){ _t.lerpVectors(c.p, _t, e); _w.lerpVectors(c.l, _w, e); }
     G.trauma *= Math.exp(-dt * 3.1); if (G.trauma > .01){ G.noise += dt * 26; const s = Math.min(1.7, G.trauma) * lerp(.15, 1, e), q = G.noise; _t.x += (Math.sin(q * 1.3) + Math.sin(q * 2.9 + 1)) * .42 * s; _t.y += (Math.sin(q * 1.7 + 2) + Math.sin(q * 3.3)) * .5 * s; _t.z += (Math.cos(q * 1.1) + Math.sin(q * 2.3 + 4)) * .42 * s; _w.y += Math.sin(q * 2.1) * .5 * s; }
     camera.position.copy(_t); camera.lookAt(_w); camPos.copy(_t); camLook.copy(_w); const f = lerp(c.fov, 60, e); if (Math.abs(camera.fov - f) > .01){ camera.fov = f; camera.updateProjectionMatrix(); }
