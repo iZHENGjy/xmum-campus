@@ -121,7 +121,7 @@ const streetSpots = [];
 /* ---------- clear trees and lamps that were scattered onto a campus road, into the Music Island's base, onto the stadium track,
    or where the east gate, the B1 canopy columns and the sports posts now stand (those collide only from lateColsSwap() on) ---------- */
 (function(){
-  const asphaltSegs = []; for (const r of ROADS_W) if (r.m === asphalt) for (let i = 0; i < r.p.length - 1; i++) asphaltSegs.push([r.p[i], r.p[i + 1], r.w / 2]);
+  const asphaltSegs = []; for (const r of ROADS_W) if (r.m === asphalt) for (let i = 0; i < r.p.length - 1; i++) asphaltSegs.push([r.p[i], r.p[i + 1], r.w / 2, Math.hypot(r.p[i + 1][0] - r.p[i][0], r.p[i + 1][1] - r.p[i][1]) + r.w]);
   const ix = LK.IS.x, iz = LK.IS.z;
   const trackIn = (x, z, pad) => { [x, z] = CF.FIELD.from(x, z); x += FIELD.x - CF.FIELD.ox; z += FIELD.z - CF.FIELD.oz; const dz = Math.max(0, Math.abs(z - FIELD.z) - FIELD.a), dx = x - FIELD.x, r = Math.hypot(dx, dz); return r < FIELD.R + pad && r > FIELD.R - FIELD.lanes * FIELD.lw - pad; };
   const solids = LATE_SOLIDS.concat(EGATE.solids.map(([x, z, r]) => [x, z, r + .8]));
@@ -130,7 +130,7 @@ const streetSpots = [];
     set.spots.forEach(o => {
       if (o.hidden) return;
       const pad = set.kind === 'tree' ? .4 : .2;
-      if (asphaltSegs.some(([a, b, h]) => segDist(o.x, o.z, a, b) < h + pad) || Math.hypot(o.x - ix, o.z - iz) < 16.2 || trackIn(o.x, o.z, 1.5) || solids.some(([x, z, r]) => Math.hypot(o.x - x, o.z - z) < r + pad))
+      if (asphaltSegs.some(([a, b, h, far]) => Math.abs(o.x - a[0]) < far && Math.abs(o.z - a[1]) < far && segDist(o.x, o.z, a, b) < h + pad) || Math.hypot(o.x - ix, o.z - iz) < 16.2 || trackIn(o.x, o.z, 1.5) || solids.some(([x, z, r]) => Math.hypot(o.x - x, o.z - z) < r + pad))
         hideSpotsNear(o.x, o.z, .01);
     });
   }

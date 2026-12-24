@@ -71,7 +71,8 @@ const ROAD_LATE = [], ROAD_SWAP = [];
 const kerbMat = regWet(flatMat('#a39a8b', 3), .4);
 const brickKerbMat = regWet(flatMat('#bdb6a8', 4), .4);
 const KERBS = ROADS_W.filter(r => r.m === asphalt || (r.m === ringRoadMat && !r.hide)).map(r => ({w:r.w + (r.m === asphalt ? 2.6 : .7), m:r.m === asphalt ? kerbMat : brickKerbMat, deco:r.m !== asphalt, p:r.p}));
-for (const r of ROADS_W) LK.paths.push({p:r.p, w:r.w, lake:r.lake || r.m === ringRoadMat, bowl:!r.hide, near:(x, z) => { let d = 1e9; for (let i = 0; i < r.p.length - 1; i++) d = Math.min(d, segDist(x, z, r.p[i], r.p[i + 1])); return d - r.w / 2; }});   /* where the roads and paths really run (js/09-lakeside.js) */
+for (const r of ROADS_W) LK.paths.push({p:r.p, w:r.w, lake:r.lake || r.m === ringRoadMat, bowl:!r.hide, near:(x, z) => { const b = r.box || (r.box = r.p.reduce((q, [u, v]) => [Math.min(q[0], u), Math.min(q[1], v), Math.max(q[2], u), Math.max(q[3], v)], [1e9, 1e9, -1e9, -1e9])), far = Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - z, 0, z - b[3])); if (far > 30) return far - r.w / 2;
+  let d = 1e9; for (let i = 0; i < r.p.length - 1; i++) d = Math.min(d, segDist(x, z, r.p[i], r.p[i + 1])); return d - r.w / 2; }});   /* where the roads and paths really run (js/09-lakeside.js) */
 (function buildRoads(){
   /* every road is one ribbon laid on the ground (black-hole mode swaps in a flat copy): a row of points across it every 4 m, mitred at the bends, a disc at each end where
      ways meet. On a side slope a stretch is also cut lengthwise, on lines counted from the middle: asphalt and kerb then share their heights instead of poking through each
@@ -138,7 +139,13 @@ function segDist(x, z, a, b){
   const E = new THREE.Euler(); spots.forEach(([x, z, h, t], i) => { _cm.compose(_cp.set(x, groundRaw(x, z) + .06, z), _cq2.setFromEuler(E.set(-t, h, 0, 'YXZ')), _cs.set(1, 1, 1)); im.setMatrixAt(i, _cm); });
   im.frustumCulled = false; im.receiveShadow = true; scene.add(im); AZ.meshes.push(im);
 })();
-const onRoad = (x, z, pad) => roadSegs.some(s => segDist(x, z, s.a, s.b) < s.h + pad);
+/* is this point on a road, or within pad of one? Stretches of road are kept by 32 m squares (there are 5000 of them, and planting asks 30,000 times) */
+const onRoad = (() => {
+  const Q = 32, M = 12, sq = new Map(); let n = 0;
+  return (x, z, pad) => {
+    for (; n < roadSegs.length; n++){ const s = roadSegs[n], r = s.h + M; for (let j = Math.floor((Math.min(s.a[1], s.b[1]) - r) / Q); j <= Math.floor((Math.max(s.a[1], s.b[1]) + r) / Q); j++) for (let i = Math.floor((Math.min(s.a[0], s.b[0]) - r) / Q); i <= Math.floor((Math.max(s.a[0], s.b[0]) + r) / Q); i++){ const k = i * 4096 + j; let a = sq.get(k); if (!a) sq.set(k, a = []); a.push(s); } }
+    const l = pad > M ? roadSegs : sq.get(Math.floor(x / Q) * 4096 + Math.floor(z / Q)); return !!l && l.some(s => segDist(x, z, s.a, s.b) < s.h + pad); };
+})();
 
 /* ---------- lakes ---------- */
 const waterMat = M('#4f877a', {roughness:.18, metalness:.15, polygonOffset:true, polygonOffsetFactor:-9, polygonOffsetUnits:-36, side:THREE.DoubleSide});
