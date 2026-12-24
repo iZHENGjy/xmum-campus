@@ -164,7 +164,7 @@ const SHIRTS = ['#c0392b', '#2d5d8a', '#f1c40f', '#ecf0f1', '#27ae60', '#8e44ad'
 const PANTS = ['#2e3a52', '#1f1f22', '#55657a', '#b5a07a', '#3c5a8a'], SKIRTS = ['#2e3a52', '#8e2b3a', '#d8c7a1', '#3d6b5a', '#1f1f22'], HAIRS = ['#1d1814', '#2a1d16', '#3b2a1e', '#1d1814'];
 const UMBS = ['#c0392b', '#2d5d8a', '#f0c419', '#2d8a6e', '#8e44ad', '#ff8fab', '#34495e', '#e67e22'];
 const npcPaths = ROADS_W.slice(1).filter(r => r.kind && r.kind !== 'main').flatMap(r => {
-  const off = r.m === asphalt ? r.w / 2 + 1.3 : r.m === paving ? r.w / 2 - 1.4 : .6, out = []; let run = [];   /* cut where a building or a wall stands within reach of the walk */
+  const off = isDrive(r.m) ? r.w / 2 + 1.3 : r.m === paving ? r.w / 2 - 1.4 : .6, out = []; let run = [];   /* cut where a building or a wall stands within reach of the walk */
   r.p.filter((_, i) => i % 2 === 0 || i === r.p.length - 1).forEach(([x, z]) => { if (hitsBuilding(x, z, off + .5) || outOfMap(x, z, off + .5)){ if (run.length > 1) out.push({p:run, off}); run = []; } else run.push([x, z]); });
   if (run.length > 1) out.push({p:run, off}); return out; }).filter(L => { let l = 0; for (let i = 1; i < L.p.length; i++) l += Math.hypot(L.p[i][0] - L.p[i - 1][0], L.p[i][1] - L.p[i - 1][1]); return l > 12; });
 const npcs = [];

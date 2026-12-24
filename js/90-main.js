@@ -269,7 +269,7 @@ function drawMini(cx, cz, yaw, o){
   if (typeof drawOutMini === 'function') drawOutMini(mg, X, Z, k);   /* hills, roads and shops outside the gate */
   mg.fillStyle = '#4d8a3e'; mg.beginPath(); FOREST.forEach(([x, z], i) => i ? mg.lineTo(X(x), Z(z)) : mg.moveTo(X(x), Z(z))); mg.fill();
   mg.lineCap = 'round'; mg.lineJoin = 'round';
-  for (const r of ROADS_W){ mg.strokeStyle = r.m === asphalt ? '#cfcac0' : '#e6dcc8'; mg.lineWidth = Math.max(1.5, r.w * k); mg.beginPath(); r.p.forEach(([x, z], i) => i ? mg.lineTo(X(x), Z(z)) : mg.moveTo(X(x), Z(z))); mg.stroke(); }
+  for (const r of ROADS_W){ mg.strokeStyle = r.m === asphalt ? '#cfcac0' : r.m === brickRoad ? '#d9b8a6' : '#e6dcc8'; mg.lineWidth = Math.max(1.5, r.w * k); mg.beginPath(); r.p.forEach(([x, z], i) => i ? mg.lineTo(X(x), Z(z)) : mg.moveTo(X(x), Z(z))); mg.stroke(); }
   mg.fillStyle = '#3f8fb0'; for (const L of lakes){ mg.beginPath(); L.forEach(([x, z], i) => i ? mg.lineTo(X(x), Z(z)) : mg.moveTo(X(x), Z(z))); mg.fill(); }
   { const oval = (R, a) => { mg.beginPath(); for (let i = 0; i <= 40; i++){ const t = i / 40 * Math.PI * 2, lx = Math.cos(t) * R, lz = Math.sin(t) * R + (Math.sin(t) >= 0 ? a : -a), c = Math.cos(FIELD.ry), n = Math.sin(FIELD.ry), x = FIELD.x + lx * c + lz * n, z = FIELD.z - lx * n + lz * c; i ? mg.lineTo(X(x), Z(z)) : mg.moveTo(X(x), Z(z)); } mg.fill(); };
     mg.fillStyle = '#b9563d'; oval(FIELD.R, FIELD.a); mg.fillStyle = '#4f9a45'; oval(FIELD.R - FIELD.lanes * FIELD.lw, FIELD.a); }

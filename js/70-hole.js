@@ -252,7 +252,7 @@ function buildEats(){
   eats.length = 0;
   for (const set of knockSets) set.spots.forEach((o, i) => {
     if (o.hidden) return;
-    const r = set.kind === 'lamp' ? .5 : set.kind === 'bench' ? 1 : set.kind === 'bin' ? .4 : (set === knockSets[0] ? 1.6 : 2.5) * o.s;
+    const r = set.kind === 'lamp' ? .5 : set.kind === 'bench' ? 1 : set.kind === 'bin' ? .4 : set.kind === 'park' ? 2 : (set === knockSets[0] ? 1.6 : 2.5) * o.s;
     eats.push({k:'inst', set, i, x:o.x, z:o.z, r, a:Math.PI * r * r * (set.kind === 'tree' ? 1.6 : 1.2)});
   });
   for (const st of structures){

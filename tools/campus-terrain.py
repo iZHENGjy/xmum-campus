@@ -51,13 +51,14 @@ pad('LY3', 62, 70, 3, r=-7.7); pads.append(['LY3f', 65, -243, 68, 46, -7.7, 3])
 # the D blocks: the box round the four wings, in the block's own directions: x0, x1, z0, z1 of js/09-dzone.js, its angle, height
 for k, (x0, x1, y0, y1, r, y) in dict(D1=(-40.4, 37.8, -27.1, 27, -18.7, -2), D2=(-40.8, 37.2, -27.3, 27.9, -17.6, -2), D3=(-35.8, 39, -27.2, 29, -14.6, -2), D4=(-44.9, 38.9, -27.3, 28, 7.1, -2), D5=(-39.7, 45.5, -27.5, 27.8, 11.2, None)).items():
     mx, mz, t = (x0 + x1) / 2, (y0 + y1) / 2, math.radians(r); pad(k, x1 - x0 + 5, y1 - y0 + 5, y, dx=mx * math.cos(t) - mz * math.sin(t), dz=mx * math.sin(t) + mz * math.cos(t), r=r)
-pads += [['D6', *FR['D6'][:2], 56, 56, 43, -2], ['B1', FR['B1'][0] + 1, FR['B1'][1] + 8, 132, 78, .5, -2.6], ['COURTS', *FR['COURTS'][:2], 118, 58, 0, -4], ['FIELD', *FR['FIELD'][:2], 112, 176, 11.2, -6]]
+pads += [['D6', *FR['D6'][:2], 56, 56, 43, -2], ['B1', FR['B1'][0] + 1, FR['B1'][1] + 8, 132, 78, .5, -2.6], ['COURTS', *FR['COURTS'][:2], 131, 77, 0, -4], ['FIELD', *FR['FIELD'][:2], 112, 176, 11.2, -6]]
 pads += [['AUDI', *FR['AUDI'][:2], 46, 48, -33.9, 2.6], ['AUDIP', FR['AUDI'][0] + 17.3, FR['AUDI'][1] + 25.7, 52, 44, -33.9, 2.6]]   # the hall and its forecourt
 ia = lambda t, r: (-236.2 + r * math.sin(math.radians(t)), 8.3 + r * math.cos(math.radians(t)))
 for t in range(-28, 57, 6): p = ia(t, 121); pads.append(['IAEC', p[0], p[1], 17, 44, -t, 6])
 pads.append(['HILL', *FR['HILL'][:2], 34, 34, 0, 42])
 for i in range(7): pad('P%d' % i, 52, 48, None, r=-FR['P%d' % i][2])
 pads.append(['WLOT', -211.5, 198, 41, 19, 0, 1.9])   # the west car park
+pads.append(['LYC', 186, -332.5, 34, 21, 0, None])   # the ball court between LY8 and LY9 (seen from the air, not mapped: the exact place is a guess)
 
 # ---- 3. the road network
 KEEP = {}   # id -> (kind, width)
@@ -108,11 +109,6 @@ for k, w, P, a, b in [('grad0', 6.5, [(-500, 43), (-480, 24), (-473.5, 4), (-473
     if a: P[0] = snap(P[0])
     if b: P[-1] = snap(P[-1])
     roads.append(dict(id=k, kind='road', w=w, p=spline(P)))
-# the ends that reach the old straight road (y = 0) south of the campus
-for r in roads:
-    if r['id'].endswith('42210'): r['p'] = [(577, 266)] + r['p'] if r['p'][0][1] > 200 else r['p'] + [(577, 266)]
-    if r['id'].endswith('34077'): r['p'] = [(587, 266)] + r['p'] if r['p'][0][1] > 200 else r['p'] + [(587, 266)]
-
 # paths and the lake walk keep clear of the carriageways they run along, and paths clear of the lake walk (as mapped, some lie on the kerb): pushed out sideways, less and less toward their ends
 def clear(movers, others, rim):
     for r in roads:

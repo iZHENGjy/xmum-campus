@@ -433,7 +433,7 @@ function hitsBuilding(x, z, R){
     if (c.t){ if (dx * dx + dz * dz < (c.r + R) * (c.r + R)) return true; }
     else { const lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c; if (Math.abs(lx) < c.hx + R && Math.abs(lz) < c.hz + R) return true; }
   }
-  return false;
+  return GR.hit(x, z, R);   /* parked cars, js/09-grounds.js */
 }
 /* walkable / drivable area; js/12-terrain.js widens it past the hedge and adds the hedge as a wall */
 const MAP = {x0:-600, x1:600, z0:-275, z1:262, wall:null};

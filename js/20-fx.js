@@ -60,7 +60,7 @@ function setKnock(set, i, down, dx, dz){
 }
 function knockAround(x, z, R, fromX, fromZ){
   let n = 0;
-  for (const set of knockSets) set.spots.forEach((o, i) => {
+  for (const set of knockSets) if (set.kind !== 'park') set.spots.forEach((o, i) => {   /* parked cars stand their ground */
     if (o.down) return;
     const dx = o.x - x, dz = o.z - z;
     if (dx * dx + dz * dz < R * R){

@@ -138,13 +138,15 @@ function roadNear(x, z, kinds){
 }
 /* a car parked at the kerb of the road nearest to an old place: [x, z, heading] */
 const kerbNear = (x, z, kinds) => { const [nx, nz] = campusNew(x, z), r = roadNear(nx, nz, kinds), o = r.w / 2 - 1.3; return [r.x + r.nx * o, r.z + r.nz * o, r.h]; };
+/* the south-east roundabout: centre, radius of the middle of the road, and the road as a ring (js/12-terrain.js draws it, js/09-grounds.js plants the island) */
+const RBT = {x:581, z:286.2, R:34, ring:Array.from({length:41}, (_, i) => { const t = i / 40 * Math.PI * 2; return [581 + Math.cos(t) * 34, 286.2 + Math.sin(t) * 34]; })};
 /* once round the campus on Jalan / Persiaran Sunsuria: the real ring, in the order it is driven (the outer carriageways) */
 const CAMPUS_RING = (() => {
   const W = id => CG.roads.find(r => r.id === id).p, thin = (p, n) => p.filter((_, i) => i % n === 0 || i === p.length - 1);
   const round = (id, a, b, out) => { const p = W(id), c = p.reduce((s, q) => [s[0] + q[0] / p.length, s[1] + q[1] / p.length], [0, 0]), R = Math.hypot(p[0][0] - c[0], p[0][1] - c[1]), t0 = Math.atan2(a[1] - c[1], a[0] - c[0]); let t1 = Math.atan2(b[1] - c[1], b[0] - c[0]); if (out > 0){ while (t1 < t0) t1 += Math.PI * 2; } else while (t1 > t0) t1 -= Math.PI * 2;
     const n = Math.max(2, Math.ceil(Math.abs(t1 - t0) / .35)), o = []; for (let i = 1; i < n; i++){ const t = t0 + (t1 - t0) * i / n; o.push([c[0] + Math.cos(t) * R, c[1] + Math.sin(t) * R]); } return o; };
   const sw = thin(W('086479'), 9), w = W('542226').slice().reverse(), nw = thin(W('542227').slice().reverse(), 7), n = thin(W('590720'), 12), e = thin(W('542212'), 6), e2 = thin(W('134077'), 6);
-  return [].concat(sw, round('542223', sw[sw.length - 1], w[0], 1), w, nw.slice(1), round('542228', nw[nw.length - 1], n[0], 1), n, round('542211', n[n.length - 1], e[0], 1), e, e2, [[584, 278], [566, 289.5], [420, 290.5], [260, 290.5]]);
+  return [].concat(sw, round('542223', sw[sw.length - 1], w[0], 1), w, nw.slice(1), round('542228', nw[nw.length - 1], n[0], 1), n, round('542211', n[n.length - 1], e[0], 1), e, e2, Array.from({length:12}, (_, i) => { const t = -1.32 + i * .38; return [RBT.x + Math.cos(t) * RBT.R, RBT.z + Math.sin(t) * RBT.R]; }), [[540, 290.5], [420, 290.5], [260, 290.5]]);   /* clockwise three quarters round the south-east roundabout, as the traffic goes */
 })();
 
 /* near and far versions of the campus ground and its roads (js/10-world.js). Both switch by the same 128 m cells, so a road always lies on the ground version it was made for.
