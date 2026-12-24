@@ -615,7 +615,7 @@ const stumpFarGeo = new THREE.CylinderGeometry(.24, .48, 4.6, 4, 1, true).transl
 const stumpGeo = geoMerge([new THREE.CylinderGeometry(.3, .48, 3.4, 7, 1, true).translate(0, 1.7, 0), rodGeo(.26, .16, [0, 3.0, 0], [1.5, 4.9, .5], 5), rodGeo(.26, .16, [0, 3.0, 0], [-1.2, 5.0, .9], 5),
   rodGeo(.24, .14, [0, 3.1, 0], [-.3, 5.1, -1.5], 5)]);
 lateColsSwap();   /* every building stands in its real place from the start: the trees are scattered round the real walls */
-grFence(); grParking(); grWalls(); grPitch(); grSteps(); grLawnWall(); grAvenue(); grSolid();   /* js/09-grounds.js: railings, parking bays, walls and rails on the banks, steps: before the planting, which keeps clear of them */
+lyBanks(); grFence(); grParking(); grWalls(); grPitch(); grSteps(); grLawnWall(); grAvenue(); grSolid();   /* js/09-grounds.js: railings, parking bays, walls and rails on the banks, steps: before the planting, which keeps clear of them */
 function free(x, z, pad){
   if (hitsBuilding(x, z, pad) || GR.at(x, z, pad) || (GR.steepSet && GR.steep(x, z))) return false;
   if (onRoad(x, z, pad)) return false;

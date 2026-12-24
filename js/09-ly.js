@@ -76,7 +76,7 @@ function lyShape(LX, LZ){
     } else parapet(...box(HW, L), yF(NE));
     /* white bands between the brick storeys: these stand out of the wall */
     for (let f = 1; f <= LY.BRICK; f++) ring(...box(HW, L), yF(f) - .02, f === LY.BRICK ? .34 : .2, .11, LY.WHITE);
-    { const b = box(HW - 1, L); tbox(deco, b[1] - b[0] + 1.3, 3.6, b[3] - b[2] + 1.3, (b[0] + b[1]) / 2, Y0 - 1.8, (b[2] + b[3]) / 2, '#c3c0b8'); }
+    { const b = box(HW - 1, L); tbox(deco, b[1] - b[0] + .16, 3.8, b[3] - b[2] + .16, (b[0] + b[1]) / 2, Y0 - 1.9, (b[2] + b[3]) / 2, '#7a3a2d'); }   /* brick down into the ground; the stepped granite footing in front of it follows the slope (lyFooting) */
   }
   /* ---------- the core above the arms, and the red frame with its tiled roof ---------- */
   tbox(deco, HW * 2, FH * (NC - NE) + 1.6, HW * 2, 0, yF(NE) + (FH * (NC - NE) + 1.6) / 2, 0, LY.WHITE); tbox(deco, HW * 2 - .8, 2.6, HW * 2 + .1, 0, yF(NE) + 2, 0, '#c9c6be');
@@ -105,6 +105,40 @@ function lyShape(LX, LZ){
   const uv = q => { const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3)); ge.setAttribute('uv', new THREE.Float32BufferAttribute(q.u, 2)); ge.computeVertexNormals(); return ge; };
   return {wall:uv(W), deco:geoMerge(deco), tile:uv(tile), glow:geoMerge(glow), pave:geoMerge(pave), top:LY.TOP};
 }
+/* the foot of a tower on a slope: a granite footing that steps with the ground, and a grass bank against it. The ground is folded every 4 m, so where it meets a straight wall it leaves teeth; the bank's upper edge runs smoothly over them.
+   to: from the tower's own metres to the campus, y0: the height the tower stands at */
+function lyFooting(out, LX, LZ, to, y0){
+  const h = LY.HW, P = [[h, -LZ], [h, -h], [LX, -h], [LX, h], [h, h], [h, LZ], [-h, LZ], [-h, h], [-LX, h], [-LX, -h], [-h, -h], [-h, -LZ]], OUT = .34, ST = .3, HIGH = LY.Y0 + .5, N = 2, ring = [];
+  P.forEach((a, i) => {   /* points along the wall about a metre apart, all the way round */
+    const b = P[(i + 1) % 12], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, n = Math.round(L / 1.9) * N;
+    for (let k = 0; k <= n; k++) ring.push({i, k, n, L, ux, uz, nx:uz, nz:-ux, x:a[0] + ux * L * k / n, z:a[1] + uz * L * k / n});
+  });
+  const G = (q, o) => { const w = to(q.x + q.nx * o, q.z + q.nz * o); return groundRaw(w[0], w[1]) - y0; }, M = ring.length, at = (A, j) => A[(j + M) % M];
+  const own = ring.map(q => Math.max(G(q, .05), G(q, .5), G(q, 1)));
+  let Y = own.map((_, j) => Math.max(at(own, j - 1), own[j], at(own, j + 1))); for (let t = 0; t < 10; t++) Y = Y.map((y, j) => (at(Y, j - 1) + 2 * y + at(Y, j + 1)) / 4); Y = Y.map((y, j) => Math.max(y, own[j]) + .05);
+  ring.forEach((q, j) => { q.y = Y[j]; q.door = q.x > h - .1 && q.z < -h + .1 && q.x < h + 12.4 && q.z > -h - 12.4;   /* the porch corner is level and paved */
+    q.r = 2.8; while (q.r > .5){ const w = to(q.x + q.nx * (q.r + .2), q.z + q.nz * (q.r + .2)); if (!onRoad(w[0], w[1], 1.1)) break; q.r -= .3; } });
+  /* the bank: lawn, in campus coordinates (lyBanks makes one mesh of all of them); fanned out round the outer corners */
+  const W = []; ring.forEach((q, j) => { W.push(q); const e = ring[j + 1]; if (e && e.i !== q.i && q.nx * e.ux + q.nz * e.uz < -.5) for (const t of [.3, .7]){ const nx = q.nx * (1 - t) + e.nx * t, nz = q.nz * (1 - t) + e.nz * t, l = Math.hypot(nx, nz); W.push(Object.assign({}, q, {nx:nx / l, nz:nz / l, r:Math.min(q.r, e.r), fan:true})); } });
+  for (let j = 0; j < W.length; j++){ const p = W[j], q = W[(j + 1) % W.length]; if (p.i !== q.i && !p.fan && !q.fan && Math.hypot(p.nx - q.nx, p.nz - q.nz) > .8) continue;
+    if (p.door && q.door || Math.min(p.y, q.y) > HIGH || Math.min(p.r, q.r) < .6) continue;
+    const pt = (s, f) => { const o = s.r * f, w = to(s.x + s.nx * o, s.z + s.nz * o), g = groundRaw(w[0], w[1]) - y0, end = G(s, s.r); return [w[0], y0 + (f === 1 ? g - .05 : Math.max(g + .04, s.y + (end - s.y) * f * f * (3 - 2 * f))), w[1]]; }, F = [0, .3, .62, 1];
+    for (let f = 0; f < 3; f++){ const A = pt(p, F[f]), B = pt(q, F[f]), C = pt(q, F[f + 1]), D = pt(p, F[f + 1]); LY_BANK.push(...A, ...B, ...C, ...A, ...C, ...D); } }
+  /* the footing: one box for every stretch with the same top */
+  for (let i = 0; i < 12; i++){ const R = ring.filter(q => q.i === i), n = R[0].n / N, run = [], {L, ux, uz, nx, nz} = R[0], a = P[i], al = Math.abs(ux) > .5;
+    for (let k = 0; k < n; k++){ const S = R.slice(k * N, k * N + N + 1), hi = Math.max(...S.map(q => q.y)), lo = Math.min(...S.map(q => Math.min(G(q, 0), G(q, .5)))), top = Math.min(LY.Y0 + 1.6, Math.ceil((hi + .14) / ST) * ST), last = run[run.length - 1];
+      if (S[1].door) run.push(null); else if (last && last.top === top){ last.to = k + 1; last.lo = Math.min(last.lo, lo); } else run.push({top, lo, from:k, to:k + 1}); }
+    for (const r of run) if (r){ const s0 = r.from * L / n - (r.from ? 0 : OUT), s1 = r.to * L / n + (r.to === n ? OUT : 0), s = (s0 + s1) / 2, x = a[0] + ux * s + nx * (OUT / 2), z = a[1] + uz * s + nz * (OUT / 2), bot = Math.min(r.lo, r.top) - .5, box = (len, d, y0, y1, c) => tbox(out, al ? len : d, y1 - y0, al ? d : len, x, (y0 + y1) / 2, z, c);
+      box(s1 - s0, OUT, bot, r.top - .1, '#8f887b'); box(s1 - s0 + .06, OUT + .1, r.top - .1, r.top, '#aca594'); } }
+}
+const LY_BANK = [];
+/* the banks of all eight towers: the lawn's own material, tones and light, so there is no seam. Hidden with the rest of the ground in black-hole mode */
+function lyBanks(){
+  const land = campusLand.userData, k = land.mat.color, nor = [], col = [];
+  for (let i = 0; i < LY_BANK.length; i += 3){ const c = land.shade(LY_BANK[i], LY_BANK[i + 2]), l = Math.hypot(c[3], 1, c[4]); nor.push(-c[3] / l, 1 / l, -c[4] / l); col.push(c[0] / k.r, c[1] / k.g, c[2] / k.b); }
+  const g = new THREE.BufferGeometry(); for (const [n, a] of [['position', LY_BANK], ['normal', nor], ['color', col]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, 3));
+  const m = new THREE.Mesh(g, land.mat); m.receiveShadow = true; m.renderOrder = 5; scene.add(m); AZ.meshes.push(m); LY_BANK.length = 0;
+}
 const lyShapes = {};
 /* o: name, desc, tag, at [x, z], rot (degrees, clockwise from above), LX, LZ; old: the half-size of the old arms, what stands in while the scenery is scattered */
 function lyTower(o){
@@ -116,6 +150,7 @@ function lyTower(o){
   /* its number on the blank walls of the two stepped arms, near the top */
   { const SEG = {1:'bc', 2:'abged', 4:'fgbc', 5:'afgcd', 6:'afgedc', 7:'abc', 8:'abcdefg', 9:'abcdfg'}[o.name.slice(2)], hD = 3.3, wD = 1.75, t = .42, L = [], y = Y0 + (NT - 1.35) * FH, B = {a:[0, hD / 2, wD, t], g:[0, 0, wD, t], d:[0, -hD / 2, wD, t], f:[-wD / 2, hD / 4, t, hD / 2 + t], b:[wD / 2, hD / 4, t, hD / 2 + t], e:[-wD / 2, -hD / 4, t, hD / 2 + t], c:[wD / 2, -hD / 4, t, hD / 2 + t]};
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const c of SEG){ const [bx, by, w, h] = B[c]; tbox(L, w, h, .14, sx * (o.LX - 3.6) + sz * bx, y + by, sz * (HW + .06), '#4b5158'); }
+    { const F = FRAME, c = Math.cos(rot), s = Math.sin(rot); lyFooting(L, o.LX, o.LZ, (lx, lz) => F.to(x + lx * c + lz * s, z - lx * s + lz * c), campusRaw(F.nx, F.nz)); }
     mk(geoMerge(L), decoMat); }
   { const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.9, .52), plaqueMat(o.name)); pl.position.set(HW + 6.86, Y0 + 3.25, -HW - 3.4); pl.rotation.y = Math.PI / 2; g.add(pl); pl.userData.info = info; pickables.push(pl); }
   const loc = (lx, lz) => [x + lx * Math.cos(rot) + lz * Math.sin(rot), z - lx * Math.sin(rot) + lz * Math.cos(rot)];
