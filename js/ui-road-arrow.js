@@ -69,13 +69,21 @@
     for (let q = bi; q < path.length - 1; q++) left += Math.hypot(path[q + 1][0] - path[q][0], path[q + 1][1] - path[q][1]);
     return {x:path[i][0], z:path[i][1], left};
   }
-  /* look at the grid a little at a time while the opening film plays (3 ms a go), so the first route does not make a phone stutter */
+  /* the length of the way plan() finds, remembered (js/50-missions.js: orders are timed and paid by it) */
+  const lens = new Map();
+  function dist(ax, az, bx, bz){
+    const k = [ax, az, bx, bz].map(Math.round).join(); if (lens.has(k)) return lens.get(k);
+    const p = g(() => plan(ax, az, bx, bz), null); let d = 0;
+    if (p) for (let i = 1; i < p.length; i++) d += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+    if (lens.size > 400) lens.clear(); lens.set(k, d); return d;
+  }
+  /* look at the grid a little at a time (3 ms a go while the opening film plays, 1 ms later on), so the first route does not make a phone stutter */
   let w = 0;
   const warm = setInterval(() => {
-    if (g(() => mode, '') !== 'naiwa') return; if (!g(() => XCh1End.first(), false)){ if (g(() => XQuest.ready, false)) clearInterval(warm); return; }
+    if (g(() => mode, '') !== 'naiwa') return;
     start();
-    const t = performance.now(); while (w < cell.length && performance.now() - t < 3){ for (let k = 0; k < 20 && w < cell.length; k++) cost(w++); }
+    const t = performance.now(); const ms = g(() => XCh1End.first(), false) ? 3 : 1; while (w < cell.length && performance.now() - t < ms){ for (let k = 0; k < 20 && w < cell.length; k++) cost(w++); }
     if (w >= cell.length) clearInterval(warm);
   }, 40);
-  window.XRoadArrow = {next, plan};
+  window.XRoadArrow = {next, plan, dist};
 })();

@@ -28,7 +28,8 @@ let smPrompt = '';
 
 /* ================================================================== the swing ================================================================== */
 const SW_MIN = .5, SW_MAX = 1.32, SW_SIT = .62, SW_PUMP = .4;   /* launch needs this much swing (rad) · most it can swing · seat to 奶娃's feet · push while held */
-const SW = {x:campusNew(-26, -58)[0], z:campusNew(-26, -58)[1], h:1.18 + campusTurn(-26, -58), H:5, L:3.6, G:16, th:0, om:0, on:false, was:false, skip:false, ptr:false, ptrId:-1, lx:0, ly:0, mv:0, fly:null, said:false, cam:null, cue:false, top:false, trail:0};
+/* on the level lawn between the west walk and the gym: its old spot is now on the steps up the bank. js/89-quest-data.js points at the same place */
+const SW = {x:-9, z:-136, h:.79, H:5, L:3.6, G:16, th:0, om:0, on:false, was:false, skip:false, ptr:false, ptrId:-1, lx:0, ly:0, mv:0, fly:null, said:false, cam:null, cue:false, top:false, trail:0};
 const swFx = Math.sin(SW.h), swFz = Math.cos(SW.h);
 const swG = new THREE.Group(), swPivot = new THREE.Group();
 (() => {

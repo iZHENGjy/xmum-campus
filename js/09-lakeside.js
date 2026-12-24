@@ -223,7 +223,7 @@ function xmumBuild(){
 function lakePlant(){
   const rr = mkRng(41077), {shore, nrm, IS} = LK, bush = [], tree = [], palm = [], lamps = [], NP = shore.length;
   /* kept open: the swing and its landing lawn, the picnic lawn, the pavilions, the check-in and viewing spots */
-  const SPOTS = [[-26, -58, 13], [-3, -56, 13], [57, -122, 9], [228, 34, 6]].map(([x, z, r]) => [...campusNew(x, z), r]).concat([[-4, -138, 7], [6, -143, 7], [236, 8, 6]], AZ_PAVS.map(p => [...CF.A.to(p[0], p[1]), 8]));
+  const SPOTS = [[-3, -56, 13], [57, -122, 9], [228, 34, 6]].map(([x, z, r]) => [...campusNew(x, z), r]).concat([[-9, -136, 13], [10, -117, 13], [-4, -138, 7], [6, -143, 7], [236, 8, 6]], AZ_PAVS.map(p => [...CF.A.to(p[0], p[1]), 8]));
   const ok = (x, z, r, road) => !hitsBuilding(x, z, r) && !lakes.some(L => inPoly(x, z, L)) && !LK.paths.some(p => p.near(x, z) < (road == null ? r : road)) && !SPOTS.some(s => Math.hypot(x - s[0], z - s[1]) < s[2]) && !lkOnTier(x, z) && !lkFront(x, z) && Math.hypot(x - IS.x, z - IS.z) > 19 && !AZ.cover(...CF.A.from(x, z)) && inPoly(x, z, CG.edge);
   const furEnd = (x, z) => Math.min(Math.hypot(x - FUR.ax, z - FUR.az), Math.hypot(x - FUR.ax - FUR.dx * FUR.L, z - FUR.az - FUR.dz * FUR.L));
   for (let i = 0; i < NP; i++){

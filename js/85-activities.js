@@ -12,14 +12,14 @@ const GX_MEDAL = ['金牌', '银牌', '铜牌'];
 const GX_MORE = [];   /* extra records for the pause panel: {id, name, fmt} (js/87-classroom.js adds 抢救期末卷) */
 /* par times come from an autopilot run: a stock sedan lands around bronze/silver, a tuned sports car can take gold */
 const GX_ACTS = [
-  {id:'lake', type:'race', name:'环湖赛', color:'#4aa3ff', start:P(1180, 508),
-    cps:gxPx([[1400, 516], [1580, 520], [1580, 340], [1420, 262], [1250, 262], [1000, 258], [1010, 335], [1100, 352], [1140, 420], [1180, 508]]),
-    medal:[40, 50, 62], limit:90, pay:[70, 45, 25], intro:'绕两片湖跑一圈，按顺序穿过蓝圈'},
-  {id:'early8', type:'race', name:'早八冲刺', color:'#4aa3ff', start:P(900, 262), cps:gxPx([[1180, 680]]), clock:true,
+  {id:'lake', type:'race', name:'环湖赛', color:'#4aa3ff', start:[133, -37],   /* the lakeside walk south of the lakes, the road past B1 and the LY halls, and back down the west walk: driven in the same time as the old lap */
+    cps:[[233, -10], [345, -22], [359, -90], [309, -177], [198, -215], [103, -224], [44, -200], [-6, -178], [-23, -140], [42, -70], [133, -37]],
+    medal:[42, 51, 63], limit:90, pay:[70, 45, 25], intro:'绕两片湖跑一圈，按顺序穿过蓝圈'},
+  {id:'early8', type:'race', name:'早八冲刺', color:'#4aa3ff', start:[-44, -259], cps:gxPx([[1180, 680]]), clock:true,
     medal:[36, 44, 52], limit:60, pay:[60, 40, 25], intro:'07:59 从 LY 宿舍出发，08:00 前冲到 A3，路线自己找'},
   {id:'drift', type:'drift', name:'田径场漂移', color:'#c46bff', start:[FIELD.x - 30, FIELD.z], dur:40,
     medal:[4500, 3000, 1500], pay:[70, 45, 25], intro:'40 秒内在田径场里漂移攒分，按住空格甩尾'},
-  {id:'jump', type:'jump', name:'飞跃挑战', color:'#ffc93c', start:campusNew(150, 190), dur:60,
+  {id:'jump', type:'jump', name:'飞跃挑战', color:'#ffc93c', start:[316, 201], dur:60,
     medal:[55, 40, 25], pay:[60, 40, 20], intro:'60 秒内冲任意黄色跳台，飞得最远的一跳算成绩'}
 ];
 for (const a of GX_ACTS){ a.mark = gxMarker(a.color, 1); a.mark.position.set(a.start[0], .1, a.start[1]); a.lbl = addLabel(a.name, a.start[0], 7.5, a.start[1], true); }
@@ -106,7 +106,7 @@ function gxUpdateTaxi(dt, px, pz, sp){
       if (sp > 5){ gxPromptMsg = '慢下来停稳，让同学上车'; return; }
       /* where to: decided when the passenger is first asked, so the card can say it (js/89-offers.js); skipping sends this one away */
       if (!T.ask){ const opts = DESTS.filter(o => { const dd = Math.hypot(o.x - x, o.z - z); return dd > 150 && dd < 600; }); T.ask = opts[(rnd() * opts.length) | 0]; if (!T.ask){ T.pk = null; return; } }
-      const to = T.ask, dist = Math.hypot(to.x - x, to.z - z), limit = Math.round(dist / 11 + 15);
+      const to = T.ask, dist = orderM(x, z, to.x, to.z), limit = Math.round(dist / 9.5 + 17);
       const board = () => {
         if (T.on || !T.pk) return;
         Object.assign(T, {on:true, to, dist, rating:T.type.rate, driftT:0, ask:null});
@@ -116,7 +116,7 @@ function gxUpdateTaxi(dt, px, pz, sp){
         toast(T.type.name + '上车了：去 ' + to.name, T.type.hello + ` · 限时 ${T.limit} 秒`, 3000);
       };
       if (typeof offerJob !== 'function') board();
-      else offerJob('taxi', () => ({icon:'🙋', title:'顺风车 · ' + T.type.name, desc:'「' + T.type.hello + '」', accept:'载上，去 ' + to.name, time:limit, dist, pay:'按评价给钱',
+      else offerJob('taxi', () => ({icon:'🙋', title:'顺风车 · ' + T.type.name, desc:'「' + T.type.hello + '」', accept:'载上，去 ' + to.name, time:limit, dist:dist * DETOUR, pay:'按评价给钱',
         risk:{hurry:'赶时间：越快到越好', sick:'晕车：别急刹、别漂移、别撞', vlog:'想看特技：飞跃和漂移加分'}[T.type.k] || '', onAccept:board, onDecline:() => { T.pk = null; T.ask = null; T.spawnCd = 5; }}));
     }
     return;
