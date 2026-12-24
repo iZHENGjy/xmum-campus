@@ -246,6 +246,14 @@ const LOOK = window.LOOK = (() => {
       }
     #endif
     ` + C.tonemapping_fragment;
+  /* cheaper sun shadows, to pay for the rest: no lookups on faces turned away from the sun (no sunlight there to take away), and 9 taps instead of 17 for the soft edge on 标准 */
+  C.lights_fragment_begin = C.lights_fragment_begin.replace('directLight.color *= all( bvec2( directLight.visible, receiveShadow ) ) ? getShadow( directionalShadowMap', 'if ( dot( geometry.normal, directLight.direction ) > 0.0 ) directLight.color *= all( bvec2( directLight.visible, receiveShadow ) ) ? getShadow( directionalShadowMap');
+  { const s = C.shadowmap_pars_fragment, a = s.indexOf('vec2 texelSize', s.indexOf('defined( SHADOWMAP_TYPE_PCF )')), b = s.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )');
+    /* 3 x 3 texels, the outer ones weighted by where the pixel sits in its texel: the edge runs smoothly instead of in little squares */
+    const t = (x, y) => `texture2DCompare( shadowMap, sb + vec2( ${x}.0, ${y}.0 ) * st, shadowCoord.z )`, row = y => `( ${t(-1, y)} * ( 1.0 - sf.x ) + ${t(0, y)} + ${t(1, y)} * sf.x )`;
+    C.shadowmap_pars_fragment = s.slice(0, a) + `vec2 st = 1.0 / shadowMapSize, sf = fract( shadowCoord.xy * shadowMapSize ), sb = ( floor( shadowCoord.xy * shadowMapSize ) + 0.5 ) * st;
+      shadow = 0.25 * ( ${row(-1)} * ( 1.0 - sf.y ) + ${row(0)} + ${row(1)} * sf.y );
+    ` + s.slice(b); }
   /* fog: a thin haze that starts near, warm toward the sun; run through the same tone curve as the sky so the two meet at the horizon */
   C.fog_fragment = `
     #ifdef USE_FOG
