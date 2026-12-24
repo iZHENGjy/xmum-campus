@@ -52,11 +52,11 @@ const campusAt = a => { const [x, z] = campusNew(a[0], a[1]); return a.length > 
    inFrame(F, fn): fn builds something in old coordinates; everything it added (meshes, colliders, footprints, labels, light pools, infos) is then carried over.
    Tree and lamp sets are mapped as they are created (instanced() in js/10-world.js calls frameSpots). */
 const LATE_SOLIDS = [];   /* [x, z, r]: things that only collide from lateColsSwap() on; trees and lamps keep off them */
-const gatePools = [];   /* [x, y, z, radius]: pools of light on the ground, one instanced mesh, shown with the lamp pools (js/42-gate.js) */
+const gatePools = [];   /* [x, y, z, radius, true if its lantern stands on the steps and goes with them in black-hole mode]: pools of light on the ground, one instanced mesh, shown with the lamp pools (js/42-gate.js) */
 let FRAME = null;
 function frameSpots(spots){ if (FRAME) for (const o of spots) if (!o._fr){ o._fr = true; [o.x, o.z] = FRAME.to(o.x, o.z); if (o.r != null) o.r += FRAME.ry; } }
 const CF_HERE = campusFrame(0, 0, 0, 0, 0);   /* already drawn in the right place: only the height is wanted */
-const frameLists = () => [scene.children, colliders, footprints, labels, gatePools, infos, LATE_SOLIDS, GRAND_FRONTS, ROW_LINKS, structures];
+const frameLists = () => [scene.children, colliders, footprints, labels, gatePools, infos, LATE_SOLIDS, GRAND_FRONTS, ROW_LINKS, structures, AVI_LIGHTS];
 const _fm = new THREE.Matrix4(), _fm2 = new THREE.Matrix4();
 /* y: the ground it stands on; left out, the ground at the frame's own middle. Everything raised is listed in AZ.lifted, so black-hole mode can put it back down */
 function inFrame(F, fn, y){
@@ -65,7 +65,7 @@ function inFrame(F, fn, y){
   FRAME = F; let out; try { out = fn(); } finally { FRAME = null; }
   frameApply(F, L.map((a, i) => a.slice(n[i])), y); return out;
 }
-function frameApply(F, [objs, cols, fps, lbls, pools, inf, solids, fronts, links, sts], y){
+function frameApply(F, [objs, cols, fps, lbls, pools, inf, solids, fronts, links, sts, avi], y){
   const seen = new Set(inf); for (const st of sts) if (st.info) seen.add(st.info);
   for (const o of objs){
     if (o.isInstancedMesh && o.userData.spots) continue;   /* ChunkIM: its spots were mapped already */
@@ -81,6 +81,7 @@ function frameApply(F, [objs, cols, fps, lbls, pools, inf, solids, fronts, links
   for (const f of fps){ [f.x, f.z] = F.to(f.x, f.z); if (f.rot != null) f.rot += F.ry; }
   for (const l of lbls){ const p = F.to(l.pos.x, l.pos.z); l.pos.set(p[0], l.pos.y, p[1]); }   /* labels are kept over the ground under them by azFollow() */
   for (const p of pools){ [p[0], p[2]] = F.to(p[0], p[2]); p[1] += y; }
+  for (const l of avi){ [l.x, l.z] = F.to(l.x, l.z); l.y += y; l.up = y; }   /* up: what black-hole mode takes off again (js/18-gfx.js) */
   for (const i of seen) frameInfo(F, i);
   for (const s of solids) [s[0], s[1]] = F.to(s[0], s[1]);
   for (const f of fronts){ [f.x, f.z] = F.to(f.x, f.z); f.rot += F.ry; }

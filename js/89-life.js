@@ -216,7 +216,7 @@
       const k = n.life.q && Q.slots[0] ? 1 : 0; if (!k) continue;
       const fd = Math.hypot(n.x - Q.slots[0][0], n.z - Q.slots[0][1]); if (fd > .4) continue;
       leaveQueue(n); n.life.role = 'queueOut'; n.life.q0 = Q; startRoute(n, Q.node, pick(BLOCKS.concat(DORMS)), 0, true);
-      if (rnd() < .5) spawnPart('heart', n.x, 2.4, n.z, .6, {vy:1.2, life:1, op:1, color:'#ffb020'});
+      if (rnd() < .5) spawnPart('heart', n.x, groundAt(n.x, n.z) + 2.4, n.z, .6, {vy:1.2, life:1, op:1, color:'#ffb020'});
     }
   }
 

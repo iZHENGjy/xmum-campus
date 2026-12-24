@@ -306,7 +306,7 @@ const gfxAvi = (() => {
     const m = new THREE.Points(g, new THREE.PointsMaterial({color:col, map:glowTex, size, sizeAttenuation:true, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false, fog:false}));
     m.frustumCulled = false; m.visible = false; m.renderOrder = 3; scene.add(m); return {m, list, gone:list.map(() => false)};
   };
-  return {red:mk(AVI_LIGHTS.filter(l => l.red), '#ff2a1c', 11), blue:mk(AVI_LIGHTS.filter(l => !l.red), '#2f6bff', 7), tick:0};
+  return {red:mk(AVI_LIGHTS.filter(l => l.red), '#ff2a1c', 11), blue:mk(AVI_LIGHTS.filter(l => !l.red), '#2f6bff', 7), tick:0, flat:false};
 })();
 function gfxAviTick(lamp, T){
   const on = lamp > .12;
@@ -315,11 +315,12 @@ function gfxAviTick(lamp, T){
     /* red: about one slow flash every 2.4 s; blue: steady */
     a.m.material.opacity = Math.min(1, lamp) * (k === 'red' ? .12 + .88 * Math.pow(.5 + .5 * Math.sin(T * 2.6), 3) : .85);
   }
-  if (!on || ++gfxAvi.tick < 20) return;
-  gfxAvi.tick = 0;
+  const turn = gfxAvi.flat !== AZ.flat;   /* black-hole mode sets the towers down on flat ground: their lights go down with them, and up again after */
+  if (!on || (++gfxAvi.tick < 20 && !turn)) return;
+  gfxAvi.tick = 0; gfxAvi.flat = AZ.flat;
   for (const k of ['red', 'blue']){
     const a = gfxAvi[k], p = a.m.geometry.attributes.position; let ch = false;
-    a.list.forEach((l, i) => { const g = !!l.st.gone; if (g !== a.gone[i]){ a.gone[i] = g; p.setY(i, g ? -9999 : l.y); ch = true; } });
+    a.list.forEach((l, i) => { const g = !!l.st.gone; if (turn || g !== a.gone[i]){ a.gone[i] = g; p.setY(i, g ? -9999 : l.y - (AZ.flat ? l.up || 0 : 0)); ch = true; } });
     if (ch) p.needsUpdate = true;
   }
 }

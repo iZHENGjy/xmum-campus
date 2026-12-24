@@ -266,7 +266,7 @@
     g(() => nwDress(N, Object.assign(wdLook(null), n.look || {})));
     N.root.traverse(o => { if (o.isMesh){ o.castShadow = !TOUCH && !(typeof XQ !== 'undefined' && XQ.level === 'low'); o.receiveShadow = false; } });
     scene.add(N.root);
-    const gy = g(() => groundAt(at[0], at[1]), 0), lbl = addLabel(n.short || n.name, at[0], gy + 3.3, at[1], true); lbl.el.classList.add('q-npc');
+    const gy = g(() => groundAt(at[0], at[1]), 0), lbl = addLabel(n.short || n.name, at[0], gy + 3.3, at[1], true); lbl.abs = true; lbl.el.classList.add('q-npc');
     lbl.el.addEventListener('click', e => { e.stopPropagation(); if (npcNearId() === id) talk(id); });
     const o = {id, N, x:at[0], z:at[1], h:at[2] || 0, lbl, vis:true, t:Math.random() * 6, wave:0, mark:null};
     N.root.position.set(o.x, g(() => groundAt(o.x, o.z), 0), o.z); N.root.rotation.y = o.h;

@@ -231,7 +231,7 @@ function azBuildIn(){
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) P2.push(geoTint(new THREE.BoxGeometry(.07, .78, .07).translate(X + sx * .3, 2.15, Z + sz * .3), '#2a2c30'));
         for (let k = L0; k < P2.length; k++) P2[k].translate(0, F, 0);
         lamps.push(new THREE.BoxGeometry(.54, .7, .54).translate(X, 2.13 + F, Z));
-        gatePools.push([pp[0], .1 + F, pp[2] + 1.5, 6]); AZ.cols.push(addBox(pp[0], pp[2], .9, .9, 0));
+        gatePools.push([pp[0], .1 + F, pp[2] + 1.5, 6, true]); AZ.cols.push(addBox(pp[0], pp[2], .9, .9, 0));
       }
     }
   }
@@ -406,7 +406,7 @@ function azBuildIn(){
     }
     const m = new THREE.Mesh(geoMerge(parts), decoMat); m.castShadow = m.receiveShadow = true; scene.add(m);
     const rm = roofMeshes(roofs, roofMat('#c4502a'), scene);
-    [m, ...rm].forEach(o => { o.userData.info = info; pickables.push(o); });
+    [m, ...rm].forEach(o => { o.userData.info = info; pickables.push(o); azFlatAs(o, (x, y, z) => y - AZ.gnd(C.x, Math.max(C.z1, Math.min(C.z0, z)))); });
     addLabel('连廊', C.x, 9, (C.z0 + C.z1) / 2, true);   /* labels are lifted onto the ground under them by azFollow */
   }
   /* ---- the pavilions: a hexagonal stone base, six red columns, benches between them, a tiled roof with turned-up corners ---- */
@@ -429,11 +429,11 @@ function azBuildIn(){
       geoTint(new THREE.CylinderGeometry(.08, .2, .6, 8).translate(x, 6.05, z).toNonIndexed(), '#7e3019'));
     for (let k = 0; k < 6; k++){ const a = k / 6 * Math.PI * 2; parts.push(geoTint(geoAt(new THREE.ConeGeometry(.16, .9, 5), x + Math.cos(a) * 4.75, 3.95, z + Math.sin(a) * 4.75, Math.sin(a) * .9, 0, -Math.cos(a) * .9), '#7e3019')); }
     const m = new THREE.Mesh(geoMerge(parts), decoMat); m.position.y = gy; m.castShadow = m.receiveShadow = true; m.userData.info = info; pickables.push(m); scene.add(m);
-    lamps.push(new THREE.BoxGeometry(.4, .4, .4).translate(x, 3.05 + gy, z)); gatePools.push([x, .1 + gy, z, 5]);
+    const bulb = new THREE.Mesh(new THREE.BoxGeometry(.4, .4, .4).translate(x, 3.05, z), gateLampMat); bulb.position.y = gy; scene.add(bulb); for (const g of [m, bulb]) AZ.lifted.push({g, y:gy}); gatePools.push([x, .1 + gy, z, 5]);
     addLabel(name, x, 9, z, true);
   }
   const dm = new THREE.Mesh(geoMerge(P2), decoMat); dm.castShadow = dm.receiveShadow = true; scene.add(dm); AZ.meshes.push(dm);
-  const lm = new THREE.Mesh(geoMerge(lamps), gateLampMat); scene.add(lm);
+  const lm = new THREE.Mesh(geoMerge(lamps), gateLampMat); scene.add(lm); AZ.meshes.push(lm);
   azPlant();
   greenA();   /* hedges, shrubs and trees round the blocks and on the slopes, the west wall dressed (js/09-green.js) */
 }
@@ -455,6 +455,8 @@ function azPlant(){
   knockSets.push({kind:'tree', spots:big, ims:[instanced(trunkGeo, M('#ffffff', {vertexColors:true, roughness:.95}), big, LOD_PALM(trunkFarGeo)), instanced(crownGeo, M('#ffffff', {side:THREE.DoubleSide, roughness:.8, vertexColors:true}), big, LOD_PALM(crownFarGeo))]});
   knockSets.push({kind:'lamp', spots:lamps, ims:[instanced(postGeo, M('#3b3f44', {metalness:.4, roughness:.5}), lamps, LOD_LAMP(postFarGeo)), instanced(bulbGeo, bulbMat, lamps, LOD_LAMP(bulbFarGeo))]});
 }
+/* a mesh with the slope of the land in its own vertices: f(x, y, z) is the height of a vertex when the ground is flat */
+function azFlatAs(m, f){ const attr = m.geometry.attributes.position, lift = attr.array.slice(), flat = lift.slice(); for (let i = 0; i < flat.length; i += 3) flat[i + 1] = f(flat[i], flat[i + 1], flat[i + 2]); AZ.roads.push({attr, flat, lift}); }
 /* switch the lifted things between the A zone's levels and flat ground (black-hole mode) */
 function azSyncFlat(){
   if (AZ.flat === TG.flat) return;
@@ -463,6 +465,7 @@ function azSyncFlat(){
   for (const {g, y} of AZ.lifted){ if (g.userData.base) g.userData.base.y += AZ.flat ? -y : y; g.position.y += AZ.flat ? -y : y; }
   for (const r of AZ.roads){ r.attr.array.set(AZ.flat ? r.flat : r.lift); r.attr.needsUpdate = true; }
   for (const c of AZ.cols) c.dead = AZ.flat;
+  gatePoolsLay();   /* js/42-gate.js */
 }
 /* the jets in the pool at the foot of the name stone, outside the gate (js/10-world.js): spray off the top of the arcs, only while someone is near enough to see it */
 let azFountAcc = 0;
@@ -487,7 +490,8 @@ function azFollow(){
     for (const o of scene.children) if (o.userData && o.userData.ring) AZ_FOLLOW.push(o);
     for (const k of ['destMark', 'gxDestMark', 'gxPaxMark', 'gxCp', 'gxCpNext']){ try { const o = (0, eval)(k); if (o && o.position) AZ_FOLLOW.push(o); } catch(e){} }
     if (typeof CPS !== 'undefined') for (const cp of CPS) AZ_FOLLOW.push(cp.g);
+    if (typeof PICKUPS !== 'undefined') for (const pk of PICKUPS) AZ_FOLLOW.push(pk.m);
   }
   for (const o of AZ_FOLLOW){ if (azTrack(o.position)) o.updateMatrixWorld(true); }
-  for (const L of labels){ azTrack(L.pos); }
+  for (const L of labels) if (!L.abs) azTrack(L.pos);   /* abs: its owner already puts it at a height above the ground (name tags, speech bubbles) */
 }

@@ -138,7 +138,7 @@ function gxUpdateTaxi(dt, px, pz, sp){
       const pay = (15 + T.dist * .06 + Math.max(0, T.t) * hurry) * (.4 + .12 * r);
       T.on = false; T.pk = null; T.spawnCd = 3; gxDestMark.visible = false; sess.taxi++; prog.life.taxi++;
       earn(pay); sfx.ding();
-      for (let i = 0; i < 8; i++) spawnPart('heart', T.to.x + (rnd() - .5) * 4, 2 + rnd() * 2, T.to.z + (rnd() - .5) * 4, .9, {vy:2.5, life:1.4, op:1, color:'#ff6fa3'});
+      for (let i = 0; i < 8; i++) spawnPart('heart', T.to.x + (rnd() - .5) * 4, groundAt(T.to.x, T.to.z) + 2 + rnd() * 2, T.to.z + (rnd() - .5) * 4, .9, {vy:2.5, life:1.4, op:1, color:'#ff6fa3'});
       /* 改装零件（js/93-tuning-ui.js）：按评价给；连续三单五星有几率出弹射起步配方 */
       T.five = r >= 5 ? (T.five || 0) + 1 : 0;
       const loot = window.XParts ? XParts.reward('taxi', r >= 5 ? 0 : r >= 4 ? 1 : r >= 3 ? 2 : 3, '顺风车') : [];

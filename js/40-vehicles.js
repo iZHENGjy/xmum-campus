@@ -413,7 +413,7 @@ function updateCar(c, dt, inp){
   let fx = Math.sin(c.h), fz = Math.cos(c.h), rx = fz, rz = -fx;
   let vf = c.vx * fx + c.vz * fz, vl = c.vx * rx + c.vz * rz;
   const wasWet = c.wet; c.wet = lakes.some(L => inPoly(c.x, c.z, L));
-  if (c.wet && !wasWet && Math.hypot(c.vx, c.vz) > 4){ sfx.splash(); for (let i = 0; i < 14; i++) spawnPart('dust', c.x + (rnd() - .5) * 4, .5, c.z + (rnd() - .5) * 4, 2.5, {vx:(rnd() - .5) * 8, vy:6 + rnd() * 6, vz:(rnd() - .5) * 8, g:18, life:1, op:.9, color:'#cfeaf5'}); }
+  if (c.wet && !wasWet && Math.hypot(c.vx, c.vz) > 4){ sfx.splash(); for (let i = 0; i < 14; i++) spawnPart('dust', c.x + (rnd() - .5) * 4, (AZ.flat ? 0 : WATER_Y) + .5, c.z + (rnd() - .5) * 4, 2.5, {vx:(rnd() - .5) * 8, vy:6 + rnd() * 6, vz:(rnd() - .5) * 8, g:18, life:1, op:.9, color:'#cfeaf5'}); }
   if (!c.air){
     const thr = c.wrecked ? 0 : inp.thr;
     if (thr > 0) vf += T.acc * thr * dt * (vf < -.5 ? 2.5 : 1) * (c.wet ? .35 : 1);
@@ -610,5 +610,5 @@ function footAction(k){
   if (k === 'jump' && !nw.air && nw.state !== 'laugh' && nw.state !== 'pose'){ nw.air = true; nw.vy = 8.5; sfx.boing(); }
   if (k === 'laugh' && !nw.air){ nw.state = 'laugh'; nw.t = 0; sfx.laugh(); }
   if (k === 'pose' && !nw.air){ nw.state = 'pose'; nw.t = 0; sfx.sparkle();
-    for (const n of npcs) if (n.state === 'walk' && Math.hypot(n.x - nw.x, n.z - nw.z) < 20) spawnPart('heart', n.x, 2.5, n.z, .8, {vy:2, life:1.4, op:1, color:'#ff6fa3'}); }
+    for (const n of npcs) if (n.state === 'walk' && Math.hypot(n.x - nw.x, n.z - nw.z) < 20) spawnPart('heart', n.x, groundAt(n.x, n.z) + 2.5, n.z, .8, {vy:2, life:1.4, op:1, color:'#ff6fa3'}); }
 }

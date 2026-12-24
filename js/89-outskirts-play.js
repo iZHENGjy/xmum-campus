@@ -611,7 +611,7 @@ const thFig = (() => {
   g.add(bike); g.scale.setScalar(1.3); g.visible = false; scene.add(g);
   return {g, body, legs, arms, bike, bag};
 })();
-const thLbl = addLabel('小偷', 0, 0, 0, true); thLbl.dead = true;
+const thLbl = addLabel('小偷', 0, 0, 0, true); thLbl.dead = thLbl.abs = true;
 const thFree = (x, z, r) => !hitsBuilding(x, z, r) && !outOfMap(x, z, r) && !lakes.some(L => inPoly(x, z, L));
 function thLos(ax, az, bx, bz, r){
   const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 4);

@@ -28,7 +28,8 @@ inFrame(CF.A, function(){
   const sx = AZ_AX, sz = STATUE_Z;
   P2.push(geoTint(new THREE.CylinderGeometry(6.4, 6.6, .2, 40).translate(sx, .1, sz), '#a29b8e'), geoTint(new THREE.CylinderGeometry(5.1, 5.2, .22, 40).translate(sx, .31, sz), '#b0a99b'));
   const m = new THREE.Mesh(geoMerge(P2), decoMat); m.castShadow = m.receiveShadow = true; scene.add(m);
-  scene.add(new THREE.Mesh(geoMerge(lamps), gateLampMat));
+  const lm = new THREE.Mesh(geoMerge(lamps), gateLampMat); scene.add(lm);
+  for (const o of [m, lm]) azFlatAs(o, (x, vy) => vy > y - .1 ? vy - y : vy);   /* the bollards stand on the promenade, the statue's base on the lawn */
 }, AZ_BASE);
 /* the A zone: podium, stairs, walls, garage, the covered walk, the lakeside pavilions; the blocks are lifted onto it (js/09-azone.js) */
 azBuild();
@@ -170,9 +171,13 @@ inFrame(CF.GATE, function(){
 }, GATE_Y);
 
 /* ---------- pools of light under the porches, the stair lanterns and the lawn bollards: one instanced mesh, switched with the street-lamp pools ---------- */
+const gatePoolIm = new THREE.InstancedMesh(glowGeo, glowMat, gatePools.length);
+function gatePoolsLay(){   /* again when black-hole mode flattens the campus, and after */
+  gatePools.forEach(([x, y, z, r, step], i) => { if (AZ.flat && step) r = 0; _cm.compose(_cp.set(x, (AZ.flat ? .1 : y) + .04, z), _cq.identity(), _cs.set(r, 1, r)); gatePoolIm.setMatrixAt(i, _cm); });
+  gatePoolIm.instanceMatrix.needsUpdate = true;
+}
 (function(){
-  const im = new THREE.InstancedMesh(glowGeo, glowMat, gatePools.length);
-  gatePools.forEach(([x, y, z, r], i) => { _cm.compose(_cp.set(x, y + .04, z), _cq.identity(), _cs.set(r, 1, r)); im.setMatrixAt(i, _cm); });
+  const im = gatePoolIm; gatePoolsLay();
   im.frustumCulled = false; im.visible = false; im.renderOrder = 2; scene.add(im); glowSets.push({im});
 })();
 /* trees, lamps, benches and bins that were standing where the stair and the porches now are: cleared on the first frame, once every file has added its own */

@@ -67,8 +67,8 @@ function knockAround(x, z, R, fromX, fromZ){
       o.down = true; n++;
       const ax = o.x - fromX, az = o.z - fromZ, l = Math.hypot(ax, az) || 1;
       setKnock(set, i, true, ax / l, az / l);
-      if (set.kind === 'tree') for (let k = 0; k < 5; k++) spawnPart('leaf', o.x + (rnd() - .5) * 4, 5 + rnd() * 4, o.z + (rnd() - .5) * 4, .6, {vx:(rnd() - .5) * 6, vy:2 + rnd() * 3, vz:(rnd() - .5) * 6, g:6, life:1.6, op:1, color:'#4f9a3f'});
-      else for (let k = 0; k < 4; k++) spawnPart('dust', o.x, 4, o.z, .5, {vx:(rnd() - .5) * 10, vy:3 + rnd() * 4, vz:(rnd() - .5) * 10, g:15, life:.5, op:1, color:'#ffd27a'});
+      if (set.kind === 'tree') for (let k = 0; k < 5; k++) spawnPart('leaf', o.x + (rnd() - .5) * 4, groundAt(o.x, o.z) + 5 + rnd() * 4, o.z + (rnd() - .5) * 4, .6, {vx:(rnd() - .5) * 6, vy:2 + rnd() * 3, vz:(rnd() - .5) * 6, g:6, life:1.6, op:1, color:'#4f9a3f'});
+      else for (let k = 0; k < 4; k++) spawnPart('dust', o.x, groundAt(o.x, o.z) + 4, o.z, .5, {vx:(rnd() - .5) * 10, vy:3 + rnd() * 4, vz:(rnd() - .5) * 10, g:15, life:.5, op:1, color:'#ffd27a'});
     }
   });
   return n;

@@ -79,7 +79,7 @@ const hlNear = (x, z, line, w) => { for (let i = 0; i < line.length - 1; i += 2)
   const lm = new THREE.Mesh(geoMerge(lamps), bulbMat); scene.add(lm); HL.meshes.push(lm);
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.7, .62), plaqueMat('后山步道')); const [sx, sz] = HL.stair[0];
   sign.position.set(SG.x, groundAt(SG.x, SG.z) + 1.9, SG.z); sign.rotation.y = SG.ry; sign.translateZ(-.04); scene.add(sign); HL.meshes.push(sign);
-  addLabel('上山步道', sx, groundAt(sx, sz) + 6, sz, true);
+  addLabel('上山步道', sx, 6, sz, true);   /* heights over the ground: azFollow (js/09-azone.js) adds the ground itself */
 })();
 
 /* ---------- the pavilion: a stone platform, four red columns with benches between them, a painted beam, and two tiers of tiled roof ---------- */
@@ -133,7 +133,7 @@ const hlNear = (x, z, line, w) => { for (let i = 0; i < line.length - 1; i += 2)
   /* the four columns and the three bench sides stop you; the front is open */
   for (const sx of [-1, 1]) for (const sz of [-1, 1]){ const [x, z] = hlW(sx * C, sz * C); HL.cols.push(addCircle(x, z, .3)); }
   { let [x, z] = hlW(C, 0); HL.cols.push(addBox(x, z, .3, C - .25, HL.rot)); [x, z] = hlW(-C, 0); HL.cols.push(addBox(x, z, .3, C - .25, HL.rot)); [x, z] = hlW(0, -C); HL.cols.push(addBox(x, z, C - .25, .3, HL.rot)); }
-  addLabel('后山观景亭', HL.x, Y + yP + 4, HL.z, true);
+  addLabel('后山观景亭', HL.x, yP + 4, HL.z, true);
   if (!hlInfo._reg){ hlInfo._reg = true; infos.push(hlInfo); }
 })();
 

@@ -51,7 +51,7 @@ function lakeBuild(){
   /* the bank: a strip of dark soil under the shrubs, then grass; its inner edge dips under the water */
   const P2 = [], M = LK.shore.length, at = (i, d, y) => { const p = LK.shore[i % M], q = LK.nrm[i % M]; return [p[0] + q[0] * d, y, p[1] + q[1] * d]; };
   for (let i = 0; i < M; i++) for (const [a, b, col] of [[-.6, 1.5, i % 3 ? '#4a5230' : '#525a36'], [1.5, 2.5, '#5b7a3a']]){ const Y = (k, d) => { const p = at(k, d, 0); return d < 0 ? .13 : Math.max(.1, groundRaw(p[0], p[2]) - WATER_Y + .1) + .04; }, g = quadGeo(at(i, a, Y(i, a)), at(i + 1, a, Y(i + 1, a)), at(i + 1, b, Y(i + 1, b)), at(i, b, Y(i, b)), col), nn = g.attributes.normal; if (nn.getY(0) < 0){ const p = g.attributes.position, c = p.array.slice(); for (let t = 0; t < 2; t++) for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) p.array[(t * 3 + k) * 3 + j] = c[(t * 3 + 2 - k) * 3 + j]; g.computeVertexNormals(); } P2.push(g); }
-  const bank = new THREE.Mesh(geoMerge(P2), flatMat('#ffffff', 3, {vertexColors:true})); bank.receiveShadow = true; scene.add(bank);
+  const bank = new THREE.Mesh(geoMerge(P2), flatMat('#ffffff', 3, {vertexColors:true})); bank.receiveShadow = true; scene.add(bank); azFlatAs(bank, (x, y) => Math.min(y, .14));
 }
 /* the two halves of the water, either side of the deck: what counts as lake for walking, driving, spawning and the minimap */
 function lakeHalves(w){
