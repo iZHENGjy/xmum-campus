@@ -7,8 +7,14 @@
  *       opts.intro   true：开局模式。不弹结算卡、不进冷却、不记纪录、不加时，也不弹「先下车」这类提示，由调用方接手
  *       opts.time    变大多少秒（不写是 60；平时每拆一栋加 1 秒，最多加 10 秒）
  *       opts.target  'A3'：先把奶娃放到这栋楼正门外 42 米（按一次跳就能砸中）、脸朝楼；不写就在原地变大。只想切楼不想挪人：加 place:false
+ *       opts.orb     坐下和大笑时镜头最多往侧面转多少（弧度）；不写时开局模式是 .3，平时是 1
  *       opts.onEnd   function(bill)：正常结束（缩回原样）时调用一次；中途切模式、中途被 reset 时 bill 是 null
  *   XGiant.abort()                   立刻退出并全部还原，不调用 onEnd，没在玩时调用也没事
+ *   XGiant.sit()         → true/false 坐一下（等于按空格）；现在坐不了就返回 false
+ *   XGiant.collapse('A3')→ true/false 保底：让这栋楼马上整栋塌，灰尘声音照常。只要叫一次，重复叫也没事；没在变大或楼还没切好返回 false
+ *   XGiant.state         null，或 {phase:'grow'|'on'|'shrink'|'off', canSit, left: 还剩几秒, stage: 0 没碰 1 裂了 2 塌了一部分 3 全塌, fell: 塌完了, down: 拆了几栋}；stage 和 fell 说的是 opts.target 那栋（不写是 A3）
+ *   XGiant.lock          默认 null。别的文件可以放一个函数：返回 '' 能变大，返回一句话就不能，并提示这句话。intro 模式不受它管
+ *   变大期间 body 有 giant，开局模式另有 gn-intro
  *   XGiant.on / XGiant.ready         正在变大（含准备中）/ A3 已经切好
  *   XGiant.still                     变大期间 = 变大前站的位置 {x, y, z, h}，平时 null。js/net.js 用它：别人看到的你一直站在原地，是普通大小
  *   bill = {total: 总额（林吉特，数字）, rows: [{name: '树 × 32', sum: 20800}, …], line: '校方回复：…', count: 拆了几栋, best: 最贵的一栋, silly: 最离谱的一项, title: 称号}
@@ -47,9 +53,11 @@
     }; go();
   }
   function prepare(what){ return engine().then(() => new Promise((ok, no) => { waits.push({what:what || 'A3', ok, no}); loop(); })); }
+  const lockWhy = () => { try { return typeof XGiant.lock === 'function' ? XGiant.lock() || '' : ''; } catch(e){ return ''; } };
   function canStart(o){
     if (pending || (core && (core.G.on || core.G.st !== 'off'))) return '';
     if (mode !== 'naiwa' || (!o.intro && (gx.paused || (window.XCine && XCine.on)))) return '现在不行';
+    if (!o.intro){ const w = lockWhy(); if (w) return w; }
     if (driving) return '先下车再变大'; if (indoorNow()) return '到室外再变大'; if (gx.busy() || (typeof RC !== 'undefined' && RC.st && RC.st !== 'idle')) return '先把手上的挑战做完';
     if (!o.intro){ if (document.body.classList.contains('q-talking')) return '先听对方把话说完'; if (nw.state !== 'idle' || nw.air) return '站稳了再变大'; }
     return core ? core.canStart() : 'ok';
@@ -63,9 +71,9 @@
   const btn = document.createElement('button'); btn.id = 'gnBtn'; btn.type = 'button'; btn.innerHTML = '<b>变大</b><kbd>B</kbd>'; acts.appendChild(btn); btn.addEventListener('pointerdown', e => { e.preventDefault(); ac(); start(); });
   { const s = document.createElement('style'); s.textContent = '#gnBtn{grid-column:1/-1;border-color:#e2502f!important} #gnBtn:disabled{opacity:.55} body:not([data-mode=naiwa]) #gnBtn{display:none}'; document.head.appendChild(s); }
   window.addEventListener('keydown', e => { if (e.code !== 'KeyB' || e.repeat || mode !== 'naiwa' || gx.paused || e.target.tagName === 'INPUT' || document.querySelector('dialog[open]')) return; start(); }, true);
-  window.XGiant = {prepare, start, abort, get on(){ return !!pending || !!(core && core.G.on); }, get ready(){ return !!(core && core.isReady('A3')); }, get still(){ return core ? core.G.still : null; }};
+  window.XGiant = {prepare, start, abort, lock:null, sit:() => !!core && core.sitNow(), collapse:n => !!core && core.force(n), get state(){ return core ? core.stateNow() : null; }, get on(){ return !!pending || !!(core && core.G.on); }, get ready(){ return !!(core && core.isReady('A3')); }, get still(){ return core ? core.G.still : null; }};
   /* the leaderboard: the same 小游戏 tab as 宿舍搜刮, /mini/giant/{uid} (no new database rule). Whole numbers, in units of RM 10,000, never more than the whole campus is worth */
-  const REC = 'xmum-giant', CAP = 160000, own = () => { try { const v = +JSON.parse(localStorage.getItem(REC) || '{}').best; return isFinite(v) && v > 0 ? Math.min(CAP, Math.floor(v)) : 0; } catch(e){ return 0; } }, big = v => v >= 1e4 ? 'RM ' + (v / 1e4).toFixed(2) + ' 亿' : 'RM ' + Math.round(v) + ' 万';
+  const REC = 'xmum-giant', CAP = 160000, own = () => { try { const v = +JSON.parse(localStorage.getItem(REC) || '{}').best; return isFinite(v) && v > 0 ? Math.min(CAP, Math.floor(v)) : 0; } catch(e){ return 0; } }, EN = () => !!window.XI18N && XI18N.lang === 'en', big = v => EN() ? 'RM ' + (v >= 1e5 ? (v / 1e5).toFixed(2) + 'B' : (v / 100).toFixed(1) + 'M') : v >= 1e4 ? 'RM ' + (v / 1e4).toFixed(2) + ' 亿' : 'RM ' + Math.round(v) + ' 万';
   if (window.XMini && XMini.addBoard) XMini.addBoard({id:'giant', name:'巨型奶娃', icon:'🦶', fmt:v => big(Math.min(CAP, +v || 0)), what:'🦶 巨型奶娃：变大一次拆掉的总额。只是玩笑，不扣钱也不发钱', empty:'还没人变大过。奶娃模式里按 B 试试', local:own});
   /* everything below is built the first time somebody turns big (or somebody calls prepare()), a few milliseconds at a time: `yield` marks where it may stop and go on in the next slice */
   function* build(){
@@ -81,16 +89,16 @@
      fam: a3 = one wing, then the rest · roof = the big roof slides off, then the walls open outward · tip = pushed over sideways, takes the next one along
           cave = the wide roof goes in the middle · stack = floor onto floor · row = one stretch after another, from the end that was hit · small = flat at one step
      hp: a jump is worth 1, so 1.75 is two of them; every building that goes makes the next hit 12 % harder, and from the seventh on one is enough · two: the first hit brings the roof down
-     dim: pieces along x, y, z on 高清 · wall: how high the floors inside go · fl: height of a storey · spread: how far the pieces may land outside the walls
+     dim: pieces along x, y, z on 高清 · wall: how high the floors inside go ('auto': read from the walls, wing by wing) · fl: height of a storey. All other sizes are read from the model
      ==================================================================================================================== */
   const SPEC = [
     [/^A3/, {fam:'a3', key:'a3', dim:[10, 8, 8], hp:1.75, price:88e6, fl:3.6, own:true, joke:['图书馆的书（全部逾期）', 14000, 100]}],
     [/^A[1245]$/, {fam:'roof', key:'a', two:true, hp:1.75, dim:[8, 6, 8], price:42e6, wall:20.5, fl:3.7, joke:['投影仪 × 64（本来就连不上）', 64, 1850]}],
     [/^国际学术交流中心/, {fam:'roof', key:'ia', solo:true, dim:[6, 5, 5], price:23e6, wall:18, fl:4, nm:'国际学术交流中心', unit:'段', joke:['还没开始的茶歇 × 1', 1, 3888]}],
     [/^研究生/, {fam:'roof', key:'g', dim:[6, 5, 5], price:31e6, wall:14.5, fl:3.6, nm:'研究生中心', joke:['跑了三个月的实验数据（没备份）', 1, 90000]}],
-    [/^LY\d$/, {fam:'tip', key:'ly', hp:1.75, dim:[5, 10, 5], price:66e6, wall:58, fl:3.6, spread:62, joke:['晾在阳台上的衣服 × 1,204', 1204, 38]}],
+    [/^LY\d$/, {fam:'tip', key:'ly', hp:1.75, dim:[5, 10, 5], price:66e6, wall:'auto', fl:3, joke:['晾在阳台上的衣服 × 1,204', 1204, 38]}],
     [/^LY3/, {fam:'cave', key:'ly3', roofy:true, dim:[7, 3, 8], price:18e6, wall:15, fl:5, joke:['食堂今天的鸡腿 × 860', 860, 6.5]}],
-    [/^D\d$/, {fam:'stack', key:'d', hp:1.75, solo:true, dim:[9, 5, 6], price:28e6, wall:20, fl:3.4, joke:['没写完的作业 × 312', 312, .5]}],
+    [/^D\d$/, {fam:'stack', key:'d', hp:1.75, solo:true, dim:[9, 5, 6], price:28e6, wall:20, fl:3, joke:['没写完的作业 × 312', 312, .5]}],
     [/^D6/, {fam:'cave', key:'d6', roofy:true, dim:[11, 3, 11], price:16e6, wall:11, fl:4.6, joke:['打到一半的奶茶 × 240', 240, 9.9]}],
     [/^B1/, {fam:'row', key:'b1', hp:1.75, grey:true, dim:[15, 4, 7], price:52e6, wall:19, fl:4.4, joke:['社团借走没还的桌子 × 77', 77, 260]}],
     [/音乐厅/, {fam:'cave', key:'hall', grey:true, dim:[7, 4, 6], price:47e6, wall:0, joke:['三角钢琴 × 1（刚调好音）', 1, 980000]}],
@@ -103,11 +111,12 @@
   const HOME = 0, LOOSE = 1, REST = 2, DEAD = 3, BACK = 4, KEEP = 5, ROWS = 5, VN = 11;
   const blds = [], cuts = new Map();
   /* one building: its own frame (origin on the ground in the middle, axes along the walls), its pieces' state, its heap, its ground */
-  { const v = new THREE.Vector3(), inv = new THREE.Matrix4(), m = new THREE.Matrix4(), seenKey = {}, count = {};
+  { const v = new THREE.Vector3(), inv = new THREE.Matrix4(), m = new THREE.Matrix4(), seenKey = {}, count = {}, shapes = {};   /* same kind but another size (LY1): a cut of its own */
     for (const s of structures){
       const nm0 = nameOf(s), hit0 = SPEC.find(q => q[0].test(nm0)); if (!hit0 || !s.groups.length) continue;
-      const sp = hit0[1], k = count[sp.key] = (count[sp.key] || 0) + 1, key = sp.solo ? sp.key + k : sp.key, f = s.fps[0], bx = s.cols.find(c => !c.t);
+      const sp = hit0[1], k = count[sp.key] = (count[sp.key] || 0) + 1, sig = s.cols.map(c => c.t ? 'r' + c.r.toFixed(1) : c.hx.toFixed(1) + 'x' + c.hz.toFixed(1)).join(), key = sp.solo ? sp.key + k : sp.key + (shapes[sp.key] = shapes[sp.key] || []).concat(sig).indexOf(sig), f = s.fps[0], bx = s.cols.find(c => !c.t);
       s.groups.forEach(g => g.updateMatrixWorld(true));
+      if (!sp.solo && !shapes[sp.key].includes(sig)) shapes[sp.key].push(sig);
       const F = {x:f ? f.x : s.groups[0].position.x, z:f ? f.z : s.groups[0].position.z, y:s.groups[0].userData.base.y, rot:f && f.rot != null ? f.rot : f || !bx ? 0 : Math.atan2(bx.s, bx.c)};
       let q = seenKey[key];
       if (!q){   /* the size, from the real vertices */
@@ -119,7 +128,7 @@
       F.c = Math.cos(F.rot); F.s = Math.sin(F.rot); { const x = F.x + q.ox * F.c + q.oz * F.s, z = F.z - q.ox * F.s + q.oz * F.c; F.x = x; F.z = z; }
       const root = new THREE.Group(); root.position.set(F.x, F.y, F.z); root.rotation.y = F.rot; root.userData.xp = true; root.visible = false; scene.add(root); root.updateMatrixWorld(true); s.lbls.forEach(L => L.el.classList.add('gn'));
       const total = structures.filter(o => hit0[0].test(nameOf(o))).length;
-      blds.push({id:blds.length, name:sp.nm ? sp.nm + (total > 1 ? sp.unit ? '第' + '一二三四'[k - 1] + sp.unit : ' ' + k + ' 号楼' : '') : nm0, sp, key, ST:s, F, root, BOX:q.box, HX:q.HX, HZ:q.HZ, TOP:q.box.max.y, rad:Math.hypot(q.HX, q.HZ), ready:false, original:true, still:false, a:null, cut:null, meshes:[], sim:newSim()}); yield;
+      blds.push({id:blds.length, name:sp.nm ? sp.nm + (total > 1 ? sp.unit ? '第' + '一二三四'[k - 1] + sp.unit : ' ' + k + ' 号楼' : '') : nm0, sp, key, ST:s, F, root, BOX:q.box, HX:q.HX, HZ:q.HZ, TOP:q.box.max.y, rad:Math.hypot(q.HX, q.HZ), spread:sp.fam === 'tip' ? q.box.max.y * .83 : 0, ready:false, original:true, still:false, a:null, cut:null, meshes:[], sim:newSim()}); yield;
     } }
   function newSim(){ return {stage:0, D:0, tStage:0, next:'', nextT:0, nextP:null, sw:[0, 0, 0, 0], lean:[0, 0], check:0, gone:0, tDown:0, tFell:0, fell:false, up:1, back:false, backT:0, wing:1, emit:[], heapOn:0, bodyPush:null, lights:1, lightsOut:0, busy:0, hf:0, top2:false, thuds:0, thT:0, tip:null, pan:null, chain:0, roofT:0}; }
 
@@ -218,8 +227,10 @@
     const tiers = [], jobs = [];   /* tiers: the storeys' outlines of A3, read from its wall meshes: [half x, half z, top] */
     { const inv = new THREE.Matrix4().copy(b.root.matrixWorld).invert(), M = new THREE.Matrix4(), I = new THREE.Matrix4(), list = [], bb = new THREE.Box3();
       for (const g of b.ST.groups) g.traverse(o => { if (o.isMesh && !o.userData.xp && !o.userData.xpKid && o.geometry.attributes.position && o.geometry.attributes.position.count) list.push(o); });
+      /* a mesh only this building has, among buildings that share all the rest (its number): it must not turn up on the others */
+      const same = blds.find(o => o !== b && o.key === b.key), G2 = new Set(); if (same) for (const g of same.ST.groups) g.traverse(o => { if (o.isMesh) G2.add(o.geometry); }); const pooled = list.some(o => G2.has(o.geometry));
       for (const o of list){
-        const m = o.material; let q;
+        const m = o.material; let q; if (pooled && m === decoMat && !G2.has(o.geometry)) continue;
         if (m === washMat) q = bucket('wash', 'wash', m); else if (m === eaveMat) q = bucket('eave', 'eave', m);
         else if (m.map && m.emissiveMap) q = bucket(m.uuid, 'wall', m); else if (m.map && m.map === tileTex) q = bucket(m.uuid, 'roof', m); else if (m.map) q = bucket(m.uuid, 'sign', m);
         else if (m.transparent || m.metalness > .05 || (m.emissive && m.emissive.getHex())) q = bucket(m.uuid, 'plain', m);
@@ -266,9 +277,12 @@
     } else if (sp.wall){   /* everywhere else: the building's own collision boxes say where its rooms are */
       const F = b.F, L = [];
       for (const c of b.ST.cols){ if (c.t ? c.r < 5 : Math.min(c.hx, c.hz) < 2.9) continue; const dx = c.cx - F.x, dz = c.cz - F.z, r = c.t ? 0 : Math.atan2(c.s, c.c) - F.rot; L.push({x:dx * F.c - dz * F.s, z:dx * F.s + dz * F.c, c:Math.cos(r), s:Math.sin(r), hx:(c.t ? c.r * .7 : c.hx) - .5, hz:(c.t ? c.r * .7 : c.hz) - .5}); }
-      const room = sp.fam === 'cave' ? 16 : 8;
-      for (let f = 1; 1 + f * FLH <= sp.wall + .1; f++) for (let k = 0; k < L.length; k++){
-        const q = L[k], y = 1 + f * FLH - k * .03, y0 = y - FLH, y1 = y - .4, at = (u, v, h) => [q.x + u * q.c + v * q.s, h, q.z - u * q.s + v * q.c], hx = q.hx, hz = q.hz;
+      const room = sp.fam === 'cave' ? 16 : 8, inBox = (q, x, z, e) => { const dx = x - q.x, dz = z - q.z; return Math.abs(dx * q.c - dz * q.s) < q.hx + e && Math.abs(dx * q.s + dz * q.c) < q.hz + e; };
+      for (const q of L){ q.top = sp.wall === 'auto' ? 0 : sp.wall; }
+      if (sp.wall === 'auto'){ const v = new THREE.Vector3(); let n = 0; for (const [q, geo, mat] of jobs){ if (q.kind !== 'wall') continue; const p = geo.attributes.position; for (let i = 0; i < p.count; i++){ v.fromBufferAttribute(p, i).applyMatrix4(mat); const at = L.filter(o => inBox(o, v.x, v.z, 1.5)); if (at.length === 1) at[0].top = Math.max(at[0].top, v.y - .8); if (++n % 1500 === 0) yield; } } }
+      const high = Math.max(...L.map(q => q.top));
+      for (let f = 1; 1 + f * FLH <= high + .1; f++) for (let k = 0; k < L.length; k++){
+        if (1 + f * FLH > L[k].top + .1) continue; const q = L[k], y = 1 + f * FLH - k * .03, y0 = y - FLH, y1 = y - .4, at = (u, v, h) => [q.x + u * q.c + v * q.s, h, q.z - u * q.s + v * q.c], hx = q.hx, hz = q.hz;
         quad(at(-hx, -hz, y), at(-hx, hz, y), at(hx, hz, y), at(hx, -hz, y), 0, 1, 0, FC[f % 2]); quad(at(-hx, -hz, y1), at(hx, -hz, y1), at(hx, hz, y1), at(-hx, hz, y1), 0, -1, 0, '#d8d3c8'); yield;
         const WC = WCS[(f + k) % 4], nx = Math.max(1, Math.round(hx * 2 / room)), nz = Math.max(1, Math.round(hz * 2 / room));
         for (let i = 1; i < nx; i++){ if (rs() < .3) continue; const u = -hx + i * hx * 2 / nx; quad(at(u, -hz, y0), at(u, hz, y0), at(u, hz, y1), at(u, -hz, y1), q.c, 0, -q.s, WC); }
@@ -422,10 +436,10 @@
     for (const k of ['P', 'V', 'W']) a[k] = new Float32Array(N * 3); a.O = new Float32Array(N * 4); a.bk = new Float32Array(N * 8);
     for (const k of ['T0', 'K1', 'sc', 'brk', 'crk', 'crkTo', 'crkT', 'dim', 'sld']) a[k] = new Float32Array(N); for (const k of ['stt', 'bnc', 'crushIt']) a[k] = new Uint8Array(N);
     a.colTop = new Float32Array(cut.DIM[0] * cut.DIM[2]); a.data = new Float32Array(N * ROWS * 4); a.src = new THREE.DataTexture(a.data, N, ROWS, THREE.RGBAFormat, THREE.FloatType); a.src.minFilter = a.src.magFilter = THREE.NearestFilter; a.src.generateMipmaps = false;
-    const out = sp.spread || 34, GS = a.GS = 5, GN = a.GN = Math.ceil((Math.max(b.HX, b.HZ) + out + 14) * 2 / GS); a.gnd = new Float32Array((GN + 1) * (GN + 1));
+    const out = b.spread || 34, GS = a.GS = 5, GN = a.GN = Math.ceil((Math.max(b.HX, b.HZ) + out + 14) * 2 / GS); a.gnd = new Float32Array((GN + 1) * (GN + 1));
     for (let j = 0; j <= GN; j++){ for (let i = 0; i <= GN; i++){ const x = (i - GN / 2) * GS, z = (j - GN / 2) * GS; a.gnd[j * (GN + 1) + i] = groundAt(F.x + x * F.c + z * F.s, F.z - x * F.s + z * F.c) - F.y; } if (j % 4 === 3) yield; }
     /* the heap: a height map that grows where pieces land */
-    const W2 = b.HX * 2 + (sp.spread ? sp.spread * 1.5 : 30), D2 = b.HZ * 2 + (sp.spread ? sp.spread * 1.5 : 30), cell = pick(4.4, 3.3, 2.6) * (sp.spread ? 1.25 : 1), HN = a.HN = Math.round(W2 / cell) + 1, HM = a.HM = Math.round(D2 / cell) + 1, cw = a.cw = W2 / (HN - 1), cd = a.cd = D2 / (HM - 1), rs = mkRng(77 + b.id), hIx = [], hUv = new Float32Array(HN * HM * 2);
+    const W2 = b.HX * 2 + (b.spread ? b.spread * 1.5 : 30), D2 = b.HZ * 2 + (b.spread ? b.spread * 1.5 : 30), cell = pick(4.4, 3.3, 2.6) * (b.spread ? 1.25 : 1), HN = a.HN = Math.round(W2 / cell) + 1, HM = a.HM = Math.round(D2 / cell) + 1, cw = a.cw = W2 / (HN - 1), cd = a.cd = D2 / (HM - 1), rs = mkRng(77 + b.id), hIx = [], hUv = new Float32Array(HN * HM * 2);
     a.hp = new Float32Array(HN * HM); a.hs = new Float32Array(HN * HM); a.hNoise = new Float32Array(HN * HM); a.hPos = new Float32Array(HN * HM * 3); for (let k = 0; k < HN * HM; k++) a.hNoise[k] = rs() * 1.5 - .6;
     for (let j = 0; j < HM; j++) for (let i = 0; i < HN; i++){ const k = j * HN + i; a.hPos[k * 3] = (i - (HN - 1) / 2) * cw + (rs() - .5) * cw * .7; a.hPos[k * 3 + 1] = -3; a.hPos[k * 3 + 2] = (j - (HM - 1) / 2) * cd + (rs() - .5) * cd * .7; hUv[k * 2] = a.hPos[k * 3] / 13; hUv[k * 2 + 1] = a.hPos[k * 3 + 2] / 13; if (i < HN - 1 && j < HM - 1){ if ((i + j) % 2) hIx.push(k, k + HN, k + 1, k + 1, k + HN, k + HN + 1); else hIx.push(k, k + HN, k + HN + 1, k, k + HN + 1, k + 1); } }
     const hg = a.heapGeo = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.BufferAttribute(a.hPos, 3).setUsage(THREE.DynamicDrawUsage)); hg.setAttribute('uv', new THREE.BufferAttribute(hUv, 2)); hg.setIndex(hIx); hg.computeVertexNormals(); hg.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 3, 0), Math.hypot(W2, D2) / 2);
@@ -970,11 +984,11 @@
      7. the giant
      ==================================================================================================================== */
   yield;
-  const G = {on:false, st:'off', t:0, left:60, time:60, opt:{}, still:null, k:1, sc:1, slow:1, slowTo:1, slowT:0, vy:0, jump:null, sit:0, sx:0, svx:0, stepN:0, laughT:0, touch:null, push:null, trauma:0, camP:0, camD:62, cam0:null, camK:0, score:null, stuckT:0, noise:0, look:0, orb:0, orbTo:0, idle:0, smashT:0, endT:0, hit0:false, nb:[], fury:0, bonus:0, rm:0, downT:-99, wonT:-99, tipT:-99, tipD:null, tipY:0, side:0, sideT:0, camF:1, up:0, lastB:null, regrow:false, sang:false, quiet:0};
+  const G = {on:false, st:'off', force:new Set(), t:0, left:60, time:60, opt:{}, still:null, k:1, sc:1, slow:1, slowTo:1, slowT:0, vy:0, jump:null, sit:0, sx:0, svx:0, stepN:0, laughT:0, touch:null, push:null, trauma:0, camP:0, camD:62, cam0:null, camK:0, score:null, stuckT:0, noise:0, look:0, orb:0, orbTo:0, idle:0, smashT:0, endT:0, hit0:false, nb:[], fury:0, bonus:0, rm:0, downT:-99, wonT:-99, tipT:-99, tipD:null, tipY:0, side:0, sideT:0, camF:1, up:0, lastB:null, regrow:false, sang:false, quiet:0};
   const newScore = () => ({down:[], prop:[], chain:1, link:0, win:0, tree:0, lamp:0, car:0, npc:0, pick:(R() * 97) | 0}); G.score = newScore();
   const shake = v => { if (!REDUCED) G.trauma = Math.min(3, G.trauma + v); };
   const slowmo = (k, s) => { if (REDUCED) return; G.slowTo = k; G.slowT = s; };
-  const say = t => { hud.say.textContent = t; hud.say.style.setProperty('--n', t.length); hud.say.classList.remove('go'); void hud.say.offsetWidth; hud.say.classList.add('go'); };
+  const say = t => { if (window.XI18N) t = XI18N.t(t); hud.say.textContent = t; hud.say.style.setProperty('--n', [...t].reduce((n, c) => n + (c > '\u2e80' ? 1 : .68), 0)); hud.say.classList.remove('go'); void hud.say.offsetWidth; hud.say.classList.add('go'); };
 
   /* what stops a giant: the founder's statue, and any building that has not been cut yet. Lamps, hedges, walls and pavilions he steps over */
   const solids = [], solidTop = [], inCol = (c, x, z, r) => { const dx = x - c.cx, dz = z - c.cz; if (c.t) return dx * dx + dz * dz < (c.r + r) * (c.r + r); return Math.abs(dx * c.c - dz * c.s) < c.hx + r && Math.abs(dx * c.s + dz * c.c) < c.hz + r; };
@@ -993,9 +1007,9 @@
   const trees = {list:[], live:0, back:false}, _q = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _m = new THREE.Matrix4(), _ax = new THREE.Vector3();
   function topple(x, z, r, speed, fly){
     for (const set of knockSets) for (let i = 0; i < set.spots.length; i++){
-      const o = set.spots[i]; if (o.down || o.hidden) continue; const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz); if (d > r) continue;
-      o.down = true; const l = d || 1, f = fly && d < fly ? 1 - d / fly : 0; G.score[set.kind === 'tree' ? 'tree' : 'lamp']++;
-      trees.list.push({set, i, o, ax:dz / l, az:-dx / l, t:0, wait:d / speed, lamp:set.kind !== 'tree', max:rr(1.32, 1.52), fly:f, vx:dx / l * (8 + f * 26), vz:dz / l * (8 + f * 26), vy:9 + f * 22, ox:0, oy:0, oz:0, spin:rr(3, 6), a:0, done:false, rev:false});
+      const o = set.spots[i]; if (o.down || o.hidden) continue; const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz), park = set.kind === 'park'; if (d > (park ? Math.min(r, fly) : r)) continue;   /* a parked car (js/09-grounds.js) does not fall over like a tree: it only flies */
+      o.down = true; const l = d || 1, f = fly && d < fly ? 1 - d / fly : 0; G.score[set.kind === 'tree' ? 'tree' : park ? 'car' : 'lamp']++;
+      trees.list.push({set, i, o, park, ax:dz / l, az:-dx / l, t:0, wait:d / speed, lamp:set.kind !== 'tree', max:rr(1.32, 1.52), fly:f, vx:dx / l * (8 + f * 26), vz:dz / l * (8 + f * 26), vy:9 + f * 22, ox:0, oy:0, oz:0, spin:rr(3, 6), a:0, done:false, rev:false});
       if (set.kind === 'tree' && d < 70 && R() < .5) for (let k = 0; k < 3; k++) spawnPart('leaf', o.x + rr(-2, 2), (o.y || 0) + rr(4, 8), o.z + rr(-2, 2), 1.3, {vx:dx / l * rr(5, 14), vy:rr(4, 10), vz:dz / l * rr(5, 14), g:9, life:2, op:1, color:R() < .5 ? '#4f9a3f' : '#6fae4b'});
     }
   }
@@ -1003,7 +1017,7 @@
     for (const t of trees.list){
       if (t.done && !t.rev) continue; if (t.wait > 0){ t.wait -= h; continue; } const o = t.o; t.t += h;
       if (t.rev){ if (t.up) continue; const k = clamp(t.t / .6, 0, 1), e = 1 - backOut(k); t.set2 = e; pose3(t, t.a * e, t.ox * (1 - k), t.oy * (1 - k), t.oz * (1 - k)); if (k >= 1){ t.up = true; o.down = false; setKnock(t.set, t.i, false, 0, 0); } continue; }
-      if (t.fly > 0){ t.vy -= 26 * h; t.ox += t.vx * h; t.oy += t.vy * h; t.oz += t.vz * h; t.a += t.spin * h; const g = groundAt(o.x + t.ox, o.z + t.oz) - (o.y || 0); if (t.oy < g + .3 && t.vy < 0){ t.oy = g + .3; if (t.vy < -9){ t.vy *= -.3; t.vx *= .5; t.vz *= .5; t.spin *= .5; dustW(o.x + t.ox, (o.y || 0) + t.oy, o.z + t.oz, 0, 1, 0, 1.5, 5, 1.6, .4, 1, .4, 0, (o.y || 0) + g); } else { t.done = true; t.a = Math.round((t.a - 1.5) / Math.PI) * Math.PI + 1.5; } } }
+      if (t.fly > 0){ t.vy -= 26 * h; t.ox += t.vx * h; t.oy += t.vy * h; t.oz += t.vz * h; t.a += t.spin * h; const g = groundAt(o.x + t.ox, o.z + t.oz) - (o.y || 0); if (t.oy < g + .3 && t.vy < 0){ t.oy = g + .3; if (t.vy < -9){ t.vy *= -.3; t.vx *= .5; t.vz *= .5; t.spin *= .5; dustW(o.x + t.ox, (o.y || 0) + t.oy, o.z + t.oz, 0, 1, 0, 1.5, 5, 1.6, .4, 1, .4, 0, (o.y || 0) + g); } else { t.done = true; if (t.park){ const n = Math.round(t.a / Math.PI); t.a = n * Math.PI; t.oy = g + (n % 2 ? 1.4 : 0); } else t.a = Math.round((t.a - 1.5) / Math.PI) * Math.PI + 1.5; } } }
       else { const k = Math.min(1, t.t / .85); t.a = t.max * (k * k * (1.12 - .12 * k)); if (k >= 1){ t.a = t.max; t.done = true; } }
       pose3(t, t.a, t.ox, t.oy, t.oz);
     }
@@ -1056,6 +1070,11 @@
       hit(B, p, B.sp.fam === 'tip' ? .16 : .1, 'kick', {x:fx, z:fz});
     });
   }
+  const aimed = () => find(G.opt.target || 'A3'), canSit = () => G.on && G.st === 'on' && !G.jump && G.sit <= .35 && !(nw.state === 'laugh' && G.laughT < 9);
+  function sitNow(){ if (!canSit() || gx.paused) return false; doJump(); return true; }
+  function force(n){ const b = n ? find(n) : aimed(); if (!G.on || !b.ready || b.sim.back) return false; if (b.sim.stage < 3) G.force.add(b); return true; }
+  function forceTick(){ for (const b of G.force){ if (b.sim.stage > 2 || b.sim.back) G.force.delete(b); else if (!b.sim.next) hit(b, {x:0, y:9, z:0}, 9, 'fall', {x:Math.sin(nw.h), z:Math.cos(nw.h)}); } }
+  const stateNow = () => { const m = aimed().sim; return {phase:G.st, canSit:canSit(), left:G.left, stage:m.stage, fell:!!m.fell, down:G.score.down.length}; };
   function doJump(){
     if (G.st !== 'on' || G.jump || G.sit > .35 || (nw.state === 'laugh' && G.laughT < 9)) return; nw.state = 'idle'; G.sit = 0;
     G.jump = {ph:'crouch', t:0}; G.svx -= 3.2; pickSide();
@@ -1130,7 +1149,7 @@
     Object.assign(G, {on:true, st:'grow', t:0, left:G.time, k:1, sc:1, slow:1, slowTo:1, slowT:0, jump:null, sit:0, sx:0, svx:0, trauma:0, touch:null, camK:0, camP:-.1, camD:62, mv:0, endT:0, step0:0, look:0, orb:0, orbTo:0, idle:0, pitch0:camPitch, hit0:false, fury:0, bonus:0, rm:0, downT:-99, wonT:-99, tipT:-99, camF:1, up:0, side:0, sideT:0, lastB:null, regrow:false});
     G.cam0 = {p:camera.position.clone(), l:camLook.clone(), fov:camera.fov}; nw.spd = 0; near();
     hidden.length = 0; for (const o of scene.children) if (o.userData.ring && o.visible){ hidden.push(o); o.visible = false; } for (const p of PICKUPS) if (p.m.visible){ hidden.push(p.m); p.m.visible = false; } for (const c of CPS) if (c.g.visible){ hidden.push(c.g); c.g.visible = false; } if (destMark.visible){ hidden.push(destMark); destMark.visible = false; }
-    document.body.classList.add('giant'); hud.start(); btn.hidden = true; updateActs(); snd.grow(); flash(.5); scare(60); return true;
+    document.body.classList.add('giant'); document.body.classList.toggle('gn-intro', !!o.intro); G.force.clear(); hud.start(); btn.hidden = true; updateActs(); snd.grow(); flash(.5); scare(60); return true;
   }
   /* he shrinks on open ground: never inside a building that is about to grow back */
   function openGround(){
@@ -1149,7 +1168,7 @@
     loadOff(); glow(false); G.on = false; G.st = 'off'; G.k = 1; G.look = G.orb = 0; G.still = null; for (const e of NW.eyes) e.scale.x = e.scale.z = 1; NW.root.scale.setScalar(NAI_S); if (gfxNwBlob) gfxNwBlob.scale.setScalar(1); ownBlob.visible = false; nw.state = driving ? 'sit' : 'idle'; nw.air = false; nw.vy = 0; nw.spd = 0;
     if (!driving){ if (footBlocked(nw.x, nw.z)){ const s = shoreNear(nw.x, nw.z); nw.x = s[0]; nw.z = s[1]; } nw.y = groundAt(nw.x, nw.z); }
     for (const o of hidden) o.visible = true; hidden.length = 0; carsBack(); calm(); footIM.visible = false; footIM.instanceMatrix.array.fill(0); footIM.instanceMatrix.needsUpdate = true; crater.visible = false;
-    camPitch = G.pitch0 != null ? G.pitch0 : .32; document.body.classList.remove('giant'); hud.box.hidden = true; btn.hidden = false; updateActs(); G.endT = clk; G.regrow = true; btn.disabled = !whole();
+    camPitch = G.pitch0 != null ? G.pitch0 : .32; document.body.classList.remove('giant', 'gn-intro'); hud.box.hidden = true; btn.hidden = false; updateActs(); G.endT = clk; G.regrow = true; btn.disabled = !whole();
   }
   function hardReset(){
     const f = G.on && G.opt.onEnd; if (G.on) small(); if (f){ G.opt = {}; f(null); } G.regrow = false; btn.disabled = false; treesClear(); propsBack(); for (const b of blds) if (!b.original) on(b, sleep); bitsClear();
@@ -1202,13 +1221,14 @@
   const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
   /* where the camera goes for a jump or a laugh: round to the side with the clearer view, so his face and the building are both in the picture. camYaw (what the keys steer by) is never touched */
   const nearB = () => G.nb.some(b => b.d < 26 && b.sp.fam !== 'small' && alive(b));
-  function pickSide(){ G.dive = false; if (REDUCED){ G.orbTo = 0; return; } const d = G.camD, g = groundAt(nw.x, nw.z) + 16; giantCam(0); const f = o => { let n = 0; for (const p of [0, .12, .3]) if (clearView(nw.x, g, nw.z, d, p, camYaw + o)) n++; return n; }; const a = f(1), b = f(-1); G.orbTo = Math.max(a, b) ? (a === b ? (G.orbLast || 1) : a > b ? 1 : -1) : 0; G.orbLast = G.orbTo || G.orbLast; if (G.score.down.length) G.orbTo *= .5; }   /* after the first building he is busy: swing less */
+  const orbMax = () => G.opt.orb != null ? G.opt.orb : G.opt.intro ? .3 : 1;
+  function pickSide(){ G.dive = false; if (REDUCED){ G.orbTo = 0; return; } const d = G.camD, g = groundAt(nw.x, nw.z) + 16; giantCam(0); const f = o => { let n = 0; for (const p of [0, .12, .3]) if (clearView(nw.x, g, nw.z, d, p, camYaw + o)) n++; return n; }; const a = f(1), b = f(-1); G.orbTo = Math.max(a, b) ? (a === b ? (G.orbLast || 1) : a > b ? 1 : -1) : 0; G.orbLast = G.orbTo || G.orbLast; if (G.score.down.length) G.orbTo *= .5; const m = orbMax(); G.orbTo = clamp(G.orbTo, -m, m); }   /* after the first building he is busy: swing less */
   function turnTick(dt){
     const roar = G.st === 'grow' || (nw.state === 'laugh' && G.laughT >= 9), laugh = nw.state === 'laugh' && !roar, act = !!G.jump || G.sit > .3, idle = G.st === 'on' && !act && G.sit <= 0 && !laugh && !roar && !(nw.spd > .3);
     G.idle = idle ? (G.idle || 0) + dt : 0; if (!act) G.dive = false; else if ((!G.jump || (G.jump.ph === 'air' && G.jump.v < 14)) && nearB()) G.dive = true; const dive = G.dive;   /* coming down on a building: back to the open side, or the walls would hide him */
     let to = tipping() ? wrapA(G.tipY - camYaw) : (act || laugh) ? (G.orbTo || 0) * (dive ? .3 : 1) : 0;
     /* a building in the way of the camera: look round it, but only while he is not being steered (the keys go by camYaw) */
-    if (tipping() || (nw.spd > .3 && !act)) G.side = 0; else if ((G.sideT -= dt) <= 0){ G.sideT = .3; const f = camYaw + to; G.side = REDUCED ? 0 : camSide(f, [0, G.side, .4, -.4, .8, -.8, 1.2, -1.2, 1.7, -1.7], f + G.side, 14); if (G.st === 'grow' && G.t < .1) G.orb = to + G.side; }
+    if (tipping() || (nw.spd > .3 && !act)) G.side = 0; else if ((G.sideT -= dt) <= 0){ G.sideT = .3; const f = camYaw + to; G.side = REDUCED ? 0 : camSide(f, [0, G.side, .4, -.4, .8, -.8, 1.2, -1.2, 1.7, -1.7], f + G.side, 14); if (G.opt.intro || G.opt.orb != null) G.side = clamp(G.side, -orbMax(), orbMax()); if (G.st === 'grow' && G.t < .1) G.orb = to + G.side; }
     to += G.side; G.orb += (to - G.orb) * (1 - Math.exp(-dt * (to && !dive ? 3.4 : 2.6)));
     let c = wrapA(camYaw + G.orb - nw.h); if (Math.abs(c) > 2.2 && G.look * c < 0) c += c > 0 ? -2 * Math.PI : 2 * Math.PI;   /* keep turning the same way round */
     const want = G.st === 'shrink' ? 0 : roar || G.idle > .35 ? c + (roar ? 0 : .28) : act ? c * (dive ? .74 : .5) : laugh ? c * .42 : 0; G.look += (want - G.look) * (1 - Math.exp(-dt * (idle || roar ? 7 : 9)));
@@ -1256,7 +1276,7 @@
       if (G.hop){ const q = G.hop, e = k * k * (3 - 2 * k); nw.x = lerp(q.x0, q.x1, e); nw.z = lerp(q.z0, q.z1, e); nw.y = lerp(q.y0, groundAt(q.x1, q.z1), e) + Math.sin(k * Math.PI) * 17; }
       placeCam(dt, 1 - smooth(.3, 1, k)); if (k >= 1){ dustRing(nw.x, nw.z, pick(5, 8, 12), 8, 1.5, 6, 1.6, .6); const b = bill(), f = G.opt.onEnd, intro = G.opt.intro; small(); if (!intro) cardLater(b); if (f) f(b); return; }
     } else { G.sc += (1 + Math.min(.25, G.fury * .03) - G.sc) * Math.min(1, dt * 2.5); G.k = BIG * G.sc; giantMove(h, dt); }
-    if (G.st === 'on'){ G.left -= dt; if (G.left <= 0){ G.left = 0; if (!G.jump && G.sit <= 0 && G.slow > .8) finish(); } placeCam(dt, 1); }
+    if (G.st === 'on'){ if (G.force.size) forceTick(); G.left -= dt; if (G.left <= 0){ G.left = 0; if (!G.jump && G.sit <= 0 && G.slow > .8) finish(); } placeCam(dt, 1); }
     NW.root.position.set(nw.x, nw.y, nw.z); NW.root.rotation.y = nw.h + G.look;
     G.push = G.k > 6 ? {x:nw.x, y:nw.y, z:nw.z, r:BODY_R * G.k / BIG} : null;
     if (!promptEl.hidden) promptEl.hidden = true;
@@ -1372,7 +1392,7 @@
     @media (max-height:520px) and (min-width:560px){ #gnCard:not([hidden]){display:grid;grid-template-columns:auto 1fr;column-gap:24px;width:min(620px,calc(100% - 32px));left:50%;margin-left:calc(min(620px,100% - 32px) / -2);bottom:12px;max-height:calc(100% - 24px);padding:12px 18px} #gnCard ul{grid-column:2;grid-row:1/4;margin:0 0 6px} #gnCard li{padding:3px 0;font-size:13px} #gnCard h2{margin:2px 0 8px} #gnCard .rec{margin:-4px 0 6px} #gnCard p:not(.rec),#gnCard .hrow{grid-column:1/-1} #gnCard p:not(.rec){margin:0 0 8px} }`; document.head.appendChild(s); }
   yield;
   const el = (id, h, cls) => { const d = document.createElement('div'); d.id = id; if (cls) d.className = cls; d.innerHTML = h || ''; document.body.appendChild(d); return d; };
-  const short = v => v >= 1e8 ? (v / 1e8).toFixed(2) + ' 亿' : v >= 1e4 ? Math.round(v / 1e4).toLocaleString('en-MY') + ' 万' : Math.round(v).toLocaleString('en-MY');
+  const short = v => EN() ? (v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : Math.round(v).toLocaleString('en-MY')) : v >= 1e8 ? (v / 1e8).toFixed(2) + ' 亿' : v >= 1e4 ? Math.round(v / 1e4).toLocaleString('en-MY') + ' 万' : Math.round(v).toLocaleString('en-MY');
   const hud = {box:el('gnHud', '<span class="t">60</span><b class="m"></b><small></small>'), say:el('gnSay'), last:'', tipT:0,
     start(){ this.box.hidden = false; this.last = ''; this.tipT = 9; },
     plus(){ const t = this.box.children[0]; t.classList.remove('plus'); void t.offsetWidth; t.classList.add('plus'); },
@@ -1472,7 +1492,7 @@
   }
 
 
-  return {slow, swept, get at(){ return job ? jobB.name.slice(0, 5) + ' ' + at : ''; }, load, canStart, start, cutStep, bill, blds, cuts, SPEC, props, atlas, find, isReady, get midCut(){ return !!job; }, parts:{dust:dMesh, dustGeo:dGeo, kinds}, finish, jump:doJump, laugh:doLaugh, reset:hardReset, G, whole, hit(n, p, power, kd, dir){ hit(typeof n === 'string' ? find(n) : n, p, power, kd, dir); }, get clk(){ return clk; },
+  return {slow, swept, get at(){ return job ? jobB.name.slice(0, 5) + ' ' + at : ''; }, load, canStart, start, cutStep, bill, blds, cuts, SPEC, props, atlas, find, isReady, get midCut(){ return !!job; }, parts:{dust:dMesh, dustGeo:dGeo, kinds}, finish, jump:doJump, laugh:doLaugh, reset:hardReset, G, whole, sitNow, force, stateNow, get sim(){ return aimed().sim; }, hit(n, p, power, kd, dir){ if (n && n.x !== undefined && !n.sim){ dir = kd; kd = power; power = p; p = n; n = 'A3'; } hit(typeof n === 'string' ? find(n) : n, p, power, kd, dir); }, get clk(){ return clk; },
     get info(){ return {loose:looseAll, ready:blds.filter(b => b.ready).length, open:blds.filter(b => !b.original).map(b => b.name + ':' + b.sim.stage + (b.still ? 'S' : '')), trees:trees.list.length, cars:carsHit.size, flee:fleeing.size, bits:Object.fromEntries(Object.entries(kinds).map(([k, v]) => [k, v.st.reduce((a, s) => a + (s ? 1 : 0), 0)]))}; }};
   }
 })();
