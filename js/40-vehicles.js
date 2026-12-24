@@ -2,8 +2,8 @@
 'use strict';
 /* ---------- ramps ---------- */
 const rampMat = M('#e1b12c', {roughness:.6});
-/* the lake ramp stays by the lake, the others stand on the real road nearest to where they were (third step: give them proper places) */
-const rampPlace = (x0, z0, h0) => { const [x, z, h] = campusAt([x0, z0, h0]); if (x0 === 350) return [x, z, h]; const r = roadNear(x, z); return [r.x, r.z, Math.cos(r.h - h) < 0 ? r.h + Math.PI : r.h]; };
+/* the lake ramp stays by the lake; the others on level grass beside the car park road and the south-east lawn, and one on the west ring road (third step: give them proper places) */
+const rampPlace = (x0, z0, h0) => x0 === 350 ? [350.8, -53, -Math.PI / 2] : x0 === 360 ? [354, 115, Math.PI] : x0 === 192 ? [284, 201, -Math.PI / 2] : [-581.4, -23, -3.03];
 const RAMPS = [[350, -5, -Math.PI / 2, 11, 6, 3.2],   /* the lake ramp: on the east shore, off the east road (the lake ring road now runs where it used to be) */
   [360, 150, Math.PI, 11, 6, 3.2], [192, 190, Math.PI / 2, 12, 7, 3], [-564, 30, Math.PI, 11, 7, 3.2]].map(([x0, z0, h0, L, W, H]) => {
   const [x, z, h] = rampPlace(x0, z0, h0), r = {x, z, y:groundRaw(x, z), fx:Math.sin(h), fz:Math.cos(h), L, W, H};

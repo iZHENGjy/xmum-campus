@@ -75,6 +75,7 @@ function lot(cx, cz, w, d, lines, o){
 }
 const PALETTE = ['#c0392b', '#2d5d8a', '#1f1f22', '#f0eee8', '#7f8c8d', '#d4a017', '#2e7d5b', '#8e44ad'];
 (function(){
+  for (const r of RAMPS) if (inCampus(r.x, r.z)) for (let d = -24; d <= 48; d += 6) clearArea(r.x + r.fx * d, r.z + r.fz * d, 4.5, 4.5);   /* nothing to crash into before and after a ramp */
   /* by the courts: the real strips of bays (OpenStreetMap) either side of the road between B1 and the courts; the north side is drawn with B1's own red-brick drive (js/09-b1.js).
      The road falls away at its east end, so everything is laid on the ground point by point; black-hole mode flattens it with the roads (AZ.roads) */
   const lay = (g, mat) => { const p = g.attributes.position, flat = p.array.slice(), lift = flat.slice(); for (let i = 0; i < p.count; i++) lift[i * 3 + 1] += groundRaw(lift[i * 3], lift[i * 3 + 2]); p.array.set(lift); AZ.roads.push({attr:p, flat, lift});
@@ -161,7 +162,10 @@ const npcForeIm = npcIm(npcForeGeo, new THREE.MeshStandardMaterial({roughness:.7
 const SHIRTS = ['#c0392b', '#2d5d8a', '#f1c40f', '#ecf0f1', '#27ae60', '#8e44ad', '#e67e22', '#34495e', '#ff8fab', '#16a085'], SKIN = ['#f1c9a5', '#d9a37c', '#a8734f', '#e8b98f'];
 const PANTS = ['#2e3a52', '#1f1f22', '#55657a', '#b5a07a', '#3c5a8a'], SKIRTS = ['#2e3a52', '#8e2b3a', '#d8c7a1', '#3d6b5a', '#1f1f22'], HAIRS = ['#1d1814', '#2a1d16', '#3b2a1e', '#1d1814'];
 const UMBS = ['#c0392b', '#2d5d8a', '#f0c419', '#2d8a6e', '#8e44ad', '#ff8fab', '#34495e', '#e67e22'];
-const npcPaths = ROADS_W.slice(1).filter(r => r.kind && r.kind !== 'main').map(r => ({p:r.p, off:r.m === asphalt ? r.w / 2 + 1.3 : r.m === paving ? r.w / 2 - 1.4 : .6}));
+const npcPaths = ROADS_W.slice(1).filter(r => r.kind && r.kind !== 'main').flatMap(r => {
+  const off = r.m === asphalt ? r.w / 2 + 1.3 : r.m === paving ? r.w / 2 - 1.4 : .6, out = []; let run = [];   /* cut where a building or a wall stands within reach of the walk */
+  r.p.forEach(([x, z]) => { if (hitsBuilding(x, z, off + .5) || outOfMap(x, z, off + .5)){ if (run.length > 1) out.push({p:run, off}); run = []; } else run.push([x, z]); });
+  if (run.length > 1) out.push({p:run, off}); return out; }).filter(L => { let l = 0; for (let i = 1; i < L.p.length; i++) l += Math.hypot(L.p[i][0] - L.p[i - 1][0], L.p[i][1] - L.p[i - 1][1]); return l > 12; });
 const npcs = [];
 const _col = new THREE.Color();
 for (let i = 0; i < NPC_WALK; i++){
@@ -172,7 +176,7 @@ for (let i = 0; i < NPC_WALK; i++){
 /* small groups chatting on the plazas (their own random stream, so the shared sequence is unchanged) */
 const npcGroups = [];
 (function(){
-  const rr = mkRng(2468), spots = [[94, 127], [146, 127], [44, -139], [70, -140], [366, -124], [420, 7], [150, 190], [200, 125]].map(p => campusNew(p[0], p[1]));
+  const rr = mkRng(2468), spots = [[94, 127], [146, 127], [44, -139], [70, -140], [366, -128], [420, 7], [150, 190], [200, 125]].map(p => campusNew(p[0], p[1]));
   const sizes = [3, 2, 2, 2, 3, 2, 0, 2];   /* members per group, 16 in all */
   spots.forEach(([gx, gz], k) => {
     const n = sizes[k], g = {x:gx, z:gz, r:.5 + n * .14, talk:0, next:1 + rr() * 3};

@@ -91,6 +91,8 @@ def spline(P, closed=False, step=4):
 roads = []
 for i, (kind, w) in KEEP.items():
     t, P, n = WAY[i]; closed = n[0] == n[-1]
+    if str(i).endswith('852032'):   # past the exchange centre's porch: 4.5 m further out than drawn, or its columns stand in the road
+        P = [(x, z + 4.5 * max(0, 1 - max(0, abs(x + 240) - 14) / 22)) if z < 160 else (x, z) for x, z in P]
     roads.append(dict(id=str(i), kind=kind, w=w, p=spline(P, closed)))
 roads.append(dict(id='garage', kind='road', w=6, p=spline([tuple(p) for p in AZ['garage']])))
 # the graduate centre's own service road (planned, position guessed); '@' ends snap to the nearest sample of a road that is there already
@@ -123,6 +125,12 @@ for q in pads:
 azw = np.zeros((NZ, NX)); azh = np.zeros((NZ, NX))
 for x, z, w, h in AZ['A']: azw[int((z - Z0) / C), int((x - X0) / C)] = w; azh[int((z - Z0) / C), int((x - X0) / C)] = h
 lake = WAY[544590729][1]
+# the lake walk hugs the shore, in places 3 m on the wet side of the outline as mapped: the shore gives way to it
+from shapely.geometry import Polygon, LineString
+from shapely.ops import unary_union
+_pg = Polygon(lake).buffer(0).difference(unary_union([LineString(r['p']).buffer(3.3) for r in roads if r['id'].endswith('495485')]))
+_pg = max(_pg.geoms, key=lambda g: g.area) if hasattr(_pg, 'geoms') else _pg
+lake = [tuple(p) for p in _pg.simplify(.35).exterior.coords]; print('lake points', len(lake), 'area', round(_pg.area), 'was', round(Polygon(WAY[544590729][1]).area))
 from matplotlib.path import Path
 lakeP = Path(lake); inlake = lakeP.contains_points(np.c_[GX.ravel(), GZ.ravel()]).reshape(GX.shape)
 L = np.array(lake); seg = lambda x, z: min(math.hypot(x - a[0] - t * (b[0] - a[0]), z - a[1] - t * (b[1] - a[1])) for a, b in zip(L, L[1:]) for t in [max(0, min(1, ((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / (((b - a) ** 2).sum() or 1)))])
@@ -173,7 +181,7 @@ gr = [(abs(hy[a] - hy[b]) / d, a) for a, b, d, g in edges if d > 1]; print('road
 fix = np.full((NZ, NX), np.nan); pr = np.zeros((NZ, NX))
 def put(j, i, h, p):
     if p > pr[j, i]: fix[j, i], pr[j, i] = h, p
-acc, aw, flat = np.zeros((NZ, NX)), np.zeros((NZ, NX)), np.zeros((NZ, NX))
+acc, aw, flat, core = (np.zeros((NZ, NX)) for _ in range(4))
 for r in roads:
     half = r['w'] / 2 + (2.4 if r['kind'] != 'path' else 1.6)
     whole, bays = half, r['id'].endswith('96741')   # the four strips of bays by the courts lie level with their road
@@ -184,13 +192,15 @@ for r in roads:
             for i in range(max(0, math.ceil((min(xa, xb) - half - X0) / C)), min(NX - 1, math.floor((max(xa, xb) + half - X0) / C)) + 1):
                 x, z = X0 + i * C, Z0 + j * C; t = max(0, min(1, ((x - xa) * (xb - xa) + (z - za) * (zb - za)) / l2)); d = math.hypot(x - xa - t * (xb - xa), z - za - t * (zb - za))
                 if d <= half and half > 10: flat[j, i] = 1
+                if r['kind'] not in ('path', 'prom') and d <= r['w'] / 2 + (1.6 if r['kind'] != 'lake' else .7): core[j, i] = 2 if r['kind'] == 'lake' else max(core[j, i], 1)
                 if d <= half: w = (1 / (.3 + d / half)) ** 4 * (.15 if r['kind'] == 'path' else 1); acc[j, i] += w * (hy[a] + (hy[b] - hy[a]) * t); aw[j, i] += w
-for j, i in zip(*np.nonzero(aw)): put(j, i, acc[j, i] / aw[j, i], 5.5 if flat[j, i] else 3)
+for j, i in zip(*np.nonzero(aw)): put(j, i, acc[j, i] / aw[j, i], 6.5 if core[j, i] == 2 else 5.5 if flat[j, i] else 3)
 for q in pads:
     R = math.hypot(q[3], q[4]) / 2 + 6
     for j in range(max(0, int((q[2] - R - Z0) / C)), min(NZ, int((q[2] + R - Z0) / C) + 2)):
         for i in range(max(0, int((q[1] - R - X0) / C)), min(NX, int((q[1] + R - X0) / C) + 2)):
             d = padDist(q, X0 + i * C, Z0 + j * C)
+            if core[j, i] and not flat[j, i] and q[0] != 'WLOT': continue   # a road that clips the corner of a pad keeps its own even slope
             if d < 3.2: put(j, i, q[6], 5 if d < 1 and q[0] not in ('LY3f',) else 2)
 def lakeDist(PX, PZ):
     d = np.full(PX.shape, 1e9)
