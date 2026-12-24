@@ -32,6 +32,7 @@ const gateLate = [];    /* colliders added on the first frame (gateClearRun), so
 })();
 /* the A zone: podium, stairs, walls, garage, the covered walk, the lakeside pavilions; the blocks are lifted onto it (js/09-azone.js) */
 azBuild();
+b1Late();   /* the west steps of B1 (js/09-b1.js) */
 /* the gaps in the south hedge are open (the main gate's opening is GATE_GAP, js/12-terrain.js) */
 { const w0 = MAP.wall;
   MAP.wall = (x, z, r) => {
