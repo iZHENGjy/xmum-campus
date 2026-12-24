@@ -1196,11 +1196,11 @@
     for (let k = 1; k <= 8; k++){ const e = 10 + (d - 10) * k / 8, x = tx + sx * e, y = ty + sp * e, z = tz + sz * e; for (const i of camS) if (y < solidTop[i] + 2 && inCol(solids[i].c, x, z, 2.5)) return false; if (k > 1) for (const b of camB){ const h = topOf(b, x, z); if (h && y - b.F.y < h + 2) return false; } }
     return true;
   }
-  /* how far back the camera can go before a building is in the way. The one he sits in does not count until the view has left it (within 28 m), or the camera would jump into his face as he comes down */
+  /* how far back the camera can go before a building is in the way. What is left of the one he sits in does not count for the first 28 m, or the camera would jump into his face as he comes down */
   function freeDist(tx, ty, tz, d, p, yaw){
-    for (const b of camB) b.inn = !!topOf(b, nw.x, nw.z) || !!topOf(b, tx, tz);
+    for (const b of camB) b.inn = !!topOf(b, nw.x, nw.z) || !!topOf(b, tx, tz) || (!b.original && distTo(b, nw.x, nw.z) < 8);
     const cp = Math.cos(p), sp = Math.sin(p), sx = Math.sin(yaw) * cp, sz = Math.cos(yaw) * cp;
-    for (let e = 16; e <= d; e += 5){ const x = tx + sx * e, y = ty + sp * e, z = tz + sz * e; for (const i of camS) if (y < solidTop[i] + 2 && inCol(solids[i].c, x, z, 2.5)) return e - 5; for (const b of camB){ const h = topOf(b, x, z); if (h && y - b.F.y < h + 2){ if (!b.inn || e > 28) return e - 5; } else b.inn = false; } for (const b of camH){ const h = heapOf(b, x, z); if (h > .3 && y - b.F.y < h + 2.5) return e - 5; } }
+    for (let e = 16; e <= d; e += 5){ const x = tx + sx * e, y = ty + sp * e, z = tz + sz * e; for (const i of camS) if (y < solidTop[i] + 2 && inCol(solids[i].c, x, z, 2.5)) return e - 5; for (const b of camB){ const h = topOf(b, x, z); if (h && y - b.F.y < h + 2){ if (!b.inn || e > 28) return e - 5; } } for (const b of camH){ const h = heapOf(b, x, z); if (h > .3 && y - b.F.y < h + 2.5) return e - 5; } }
     return d;
   }
   function camNear(d){ camS.length = camB.length = 0; for (let i = 0; i < solids.length; i++){ const s = solids[i], c = s.c; if (!s.b && Math.hypot(c.cx - nw.x, c.cz - nw.z) < d + 13 + (c.t ? c.r : Math.hypot(c.hx, c.hz))) camS.push(i); } for (const b of G.nb) if (b.sp.fam !== 'small' && b.sim.stage < 3 && Math.hypot(b.F.x - nw.x, b.F.z - nw.z) < d + 17 + b.rad) camB.push(b); camH.length = 0; for (const b of G.nb) if (!b.original && b.sim.stage > 1 && Math.hypot(b.F.x - nw.x, b.F.z - nw.z) < d + 60 + b.rad) camH.push(b); }
