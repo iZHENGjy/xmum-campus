@@ -80,7 +80,8 @@ const XLight = (() => {
       vec2 xlTo = cameraPosition.xz - xlC.xz; float xlD = max(length(xlTo), 1.0); vec2 xlDir = xlTo / xlD, xlSide = vec2(-xlDir.y, xlDir.x);
       float xlL = min(xlS * 2.4, xlD * .55);
       vec2 xlP = xlC.xz + xlSide * position.x * xlS * .17 + xlDir * (.5 - position.z * .5) * xlL;
-      vec4 mvPosition = viewMatrix * vec4(xlP.x, xlC.y + .02, xlP.y, 1.0);
+      vec3 xlN = normalize(instanceMatrix[1].xyz + vec3(0.0, 1e-4, 0.0));   /* lie along the slope the pool lies on, or the ground cuts the streak off in a straight line */
+      vec4 mvPosition = viewMatrix * vec4(xlP.x, xlC.y + .02 - dot(xlN.xz, xlP - xlC.xz) / max(xlN.y, .5), xlP.y, 1.0);
       gl_Position = projectionMatrix * mvPosition;`);
   };
   const streaks = glowSets.map(g => {

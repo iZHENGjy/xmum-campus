@@ -17,8 +17,9 @@ const LOOK = window.LOOK = (() => {
   /* one target for good: every material holds a reference to this texture object, so a re-bake draws into it instead of making a new one */
   const mapRT = new THREE.WebGLRenderTarget(4, 2, {minFilter:THREE.LinearFilter, magFilter:THREE.LinearFilter, format:THREE.RGBAFormat, generateMipmaps:false});
   const hgtRT = new THREE.WebGLRenderTarget(4, 2, {minFilter:THREE.LinearFilter, magFilter:THREE.LinearFilter, format:THREE.RGBAFormat, generateMipmaps:false});   /* R: buildings, G: trees; height above the ground / 90 */
+  const sftRT = new THREE.WebGLRenderTarget(4, 2, {minFilter:THREE.LinearFilter, magFilter:THREE.LinearFilter, format:THREE.RGBAFormat, generateMipmaps:false});   /* the same heights blurred over a few metres, for puddles; B, A: how much of the blur was building, tree */
   const U = {
-    lookHgt:{value:share(hgtRT.texture)}, lookNoise:{value:null}, lookTime:{value:v4()}, lookHor:{value:v4()}, lookTop:{value:v4()}, lookLit:{value:v4()}, lookCloud:{value:null}, lookLeaf:{value:null}, lookFogC:{value:v4()}, lookWind:{value:v4()}, lookCld:{value:v4()},
+    lookHgtS:{value:share(sftRT.texture)}, lookHgt:{value:share(hgtRT.texture)}, lookNoise:{value:null}, lookTime:{value:v4()}, lookHor:{value:v4()}, lookTop:{value:v4()}, lookLit:{value:v4()}, lookCloud:{value:null}, lookLeaf:{value:null}, lookFogC:{value:v4()}, lookWind:{value:v4()}, lookCld:{value:v4()},
     lookMap:{value:share(mapRT.texture)},
     lookBox:{value:v4(BOX.x0, BOX.z0, 1 / BOX.w, 1 / BOX.h)},
     lookK:{value:v4()},                         /* x: 夜里灯光的强度  y: 接触阴影的强度  z: 太阳方向的暖雾  w: 地面湿的程度 */
@@ -64,11 +65,21 @@ const LOOK = window.LOOK = (() => {
         uniform sampler2D lookLeaf;
       #endif
       #if defined( LOOK_HARD ) || defined( LOOK_WATER )
-        uniform sampler2D lookHgt, lookNoise; uniform vec4 lookTime, lookHor, lookTop, lookLit;
+        uniform sampler2D lookHgt, lookHgtS, lookNoise; uniform vec4 lookTime, lookHor, lookTop, lookLit;
         /* what a level mirror at W sees along r: the sky, or the rough outline of whatever building or tree stands that way (from the height picture) */
         vec3 lookMirror( vec3 W, vec3 r ) {
           float up = max( r.y, 0.0 ), q = 1.0 - up; vec3 c = mix( lookHor.rgb, lookTop.rgb, 1.0 - q * q * sqrt( q ) );
           float t = 5.0;
+          #ifdef LOOK_HARD   /* a puddle is a shallow, stirred mirror: soft shapes, one in front of the other, no outlines */
+            vec3 s = vec3( 0.0 ), wall = vec3( 0.92, 0.89, 0.84 ) * lookLit.rgb + lookFlood.rgb * ( 0.5 * lookK.x ), leaf = vec3( 0.20, 0.29, 0.12 ) * lookLit.rgb; float a = 1.0;
+            for ( int i = 0; i < LOOK_STEPS; i ++ ) {
+              vec4 h = texture2D( lookHgtS, ( W.xz + r.xz * t - lookBox.xy ) * lookBox.zw ); vec2 e = up * t - h.rg * 90.0 / max( h.ba, vec2( 0.03 ) ), m = ( 1.0 - smoothstep( - 1.8, 1.8, e ) ) * smoothstep( 0.2, 0.8, h.ba );
+              float o = 1.0 - ( 1.0 - m.x ) * ( 1.0 - m.y ); s += mix( mix( wall, leaf, m.y / ( m.x + m.y + 0.001 ) ), lookHor.rgb, 1.0 - exp( - t * lookLit.w ) ) * ( a * o ); a *= 1.0 - o;
+              if ( a < 0.04 ) break;
+              t *= LOOK_GROW;
+            }
+            return s + c * a;
+          #else
           for ( int i = 0; i < LOOK_STEPS; i ++ ) {
             vec2 uv = ( W.xz + r.xz * t - lookBox.xy ) * lookBox.zw; vec4 h = texture2D( lookHgt, uv ); float y = up * t, b = h.r * 90.0, g = h.g * 90.0;
             float hb = smoothstep( y - 1.5, y + 1.5, b ) * step( 0.02, h.r ), hg = smoothstep( y - 1.5, y + 1.5, g ) * step( 0.02, h.g );
@@ -79,6 +90,7 @@ const LOOK = window.LOOK = (() => {
             t *= LOOK_GROW;
           }
           return c;
+          #endif
         }
         /* rings where raindrops land: how far the surface leans at xz, d metres from the camera */
         vec2 lookRings( vec2 xz, float d ) {
@@ -248,14 +260,26 @@ const LOOK = window.LOOK = (() => {
           #else
             vec3 lwR = vec3( lwV.x, abs( lwV.y ), lwV.z ); float lwf = 1.0 - lwR.y;
           #endif
-          lwf = mix( 0.05, 0.26, lwp ) + 0.62 * lwf * lwf * lwf;
+          lwf = mix( 0.05, 0.30, lwp ) + 0.62 * lwf * lwf * lwf;
+          float lwo = 0.42;
           #ifdef TONE_MAPPING
             vec3 lwc = lwp > 0.01 ? lookMirror( lwW, lwR ) : mix( lookHor.rgb, lookTop.rgb, lwR.y );
-            if ( lookK.x > 0.01 ) lwc += lookLamp.rgb * ( texture2D( lookMap, ( lwW.xz + lwR.xz * 1.5 - lookBox.xy ) * lookBox.zw ).g * 0.9 * lookK.x );
+            if ( lookK.x > 0.01 ) {
+              /* under a lamp the pool, the streak and the glow of 高清 still come on top of this, so what the puddle mirrors is held down there, and the lamp shows as what it is: a warm spot where the mirrored ray passes the lantern, 6.5 m up */
+              float lwl = texture2D( lookMap, ( lwW.xz + lwR.xz * 1.5 - lookBox.xy ) * lookBox.zw ).g * lookK.x, lwi = texture2D( lookMap, ( lwW.xz + lwR.xz * min( 6.5 / max( lwR.y, 0.02 ), 60.0 ) - lookBox.xy ) * lookBox.zw ).g; lwi *= lwi;
+              #ifdef LOOK_FINE
+                const vec3 lwq = vec3( 0.36, 0.22, 0.50 );   /* 高清 has the glow to add */
+              #else
+                const vec3 lwq = vec3( 0.46, 0.24, 0.95 );
+              #endif
+              float lwb = max( lwc.r, max( lwc.g, lwc.b ) ), lwu = max( lwb - 0.30, 0.0 );
+              lwc = lwc * mix( 1.0, ( lwb - lwu + lwq.x * ( 1.0 - exp( - lwu / lwq.x ) ) ) / max( lwb, 0.001 ), min( lwl * 2.0, 1.0 ) ) + lookLamp.rgb * ( lwl * ( lwq.y + lwq.z * lwl ) + 1.3 * lwi * lwi * lookK.x );
+              lwo += 0.24 * min( lwl * 2.0, 1.0 );
+            }
           #else
             vec3 lwc = mix( lookHor.rgb, lookTop.rgb, lwR.y );
           #endif
-          gl_FragColor.rgb = mix( gl_FragColor.rgb * ( 1.0 - 0.42 * lwp ), lwc, lwf * ( lwp + 0.42 * ( 1.0 - lwp ) * lookK.w ) );
+          gl_FragColor.rgb = mix( gl_FragColor.rgb * ( 1.0 - lwo * lwp ), lwc, lwf * ( lwp + 0.42 * ( 1.0 - lwp ) * lookK.w ) );
         }
       }
     #endif
@@ -476,6 +500,9 @@ const LOOK = window.LOOK = (() => {
       const L1 = mk(W, H); renderer.setRenderTarget(A); renderer.render(ls, cam); go(A, B, px * .5, 0); go(B, L1, 0, px * .5); go(L1, B, px * 1.1, 0); go(B, L1, 0, px * 1.1);
       quad.material = new THREE.ShaderMaterial({depthTest:false, depthWrite:false, transparent:true, blending:THREE.CustomBlending, blendEquation:THREE.AddEquation, blendSrc:THREE.OneFactor, blendDst:THREE.OneFactor, uniforms:{t:{value:L1.texture}}, vertexShader:blur.vertexShader, fragmentShader:'uniform sampler2D t; varying vec2 v; void main(){ gl_FragColor = vec4(0.0, 0.0, texture2D(t, v).r, 0.0); }'});
       renderer.autoClear = false; renderer.setRenderTarget(hgtRT); renderer.render(q2, cam); renderer.autoClear = true; quad.material.dispose(); m.material.dispose(); g.dispose(); L1.dispose(); }
+    /* the heights once more for puddles, blurred about 2 m each way together with the outlines (height = R / B, G / A) */
+    { const w = W / 2, h = H / 2, a = mk(w, h), b = mk(w, h), pk = new THREE.ShaderMaterial({depthTest:false, depthWrite:false, uniforms:{t:{value:hgtRT.texture}}, vertexShader:blur.vertexShader, fragmentShader:'uniform sampler2D t; varying vec2 v; void main(){ vec2 c = texture2D(t, v).rg; gl_FragColor = vec4(c, step(vec2(0.02), c)); }'});
+      sftRT.setSize(w, h); quad.material = pk; renderer.setRenderTarget(a); renderer.render(q2, cam); const m = .7 / BOX.w * W; go(a, b, m, 0); go(b, sftRT, 0, m); a.dispose(); b.dispose(); pk.dispose(); }
     /* pass 3: put the four channels together: contact shade, lamp pools, floodlit fronts, ground height */
     mapRT.setSize(W, H); const out = mapRT, fs = new THREE.Scene();
     const comp = new THREE.ShaderMaterial({depthTest:false, depthWrite:false, uniforms:{a:{value:N1.texture}, b:{value:N2.texture}, ht}, vertexShader:blur.vertexShader,
@@ -519,6 +546,8 @@ const LOOK = window.LOOK = (() => {
     /* added light fades with the fog. Light columns show the way, so they keep a third of their strength */
     const soak = (m, v) => { if (!m || (m.defines && m.defines.LOOK_ADD)) return; m.fog = true; def(m, 'LOOK_ADD', v); };
     for (const m of [glowMat, beamMat, washMat, XLight.streakMat, gfxAvi.red.m.material, gfxAvi.blue.m.material]) soak(m, '1.0');
+    /* a lamp's pool and its streak on wet ground fill up what is left to white instead of adding past it, so a bright puddle under a lamp never burns out */
+    for (const m of [glowMat, XLight.streakMat]) if (m.blending === THREE.AdditiveBlending){ m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneMinusDstColorFactor; m.blendDst = THREE.OneFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor; m.premultipliedAlpha = true; m.needsUpdate = true; }
     scene.traverse(o => { const m = o.material; if (m && !Array.isArray(m) && m.isMeshBasicMaterial && m.fog && m.blending === THREE.AdditiveBlending) soak(m, m.customProgramCacheKey() === 'glowNear' ? '0.65' : '1.0'); });
   }
   /* the tone curve of js/19-light.js, worked out here once a frame for the fog colour instead of at every pixel */
