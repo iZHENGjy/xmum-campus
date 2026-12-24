@@ -336,7 +336,7 @@ XI18N.add({
 '九层的百姓大楼，是"一主四从"主楼群正中间的主楼，正对正门。图书馆就在这里，2023 年 5 月试开放，可藏书 100 多万册，座位 2000 多个。上面几层是招生、财务等办公室。':'The nine-storey Bai Xing Building is the main block at the centre of the academic complex, facing the main gate. The library is here: opened in May 2023, it holds over a million books and 2,000+ seats. Upper floors house admissions, finance and other offices.',
 '再往东走就是 B1 和运动场。':'Further east are B1 and the sports grounds.',
 '国际学术交流中心':'International Academic Exchange Centre',
-'International Academic Exchange Centre。教学区西边一排两层的小楼。':'International Academic Exchange Centre: a row of two-storey buildings west of the teaching area.',
+'International Academic Exchange Centre，2024 年启用。五层，有 134 间客房、中餐厅、西餐厅和咖啡吧。':'International Academic Exchange Centre, opened in 2024: five floors with 134 guest rooms, a Chinese restaurant, a Western restaurant and a coffee bar.',
 '研究生研究中心（二期）':'Postgraduate Research Centre (Phase 2)', '研究生中心':'Postgraduate Centre',
 '平面图上用红色虚线圈出的二期项目，标注为研究生研究中心（Postgraduate Research Centre）。':'The Phase 2 project circled in red dashes on the floor plan, labelled Postgraduate Research Centre.',
 '校内宿舍楼。十字形平面的高层塔楼，房间带独立卫浴。':'On-campus dorm: a cross-shaped tower with en-suite rooms.',
