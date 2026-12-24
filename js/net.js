@@ -470,7 +470,8 @@
     if (m === 'naiwa'){
       const c = g(() => driving, null);
       if (c){ s.x = c.x; s.z = c.z; s.y = c.y || 0; s.h = c.h; s.car = c.kind; s.color = c.color0 || ('#' + c.paint.color.getHexString()); }
-      else { const n = g(() => nw, null); if (n){ s.x = n.x; s.z = n.z; s.y = n.y || 0; s.h = n.h; } }
+      else { const n = g(() => XGiant.still, null) || g(() => nw, null);   /* 巨型奶娃（js/72-giant.js）期间报变大前站的位置：别人看到的是普通大小、站着不动的你 */
+        if (n){ s.x = n.x; s.z = n.z; s.y = n.y || 0; s.h = n.h; } }
     } else if (m === 'walk'){
       const p = g(() => player, null);
       if (p){ s.x = p.x; s.z = p.z; s.y = g(() => groundAt(p.x, p.z), 0); s.h = p.yaw + Math.PI; }

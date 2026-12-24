@@ -320,7 +320,7 @@ function gfxAviTick(lamp, T){
   gfxAvi.tick = 0; gfxAvi.flat = AZ.flat;
   for (const k of ['red', 'blue']){
     const a = gfxAvi[k], p = a.m.geometry.attributes.position; let ch = false;
-    a.list.forEach((l, i) => { const g = !!l.st.gone; if (turn || g !== a.gone[i]){ a.gone[i] = g; p.setY(i, g ? -9999 : l.y - (AZ.flat ? l.up || 0 : 0)); ch = true; } });
+    a.list.forEach((l, i) => { const g = !!(l.st.gone || l.st.gnDown); if (turn || g !== a.gone[i]){ a.gone[i] = g; p.setY(i, g ? -9999 : l.y - (AZ.flat ? l.up || 0 : 0)); ch = true; } });
     if (ch) p.needsUpdate = true;
   }
 }
