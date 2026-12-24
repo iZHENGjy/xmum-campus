@@ -38,7 +38,8 @@ const ANISO = Math.min(4, renderer.capabilities.getMaxAnisotropy());
 
 /* map-pixel -> metres. Pixels refer to the campus plan (Sept 2025), enlarged 3x. North is up. */
 const SC = 0.6, CX = 980, CY = 444, D2R = Math.PI / 180;
-const P = (px, py) => [(px - CX) * SC, (py - CY) * SC];
+const planXZ = (px, py) => [(px - CX) * SC, (py - CY) * SC];   /* a point of the old plan, always in old coordinates */
+const P = (px, py) => { const p = [(px - CX) * SC, (py - CY) * SC]; return P.moved && !FRAME ? campusNew(p[0], p[1]) : p; };   /* once the campus is built (js/10-world.js) the plan's points are carried to their real places */
 const S = v => v * SC;
 
 const scene = new THREE.Scene();
@@ -199,6 +200,7 @@ class ChunkIM {
          shadow: casts, shadowFar: the far model casts too when seen from above, fill: fn(o, i) -> matrix in _cm (default: x, y, z, r, s)} */
   constructor(geo, mat, spots, o){
     o = o || {};
+    frameSpots(spots);   /* drawn inside a frame: moved with it (js/08-campus.js) */
     const n = spots.length, cell = o.cell || 150, size = o.size || 12;
     this.count = n; this.size = size; this.far = o.far || null; this.dist = o.dist || 220; this.cast = o.shadow !== false; this.castFar = !!o.shadowFar; this._vis = true;
     this.m = new Float32Array(n * 16); this.ci = new Uint16Array(n); this.li = new Uint16Array(n); this.chunks = [];
@@ -211,12 +213,12 @@ class ChunkIM {
       const c = new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2 + size / 2, (z0 + z1) / 2), rad = Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + size * 1.6;
       const im = new THREE.InstancedMesh(shareGeo(geo, new THREE.Sphere(c, rad)), mat, idx.length);
       im.castShadow = this.cast; im.receiveShadow = true; im.visible = false; im.frustumCulled = true;   /* r128 turns culling off for InstancedMesh by default */
-      scene.add(im);
+      im.userData.spots = true; scene.add(im);
       idx.forEach((i, l) => { this.ci[i] = this.chunks.length; this.li[i] = l; });
       this.chunks.push({im, idx, c, rad, near:false});
     });
     const all = this.all = new THREE.InstancedMesh(this.far || geo, o.farMat || mat, n);
-    all.frustumCulled = false; all.castShadow = false; all.receiveShadow = true; scene.add(all);
+    all.frustumCulled = false; all.castShadow = false; all.receiveShadow = true; all.userData.spots = true; scene.add(all);
     spots.forEach((s, i) => { if (o.fill) o.fill(s, i); else _cm.compose(_cp.set(s.x, s.y || 0, s.z), _cq.setFromAxisAngle(UP, s.r || 0), _cs.setScalar(s.s == null ? 1 : s.s)); this.setMatrixAt(i, _cm); });
     lodSets.push(this);
   }

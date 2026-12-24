@@ -7,8 +7,24 @@ const PICKUP_XZ = [P(1550, 200), P(1075, 240), P(1590, 400)];
 const nearPickup = (x, z, r) => PICKUP_XZ.some(([px, pz]) => Math.hypot(px - x, pz - z) < r);
 const nearSpot = (x, z, r) => knockSets.some(set => set.spots.some(o => !o.hidden && Math.hypot(o.x - x, o.z - z) < r));
 const propOk = (x, z, pad) => free(x, z, pad) && !nearPickup(x, z, 7) && !nearSpot(x, z, pad + .6);
+/* propIn(F, fn): fn sets its props out in the frame F (js/08-campus.js); they are carried to the real place, each standing on the ground under it when `each`, else all on the ground at the frame's middle */
+let propF = null;
+function propIn(F, fn, each){
+  const n = propDeco.length, k = signFaces.length; propF = F; fn(); propF = null;
+  const turn = new THREE.Matrix4().makeRotationY(F.ry), y = groundRaw(F.nx, F.nz);
+  for (const g of propDeco.slice(n).concat(signFaces.slice(k))){ g.translate(-F.ox, 0, -F.oz).applyMatrix4(turn);
+    if (each){ g.computeBoundingBox(); const b = g.boundingBox; g.translate(F.nx, groundRaw(F.nx + (b.min.x + b.max.x) / 2, F.nz + (b.min.z + b.max.z) / 2), F.nz); } else g.translate(F.nx, y, F.nz); }
+}
+/* a frame for something drawn round (x, z) facing +z, set `off` metres from the edge of the nearest road of that kind, on the side of (nearX, nearZ), facing the road */
+function roadsideFrame(x, z, kind, nearX, nearZ, off){
+  let best = null, bd = 1e9; for (const r of ROADS_W) if (r.kind === kind) for (let i = 1; i < r.p.length; i++){ const [a, b] = [r.p[i - 1], r.p[i]], d = segDist(nearX, nearZ, a, b); if (d < bd){ bd = d; best = [a, b, r.w]; } }
+  const [a, b, w] = best, l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, t = Math.max(0, Math.min(l, (nearX - a[0]) * ux + (nearZ - a[1]) * uz)), px = a[0] + ux * t, pz = a[1] + uz * t;
+  let nx = -uz, nz = ux; if ((nearX - px) * nx + (nearZ - pz) * nz < 0){ nx = -nx; nz = -nz; }
+  return campusFrame(x, z, px + nx * (w / 2 + off), pz + nz * (w / 2 + off), -Math.atan2(-nx, -nz) / D2R);
+}
 /* drop knockable trees/lamps that would grow through a prop */
 function hideSpotsNear(x, z, r){
+  if (propF) [x, z] = propF.to(x, z);
   for (const set of knockSets) set.spots.forEach((o, i) => {
     if (o.hidden || Math.hypot(o.x - x, o.z - z) > r) return;
     o.hidden = o.down = true; o.s = 0; _cm.makeScale(0, 0, 0);
@@ -16,7 +32,7 @@ function hideSpotsNear(x, z, r){
   });
 }
 /* local (lx, lz) of a building given by its plan numbers -> world [x, z] */
-function bLocal(px, py, rot, lx, lz){ const [x, z] = P(px, py), r = -rot * D2R; return [x + lx * Math.cos(r) + lz * Math.sin(r), z - lx * Math.sin(r) + lz * Math.cos(r)]; }
+function bLocal(px, py, rot, lx, lz){ const [x, z] = planXZ(px, py), r = -rot * D2R; return campusNew(x + lx * Math.cos(r) + lz * Math.sin(r), z - lx * Math.sin(r) + lz * Math.cos(r)); }
 /* nearest asphalt road segment (named campusRoadAt: js/13-outskirts.js has its own global roadAt(r, s), which a second declaration here used to overwrite) */
 function campusRoadAt(x, z){
   let best = null, bd = 1e9;
@@ -66,9 +82,13 @@ const rot2 = (lx, lz, ry) => [lx * Math.cos(ry) + lz * Math.sin(ry), -lx * Math.
     const t = (x - r.a[0]) * ux + (z - r.a[1]) * uz, cx = r.a[0] + ux * t, cz = r.a[1] + uz * t, h = Math.atan2(ux, uz), n = Math.round(r.w / 1.05);
     for (let k = 0; k < n; k++){ const o = -r.w / 2 + .6 + k * (r.w - 1.2) / (n - 1); spots.push([cx - uz * o, cz + ux * o, h]); }
   };
-  [[AXIS_PX - 36, 855], [AXIS_PX + 36, 855], [1165, 509], [1075, 259], [960, 263], [1300, 262], [1580, 505], [1580, 700], [1640, 340], [1580, 360]].forEach(([px, py]) => zebra(...P(px, py)));
-  const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(.55, 3.4).rotateX(-Math.PI / 2), flatMat('#f4f1ea', 9), spots.length);
-  spots.forEach(([x, z, h], i) => { _cm.compose(_cp.set(x, .053, z), _cq.setFromAxisAngle(UP, h), _cs.set(1, 1, 1)); im.setMatrixAt(i, _cm); });
+  /* where a real footpath crosses a campus road */
+  const done = [], cross = (a, b, c, d) => { const rx = b[0] - a[0], rz = b[1] - a[1], sx = d[0] - c[0], sz = d[1] - c[1], q = rx * sz - rz * sx; if (Math.abs(q) < 1e-6) return null; const t = ((c[0] - a[0]) * sz - (c[1] - a[1]) * sx) / q, u = ((c[0] - a[0]) * rz - (c[1] - a[1]) * rx) / q; return t < -.02 || t > 1.02 || u < -.02 || u > 1.02 ? null : [a[0] + rx * t, a[1] + rz * t]; };
+  for (const w of ROADS_W) if (w.kind === 'path') for (const r of ROADS_W) if (r.kind === 'road') for (let i = 1; i < w.p.length; i++) for (let j = 1; j < r.p.length; j++){
+    const p = cross(w.p[i - 1], w.p[i], r.p[j - 1], r.p[j]); if (!p || done.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 25)) continue; done.push(p); zebra(...p); }
+  const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(.55, 3.4).rotateX(-Math.PI / 2), flatMat('#f4f1ea', 9), spots.length), E = new THREE.Euler();
+  spots.forEach(([x, z, h], i) => { const s = Math.sin(h) * 1.7, c = Math.cos(h) * 1.7, a = groundRaw(x - s, z - c), b = groundRaw(x + s, z + c); _cm.compose(_cp.set(x, (a + b) / 2 + .065, z), _cq.setFromEuler(E.set(-Math.atan((b - a) / 3.4), h, 0, 'YXZ')), _cs.set(1, 1, 1)); im.setMatrixAt(i, _cm); });
+  AZ.meshes.push(im);
   im.frustumCulled = false; im.receiveShadow = true; scene.add(im);
 })();
 
@@ -80,11 +100,11 @@ const streetSpots = [];
     new THREE.BoxGeometry(1, .1, .36).translate(1.95, 7.62, 0)]);
   const headGeo = new THREE.BoxGeometry(.86, .07, .28).translate(1.95, 7.54, 0);
   const lampsNear = (x, z, r) => lampSpots.some(o => Math.hypot(o.x - x, o.z - z) < r) || streetSpots.some(o => Math.hypot(o.x - x, o.z - z) < r);
-  for (const idx of [1, 2, 4, 7]){
-    const rd = ROADS_W[idx], off = rd.w / 2 + 2.2; let side = 1, acc = 17;
+  for (const rd of ROADS_W){ if (rd.kind !== 'road' && rd.kind !== 'main') continue;
+    const off = rd.w / 2 + 2.2, STEP = rd.kind === 'main' ? 44 : 36; let side = 1, acc = 17;
     for (let i = 0; i < rd.p.length - 1; i++){
       const [x0, z0] = rd.p[i], [x1, z1] = rd.p[i + 1], l = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / l, uz = (z1 - z0) / l;
-      for (; acc < l; acc += 34){
+      for (; acc < l; acc += STEP){
         for (const sd of [side, -side]){
           const x = x0 + ux * acc - uz * off * sd, z = z0 + uz * acc + ux * off * sd;
           if (!free(x, z, .6) || nearPickup(x, z, 6) || nearSpot(x, z, 1.2) || lampsNear(x, z, 9)) continue;
@@ -102,8 +122,8 @@ const streetSpots = [];
    or where the east gate, the B1 canopy columns and the sports posts now stand (those collide only from lateColsSwap() on) ---------- */
 (function(){
   const asphaltSegs = []; for (const r of ROADS_W) if (r.m === asphalt) for (let i = 0; i < r.p.length - 1; i++) asphaltSegs.push([r.p[i], r.p[i + 1], r.w / 2]);
-  const [ix, iz] = P(1015, 295);
-  const trackIn = (x, z, pad) => { const dz = Math.max(0, Math.abs(z - FIELD.z) - FIELD.a), dx = x - FIELD.x, r = Math.hypot(dx, dz); return r < FIELD.R + pad && r > FIELD.R - FIELD.lanes * FIELD.lw - pad; };
+  const ix = LK.IS.x, iz = LK.IS.z;
+  const trackIn = (x, z, pad) => { [x, z] = CF.FIELD.from(x, z); x += FIELD.x - CF.FIELD.ox; z += FIELD.z - CF.FIELD.oz; const dz = Math.max(0, Math.abs(z - FIELD.z) - FIELD.a), dx = x - FIELD.x, r = Math.hypot(dx, dz); return r < FIELD.R + pad && r > FIELD.R - FIELD.lanes * FIELD.lw - pad; };
   const solids = LATE_SOLIDS.concat(EGATE.solids.map(([x, z, r]) => [x, z, r + .8]));
   for (const set of knockSets){
     if (set.kind !== 'tree' && set.kind !== 'lamp') continue;
@@ -117,7 +137,8 @@ const streetSpots = [];
 })();
 
 /* ---------- south-gate bus stop (outside the fence, on the ring road) ---------- */
-(function(){
+const BUS_STOP = roadsideFrame(164, 236.4, 'main', 176, 250, 4.4);
+propIn(BUS_STOP, () => {
   const x = 164, z = 236.4, C = '#c4502a', steel = '#3d4247', glass = '#a9c8d4';
   pBox(8, .14, 3.4, '#b7b0a4', x, .07, z);
   /* paved apron out to the ring road (z 240.6; it was a strip of grass to wade across), a yellow edge strip, a litter bin */
@@ -148,10 +169,11 @@ const streetSpots = [];
   pBox(.82, .82, .04, '#d9dde0', x + 5.2, 2.85, z + 1.63);
   signQuad(boardSlot('南门 巴士站  BUS STOP', '', '#7a2b1a'), 3.6, .45, x, 3.32, z + 1.66);
   pBox(3.7, .52, .08, '#5a1f12', x, 3.32, z + 1.6);
-})();
+});
 
 /* ---------- wayfinding: green directory boards on twin posts, Chinese building names ---------- */
 function signpost(x, z, ry, boards){
+  if (!propF){ const [nx, nz] = campusNew(x, z); return propIn(campusFrame(x, z, nx, nz, -campusTurn(x, z) / D2R), () => signpost(x, z, ry, boards)); }
   hideSpotsNear(x, z, 2.2);
   for (const s of [-1, 1]){ const [ox, oz] = rot2(s * 1.45, 0, ry); pd(new THREE.CylinderGeometry(.06, .07, 3.1, 8), '#3d4247', x + ox, 1.55, z + oz); }
   const [cx, cz] = rot2(0, 0, ry);
@@ -163,10 +185,10 @@ function signpost(x, z, ry, boards){
   const [bx, bz] = rot2(0, 0, ry); pBox(3.1, .14, .14, '#3d4247', x + bx, 3.06, z + bz, ry);
 }
 /* each board faces +z (south) unless turned; arrows are as seen by someone facing the board */
-signpost(99, 205, 0, [['A3 百姓大楼', '↑'], ['中心湖 · LY 宿舍', '↑'], ['B1 · D6 · 田径场', '→'], ['A1 · 音乐厅 · 二期', '←']]);
+signpost(90, 226, 0, [['A3 百姓大楼', '↑'], ['中心湖 · LY 宿舍', '↑'], ['B1 · D6 · 田径场', '→'], ['A1 · 音乐厅 · 二期', '←']]);
 signpost(117, 32, 0, [['中心湖 · LY 宿舍区', '↑'], ['D6 食堂 · B1', '→'], ['音乐岛', '←']]);
-signpost(...P(1560, 535), 0, [['D6 食堂 · D 区宿舍', '↑'], ['B1 学生活动中心', '→'], ['田径场 · 户外球场', '→'], ['A5 · A4', '←']]);
-signpost(...P(1030, 240), 0, [['LY3 食堂', '↑'], ['LY 宿舍区', '↑'], ['南门 · A3', '↓']]);
+signpost(...planXZ(1560, 535), 0, [['D6 食堂 · D 区宿舍', '↑'], ['B1 学生活动中心', '→'], ['田径场 · 户外球场', '→'], ['A5 · A4', '←']]);
+signpost(...planXZ(1030, 240), 0, [['LY3 食堂', '↑'], ['LY 宿舍区', '↑'], ['南门 · A3', '↓']]);
 
 /* parking signs at the two lots */
 (function(){
@@ -176,15 +198,16 @@ signpost(...P(1030, 240), 0, [['LY3 食堂', '↑'], ['LY 宿舍区', '↑'], ['
     g.font = `700 20px ${SIGN_FONT}`; g.fillText('停车场', w / 2, 102);
   });
   for (const [x, z, ry] of [[494, -24, -Math.PI / 2], [544, 40, Math.PI / 2], [-225, 190.5, Math.PI]]){
+    const [nx, nz] = campusNew(x, z); propIn(campusFrame(x, z, nx, nz, -campusTurn(x, z) / D2R), () => {
     hideSpotsNear(x, z, 1.5);
     pd(new THREE.CylinderGeometry(.05, .05, 2.6, 8), '#3d4247', x, 1.3, z);
-    const [fx, fz] = rot2(0, .05, ry); pBox(.92, .92, .05, '#d9dde0', x, 2.45, z, ry); signQuad(pSlot, .86, .86, x + fx, 2.45, z + fz, ry);
+    const [fx, fz] = rot2(0, .05, ry); pBox(.92, .92, .05, '#d9dde0', x, 2.45, z, ry); signQuad(pSlot, .86, .86, x + fx, 2.45, z + fz, ry); });
   }
 })();
 
 /* ---------- flagpoles on the west gate lawn, generic pennant colours (animated in updateProps) ---------- */
-const FLAGS = [[82, 186], [88, 186], [94, 186]];
-const flagGeo = (() => {
+const FLAGS = [[62, 236], [68, 236], [74, 236]], FLAG_F = (() => { const [x, z] = CF.A.to(68, 236); return campusFrame(68, 236, x, z, CF.A.deg); })();   /* in the A zone's frame */
+let flagGeo; propIn(FLAG_F, () => { flagGeo = (() => {
   const parts = [];
   FLAGS.forEach(([x, z], i) => {
     hideSpotsNear(x, z, 3);
@@ -198,7 +221,7 @@ const flagGeo = (() => {
   for (let i = 0; i < n; i++){ let k = 0; for (let j = 1; j < FLAGS.length; j++) if (Math.abs(b[i * 3] - FLAGS[j][0] - 1.5) < Math.abs(b[i * 3] - FLAGS[k][0] - 1.5)) k = j; fi[i] = k; fx[i] = Math.max(0, (b[i * 3] - FLAGS[k][0] - .08) / 3); }
   g.userData = {base:b, fx, fi}; return g;
 })();
-FLAGS.forEach(([x, z]) => propDeco.push(geoMerge([geoTint(new THREE.SphereGeometry(.16, 10, 8).translate(x, 11.08, z), '#d6a63a')])));
+FLAGS.forEach(([x, z]) => propDeco.push(geoMerge([geoTint(new THREE.SphereGeometry(.16, 10, 8).translate(x, 11.08, z), '#d6a63a')]))); });
 const flagMesh = (() => {
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 192; const g = cv.getContext('2d');
   /* three made-up pennants: oxblood with a gold band, navy with white chevron, green with cream bars */
@@ -207,7 +230,7 @@ const flagMesh = (() => {
   g.fillStyle = '#2d7a54'; g.fillRect(0, 128, 128, 64); g.fillStyle = '#f2ead6'; g.fillRect(0, 140, 128, 8); g.fillRect(0, 172, 128, 8);
   const t = new THREE.CanvasTexture(cv);
   const m = new THREE.Mesh(flagGeo, new THREE.MeshStandardMaterial({map:t, side:THREE.DoubleSide, roughness:.85}));
-  m.frustumCulled = false; scene.add(m); return m;
+  m.frustumCulled = false; m.rotation.y = FLAG_F.ry; { const [x, z] = FLAG_F.to(0, 0); m.position.set(x, groundRaw(FLAG_F.nx, FLAG_F.nz), z); } scene.add(m); AZ.lifted.push({g:m, y:m.position.y}); return m;
 })();
 
 /* ---------- bicycle racks beside dorm entrances, B1 and the A row ---------- */
@@ -225,11 +248,11 @@ const bikeSpots = [];
   };
   bike(-1.2, '#c0392b'); bike(-.4, '#2d5d8a', true); bike(1.2, '#e8e4dc');
   const geo = geoMerge(P2);
-  const add = (x, z, r) => { if (propOk(x, z, 1.8)) bikeSpots.push({x, z, r, s:1}); };
+  const add = (x, z, r) => { if (propOk(x, z, 1.8)) bikeSpots.push({x, z, r, s:1}); }, turnOf = (px, py) => campusTurn(...planXZ(px, py));
   [[820, 95], [945, 95], [1200, 90], [1340, 90], [975, 190], [1200, 175], [1320, 178], [870, 205]].forEach(([px, py]) => add(...bLocal(px, py, 0, S(64) / 2 + 3.2, 7.5), Math.PI / 2));
   [[1478, 112, -18], [1468, 212, -18], [1720, 212, 20], [1612, 270, 20], [1740, 292, 20]].forEach(([px, py, r]) => add(...bLocal(px, py, r, S(100) / 2 + 3.2, 7.5), Math.PI / 2 - r * D2R));
-  for (const x of [398, 466]) add(x, 8, 0);
-  [[900, 640, 95, 18], [1015, 602, 100, 8], [1295, 580, 110, 0], [1425, 585, 110, -3]].forEach(([px, py, wp, r]) => add(...bLocal(px, py, r, S(wp) / 2 - 4, 51 / 2 + 6.2), -r * D2R));
+  for (const x of [398, 466]) add(...campusNew(x, 8), 0);
+  [[900, 640, 95, 18], [1015, 602, 100, 8], [1295, 580, 110, 0], [1425, 585, 110, -3]].forEach(([px, py, wp, r]) => add(...bLocal(px, py, r, S(wp) / 2 - 4, 51 / 2 + 6.2), -r * D2R + turnOf(px, py)));
   const bim = instanced(geo, M('#ffffff', {vertexColors:true, roughness:.6, metalness:.2}), bikeSpots); bim.castShadow = false;
   knockSets.push({kind:'bench', spots:bikeSpots, ims:[bim]});
 })();
@@ -258,16 +281,16 @@ const umbSpots = [];
 /* ---------- bollards at the gate entrances, trimmed hedges along the axis, flowering shrubs at building fronts ---------- */
 const bollardSpots = [], hedgeSpots = [], shrubSpots = [];
 (function(){
-  for (const s of [-1, 1]){ const xc = GX + s * GATE_FRONT.porch; for (let x = xc - 4.6; x <= xc + 4.61; x += 1.53) bollardSpots.push({x, z:209.5, r:0, s:1}); }   /* across the two walks in from the gate porches */
+  for (const s of [-1, 1]){ const xc = GXO + s * GATE_FRONT.porch; for (let x = xc - 4.6; x <= xc + 4.61; x += 1.53) { const p = CF.GATE.to(x, 243); bollardSpots.push({x:p[0], z:p[1], r:0, s:1}); } }   /* across the two walks in from the gate porches */
   const bGeo = geoMerge([geoTint(new THREE.CylinderGeometry(.14, .16, .85, 10).translate(0, .43, 0), '#d9d6cf'), geoTint(new THREE.CylinderGeometry(.165, .165, .1, 10).translate(0, .7, 0), '#c4502a'),
     geoTint(new THREE.SphereGeometry(.14, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, .855, 0), '#d9d6cf')]);
   const bol = instanced(bGeo, M('#ffffff', {vertexColors:true, roughness:.6}), bollardSpots); bol.castShadow = false;
   knockSets.push({kind:'bin', spots:bollardSpots, ims:[bol]});
 
   /* low clipped hedges (static: a hedge shouldn't topple like a lamp post) */
-  for (const sx of [-1, 1]) for (let z = 190.6; z < 211; z += 2.6){ const x = GX + sx * 10.1; if (!nearSpot(x, z, .9)) hedgeSpots.push([x, z]); }
+  for (const sx of [-1, 1]) for (let z = 206; z < 230; z += 2.6) hedgeSpots.push([AZ_AX + sx * 10.1, z]);
   const hGeo = roundBox(.8, .72, 2.5, .14, 1);
-  hedgeSpots.forEach(([x, z], i) => propDeco.push(geoTint(hGeo.clone().translate(x, .36, z), i % 2 ? '#3e7a35' : '#43803a')));
+  propIn(CF.A, () => hedgeSpots.forEach(([x, z], i) => propDeco.push(geoTint(hGeo.clone().translate(x, .36, z), i % 2 ? '#3e7a35' : '#43803a'))), true);
 
   /* shrub: two leafy lumps; the upper facets that flower are split into a second mesh so each bush can bloom its own colour */
   const sh = geoMerge([geoAt(new THREE.IcosahedronGeometry(.9, 1), 0, .7, 0, 0, 0, 0, 1.2, .8, 1), geoAt(new THREE.IcosahedronGeometry(.65, 1), .7, .55, .3, 0, 0, 0, 1, .8, 1)]);
@@ -298,24 +321,25 @@ const bollardSpots = [], hedgeSpots = [], shrubSpots = [];
 (function(){
   const rr = mkRng(4711), fl = ['#e0245e', '#ff7eb6', '#f6c445', '#ff6b35', '#ffffff', '#c2185b', '#8e44ad'], leaf = ['#3f7f37', '#4f9442'];
   const bump = (x, z) => { const f = rr() < .7; pd(new THREE.IcosahedronGeometry(f ? .2 : .26, 0).scale(1, .75, 1), f ? fl[(rr() * fl.length) | 0] : leaf[(rr() * 2) | 0], x, .5 + rr() * .12, z); };
-  const sx = GX, sz = STATUE_Z;
+  const sx = AZ_AX, sz = STATUE_Z;
+  { const [x, z] = CF.A.to(sx, sz); propF = campusFrame(sx, sz, x, z, CF.A.deg); } propIn(propF, () => {
   pd(new THREE.CylinderGeometry(6.3, 6.4, .42, 40, 1, true), '#b7b0a4', sx, .21, sz); pd(new THREE.CylinderGeometry(4.3, 4.3, .42, 32, 1, true), '#b7b0a4', sx, .21, sz);
   pd(new THREE.RingGeometry(4.3, 6.3, 40, 1).rotateX(-Math.PI / 2), '#5b4636', sx, .4, sz);
   pd(new THREE.TorusGeometry(6.35, .1, 4, 40).rotateX(Math.PI / 2), '#c9c2b4', sx, .42, sz);
-  for (let k = 0; k < 90; k++){ const a = rr() * Math.PI * 2, r = 4.55 + rr() * 1.5; bump(sx + Math.cos(a) * r, sz + Math.sin(a) * r); }
+  for (let k = 0; k < 90; k++){ const a = rr() * Math.PI * 2, r = 4.55 + rr() * 1.5; bump(sx + Math.cos(a) * r, sz + Math.sin(a) * r); } });
   for (const s of [-1, 1]){
-    const x = GX + s * 15.5, z0 = 186, z1 = 207, zc = (z0 + z1) / 2;
+    const x = AZ_AX + s * 15.5, z0 = 206, z1 = 227, zc = (z0 + z1) / 2, [wx, wz] = CF.A.to(x, zc); propIn(campusFrame(x, zc, wx, wz, CF.A.deg), () => {
     hideSpotsNear(x, zc, 1);
     pBox(2.6, .4, z1 - z0, '#5b4636', x, .2, zc); pBox(2.9, .44, .18, '#b7b0a4', x, .22, z0); pBox(2.9, .44, .18, '#b7b0a4', x, .22, z1);
     pBox(.15, .44, z1 - z0, '#b7b0a4', x - 1.38, .22, zc); pBox(.15, .44, z1 - z0, '#b7b0a4', x + 1.38, .22, zc);
-    for (let k = 0; k < 70; k++) bump(x + (rr() - .5) * 2.2, z0 + .4 + rr() * (z1 - z0 - .8));
+    for (let k = 0; k < 70; k++) bump(x + (rr() - .5) * 2.2, z0 + .4 + rr() * (z1 - z0 - .8)); });
   }
 })();
 
 /* ---------- merge the static parts ---------- */
 (function(){
-  const deco = new THREE.Mesh(geoMerge(propDeco), decoMat); deco.castShadow = deco.receiveShadow = true; scene.add(deco);
-  const faces = new THREE.Mesh(geoMergeUV(signFaces), new THREE.MeshStandardMaterial({map:signTex, roughness:.55})); faces.receiveShadow = true; scene.add(faces);
+  const deco = new THREE.Mesh(geoMerge(propDeco), decoMat); deco.castShadow = deco.receiveShadow = true; scene.add(deco); AZ.meshes.push(deco);
+  const faces = new THREE.Mesh(geoMergeUV(signFaces), new THREE.MeshStandardMaterial({map:signTex, roughness:.55})); faces.receiveShadow = true; scene.add(faces); AZ.meshes.push(faces);
   document.fonts && document.fonts.ready.then(() => { signPaint.forEach(f => f()); signTex.needsUpdate = true; });
 })();
 

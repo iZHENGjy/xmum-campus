@@ -3,11 +3,11 @@
 /* ---------- ramps ---------- */
 const rampMat = M('#e1b12c', {roughness:.6});
 const RAMPS = [[350, -5, -Math.PI / 2, 11, 6, 3.2],   /* the lake ramp: on the east shore, off the east road (the lake ring road now runs where it used to be) */
-  [360, 150, Math.PI, 11, 6, 3.2], [192, 190, Math.PI / 2, 12, 7, 3], [-564, 30, Math.PI, 11, 7, 3.2]].map(([x, z, h, L, W, H]) => {
-  const r = {x, z, fx:Math.sin(h), fz:Math.cos(h), L, W, H};
+  [360, 150, Math.PI, 11, 6, 3.2], [192, 190, Math.PI / 2, 12, 7, 3], [-564, 30, Math.PI, 11, 7, 3.2]].map(([x0, z0, h0, L, W, H]) => {
+  const [x, z] = campusNew(x0, z0), h = h0 + campusTurn(x0, z0), r = {x, z, y:groundRaw(x, z), fx:Math.sin(h), fz:Math.cos(h), L, W, H};
   const sh = new THREE.Shape(); sh.moveTo(-L / 2, 0); sh.lineTo(L / 2, 0); sh.lineTo(L / 2, H); sh.closePath();
   const g = new THREE.ExtrudeGeometry(sh, {depth:W, bevelEnabled:false}); g.translate(0, 0, -W / 2);
-  const m = new THREE.Mesh(g, rampMat); m.position.set(x, 0, z); m.rotation.y = Math.atan2(-r.fz, r.fx); m.castShadow = m.receiveShadow = true; scene.add(m);
+  const m = new THREE.Mesh(g, rampMat); m.position.set(x, r.y, z); if (r.y) AZ.lifted.push({g:m, y:r.y}); m.rotation.y = Math.atan2(-r.fz, r.fx); m.castShadow = m.receiveShadow = true; scene.add(m);
   for (const sx of [-1, 1]){ const st = box(L * .98, .08, .5, M('#222222'), 0, 0, 0); st.position.set(0, 0, 0); m.add(st); st.position.set(0, H / 2 + .05, sx * (W / 2 - .25)); st.rotation.z = Math.atan2(H, L); }
   return r;
 });
@@ -25,10 +25,9 @@ function groundAt(x, z){
   const by = bridgeY(x, z); if (by) return by;   /* on the lake bridge (js/10-world.js) */
   for (const r of RAMPS){
     const dx = x - r.x, dz = z - r.z, u = dx * r.fx + dz * r.fz, v = dx * r.fz - dz * r.fx;
-    if (Math.abs(v) < r.W / 2 && u > -r.L / 2 && u < r.L / 2) return r.H * (u + r.L / 2) / r.L;
+    if (Math.abs(v) < r.W / 2 && u > -r.L / 2 && u < r.L / 2) return r.H * (u + r.L / 2) / r.L + (AZ.flat ? 0 : r.y);
   }
-  for (const L of lakes) if (inPoly(x, z, L)) return -.9;
-  const ty = lkTierY(x, z); if (ty) return ty;   /* the grass tiers behind 音乐岛 (js/09-lakeside.js) */
+  for (const L of lakes) if (inPoly(x, z, L)) return (AZ.flat ? 0 : WATER_Y) - .9;
   return typeof terrainY === 'function' ? terrainY(x, z) : 0;   /* hills: js/12-terrain.js */
 }
 

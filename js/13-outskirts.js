@@ -798,7 +798,7 @@ const outRelief = (() => {
   const at = (i, j) => Math.max(0, Y[Math.max(0, Math.min(nz - 1, j)) * nx + Math.max(0, Math.min(nx - 1, i))]);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++){
     const x = x0 + i * C, z = z0 + j * C, o = (j * nx + i) * 4;
-    if (x > CAMPUS_R.x0 && x < CAMPUS_R.x1 && z > CAMPUS_R.z0 && z < CAMPUS_R.z1){ img.data[o + 3] = 0; continue; }
+    if (inCampus(x, z)){ img.data[o + 3] = 0; continue; }
     const h = at(i, j), sh = 1 + ((at(i - 1, j) - at(i + 1, j)) + (at(i, j - 1) - at(i, j + 1))) * .05;
     c.copy(lo).lerp(hi, smooth01(0, 45, h)).multiplyScalar(Math.max(.7, Math.min(1.25, sh)));
     img.data[o] = c.r * 255; img.data[o + 1] = c.g * 255; img.data[o + 2] = c.b * 255; img.data[o + 3] = 255;
@@ -832,7 +832,7 @@ function outInit(){
   for (const set of knockSets) set.spots.forEach((o, i) => {
     if (o.hidden) return;
     if (Math.abs(o.x - GX) < 18 && o.z > 249 && o.z < 300){ o.down = true; o.hidden = true; o.s = 0; setKnock(set, i, false, 0, 0); return; }
-    const y = terrainY(o.x, o.z); if (y > .02){ o.ty = o.y = y; OUT.lift.push([set, i, o]); setKnock(set, i, !!o.down, 0, 1); }
+    const y = terrainY(o.x, o.z); if (Math.abs(y) > .02){ o.ty = o.y = y; OUT.lift.push([set, i, o]); setKnock(set, i, !!o.down, 0, 1); }
   });
   /* the new roads join the network (security patrols can now spawn on them) */
   for (const r of OUT_ROADS) for (let i = 0; i < r.p.length - 1; i += 6) roadSegs.push({a:r.p[i], b:r.p[Math.min(r.p.length - 1, i + 6)], h:r.w / 2});

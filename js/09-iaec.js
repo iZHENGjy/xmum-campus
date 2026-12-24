@@ -2,17 +2,15 @@
    照学校官网 360° 航拍（主航拍看正面、湖心航拍看背面）和 OSM 轮廓建：连成一体的一栋楼，沿半径 118 米的弧线排开四个 27 × 18 米的亭子，
    歇山顶、白屋脊；中间两层是白色竖格栅，顶层是红柱子；底下一圈白色裙楼和挑出来的弧形白檐把它们串起来；东头是红砖的弧形楼梯间；
    3 号、4 号亭子之间是大堂，两边各一座带高高白色女儿墙的砖塔。
-   真实的弧线整体顺时针转了约 27°、大堂那一段收窄了 19 米：这样才避开支路尽头、西边的路和音乐厅，送餐点也正好在大堂门前。 */
+   弧线的圆心、半径和四个亭子的角度都是真实的（OpenStreetMap 轮廓拟合），直接按真实位置画。 */
 'use strict';
 const IAEC = (() => {
-  const R = 118, C = [-188, 8], a1 = 16 * D2R, s = 30.5 / R, sL = 48 / R;   /* the centre of the arc, the radius through the middle of the pavilions, their angles from +z toward +x: east to west */
+  const R = 119, C = [-236.2, 8.3], a1 = 44.2 * D2R, s = 15.45 * D2R, sL = 29.6 * D2R;   /* the centre of the arc, the radius through the middle of the pavilions, their angles from +z toward +x: east to west */
   const A = [a1, a1 - s, a1 - 2 * s, a1 - 2 * s - sL], W = 27.3, D = 18.4, half = W / 2 / R;
   const at = (t, r) => [C[0] + r * Math.sin(t), C[1] + r * Math.cos(t)];
   /* RF: front of the podium; the lobby stands between the third and the fourth pavilion; TE, TW: the two ends of the podium */
   return {R, C, A, W, D, at, RF:R + 14.5, aL:(A[2] + A[3]) / 2, L0:A[2] - half - .6 * D2R, L1:A[3] + half + .6 * D2R, TE:A[0] + half + 5.4 / R, TW:A[3] - half - 2 / R};
 })();
-/* the four little blocks that stood here, [px, py] on the map, 38 x 24, turned 3 degrees: their boxes stand in while the scenery is placed, so no tree elsewhere moves */
-const IAEC_GHOST = [[565, 650], [612, 650], [660, 648], [706, 645]];
 
 /* ---------- materials ---------- */
 /* every window is one quad cut from this sheet; the rooms with a light on are decided pane by pane (512 units square):
@@ -83,8 +81,7 @@ function iaRoof(tile, deco, A, B, X, h, y, x0, z0){
 function iaecBuild(info){
   const {R, A, W, D, at, RF, aL, L0, L1, TE, TW} = IAEC, K = IA_COL, YP = 3.4, YB = 7.5, YC = 8.5, YE = 19.9, rr = mkRng(1340);   /* YP podium deck, YB..YC the curved white band over it, YE the eaves */
   Object.assign(info, {floors:5, wx:at(0, R)[0], wz:at(0, R)[1], wd:D, wrot:0, _reg:true});
-  /* the delivery spot stays where it was: 14.2 m in front of the first of the old blocks (frontPoint() in js/50-missions.js) */
-  { const [x, z] = P(...IAEC_GHOST[0]), r = 3 * D2R, off = S(24) / 2 + 7; info.spawn = [x + off * Math.sin(r), z + off * Math.cos(r), aL + Math.PI]; }
+  { const [x, z] = at(aL, RF + 26); info.spawn = [x, z, aL + Math.PI]; }   /* on the drive in front of the lobby */
   infos.push(info);
   /* the podium belongs to the pavilion over it: [from, to] going west */
   const m01 = (A[0] + A[1]) / 2, m12 = (A[1] + A[2]) / 2, SPAN = [[TE, m01], [m01, m12], [m12, L0], [L1, TW]];
@@ -177,8 +174,6 @@ function iaecBuild(info){
     }
     flush(g, L);
 
-    /* solid boxes that stood in while the trees were scattered */
-    { const [px, py] = IAEC_GHOST[3 - n], [x, z] = P(px, py); LATE_COLS.push([null, addBox(x, z, S(38) / 2 + .7, S(24) / 2 + .7, 3 * D2R), st]); }
     addFp({t:0, x:gx, z:gz, w:W + 2, d:D + 1, rot:a});
     if (west) iaLobby(st, mkGroup, flush, info);
     curStruct = prev;

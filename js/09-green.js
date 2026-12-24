@@ -27,16 +27,16 @@ const GREEN = {
 function greenA(){
   const rr = mkRng(60211), {H, E, NOTCH:N, CORR:C, PATHS} = AZ, hedge = [], bush = [], bloom = [], tree = [], palm = [], deco = [], UPV = [0, 1, 0];
   /* kept open: the stairs down the east slope, the garage drive, the covered walk, the brick paths, every road, the run-ups and landings near here */
-  const LANES = [[[40, 24], [83, 11], 5], [[83, 11], [150, -10], 6], [[360, 130], [360, 20], 7]];
-  const ok = (x, z, r) => !hitsBuilding(x, z, r) && !onRoad(x, z, r + 1.2) && !lakes.some(L => inPoly(x, z, L)) && !(x > 318 && Math.abs(z - 100) < 9.5) && !(x > N.x0 - 4 && x < N.x1 + 4 && z > 30 && z < N.z1 + 5)
-    && !(Math.abs(x - C.x) < C.w / 2 + 2.4 && z < C.z0 + 2 && z > C.z1 - 3) && !PATHS.some(p => p.some((a, i) => i && segDist(x, z, p[i - 1], a) < r + 2.6)) && !LANES.some(l => segDist(x, z, l[0], l[1]) < l[2]) && !AZ_PAVS.some(p => Math.hypot(x - p[0], z - p[1]) < 7);
+  const F6 = AZ.FLIGHTS[5], free2 = (x, z, r) => { const [a, b] = CF.A.to(x, z); return !hitsBuilding(a, b, r) && !onRoad(a, b, r + 1.2) && !lakes.some(L => inPoly(a, b, L)); };
+  const ok = (x, z, r) => free2(x, z, r) && !(x > 300 && Math.abs(z - F6.z) < 9.5) && !(x > N.x0 - 4 && x < N.x1 + 14 && z > N.z0 - 4 && z < N.z1 + 4)
+    && !(Math.abs(x - C.x) < C.w / 2 + 2.4 && z < C.z0 + 2 && z > C.z1 - 3) && !PATHS.some(p => p.some((a, i) => i && segDist(x, z, p[i - 1], a) < r + 2.6)) && !AZ_PAVS.some(p => Math.hypot(x - p[0], z - p[1]) < 7);
   const put = (L, x, z, s, o) => L.push(Object.assign({x, z, r:rr() * 6.28, s:s * (.85 + rr() * .3), keep:true}, o));
   /* ---- a clipped hedge round the foot of the four side blocks: both sides and the back, open in the middle of each side ---- */
   for (const st of structures){ const f = st.info; if (!f || !/^A[1245]$/.test(f.name)) continue;
-    const hw = f.wd / 2, c = Math.cos(f.wrot), s = Math.sin(f.wrot), loc = (lx, lz) => [f.wx + lx * c + lz * s, f.wz - lx * s + lz * c];
+    const hw = f.wd / 2, wrot = f.wrot - CF.A.ry, [fx, fz] = CF.A.from(f.wx, f.wz), c = Math.cos(wrot), s = Math.sin(wrot), loc = (lx, lz) => [fx + lx * c + lz * s, fz - lx * s + lz * c];
     for (const [ax, sg] of [[1, -1], [1, 1], [0, -1]]) for (let t = -hw + 2; t <= hw - 2; t += 2.2){
       if (Math.abs(t) < 4) continue; const o = sg * (hw + 2.9), [x, z] = ax ? loc(o, t) : loc(t, o);
-      if (AZ.raw(x, z) < H - .5 || !ok(x, z, .5)) continue; hedge.push({x, z, r:f.wrot + (ax ? Math.PI / 2 : 0), s:1, keep:true}); }
+      if (AZ.raw(x, z) < H - .5 || !ok(x, z, .5)) continue; hedge.push({x, z, r:wrot + (ax ? Math.PI / 2 : 0), s:1, keep:true}); }
     /* taller shrubs at the two back corners */
     for (const sx of [-1, 1]) for (let k = 0; k < 4; k++){ const [x, z] = loc(sx * (hw + 3.6 + rr() * 2.4), -hw - 3 - rr() * 3); if (ok(x, z, .9)) put(rr() < .3 ? bloom : bush, x, z, 1.05); }
   }
@@ -47,7 +47,7 @@ function greenA(){
     for (let i = 0; i < m; i++){ const u = (i / (m - 1) - .5) * 2 * L, v = (rr() - .5) * 3.6, x = cx + Math.cos(a) * u - Math.sin(a) * v, z = cz + Math.sin(a) * u + Math.cos(a) * v; if (on(x, z) && ok(x, z, .8) && ![...bush, ...bloom].some(b => Math.hypot(b.x - x, b.z - z) < 1.3)) put(red ? bloom : bush, x, z, .95 + rr() * .35); }
     if (rr() < trees && ok(cx, cz, 2.6) && ![...tree, ...palm].some(b => Math.hypot(b.x - cx, b.z - cz) < 7)) put(rr() < .3 ? palm : tree, cx, cz, 1.05);
   } };
-  const slope = (lo, hi) => (x, z) => { const y = AZ.raw(x, z); return y > lo && y < hi; };
+  const slope = (lo, hi) => (x, z) => { const y = AZ.raw(x, z); return y > lo && y < hi && AZ.cover(x, z) > .5; };
   drift(20, [324, 60, 344, 176], slope(.3, H - .2), .75);        /* the east slope */
   drift(9, [276, 150, 340, 184], slope(.3, H - .2), .6);         /* the south-east corner */
   drift(13, [270, 44, 340, 74], slope(.3, H - .1), .7);          /* behind A5 */

@@ -187,7 +187,7 @@ function b1Ground(){
 
 /* the west steps can be walked and driven up: the ground there follows them (called from js/42-gate.js, after azBuild) */
 function b1Late(){
-  const base = terrainY, {X0, X1, XL, Z0, Z1, H} = B1;
+  const B1Y = campusRaw(CF.B1.nx, CF.B1.nz), base = terrainY, {X0, X1, XL, Z0, Z1, H} = B1;
   terrainY = function(x, z){ const u = x - B1.x, v = z - B1.z; if (u < X0 - B1.BOW || u > XL + .5 || v < Z0 || v > Z1 || B1.st.gone || AZ.flat) return base(x, z);
-    return Math.max(base(x, z), H * Math.min(1, Math.max(0, u - b1Bow(v) - X0) / (X1 - X0))); };
+    return Math.max(base(x, z), B1Y + H * Math.min(1, Math.max(0, u - b1Bow(v) - X0) / (X1 - X0))); };
 }
