@@ -867,8 +867,8 @@
   }
 
   /* ---------- keep it smooth: twice a second look at the real frame time; too slow = fewer pixels, less dust, fewer bits; smooth again = back up. The size he had before comes back at the end ---------- */
-  const load = {lv:0, ema:16, last:0, next:0, ok:0, pr:0, n:0}, L_PR = [1, .86, .75, .66, .58], L_FX = [1, .8, .64, .5, .4];
-  function setLoad(v){ v = clamp(v, 0, 4); if (v === load.lv || !load.pr) return; load.lv = v; fxK = L_FX[v]; renderer.setPixelRatio(Math.max(.6, load.pr * L_PR[v])); }
+  const load = {lv:0, ema:16, last:0, next:0, ok:0, pr:0, n:0}, L_PR = [1, 1, .76, .76, .6], L_FX = [1, .7, .64, .5, .4];   /* a new canvas size costs one long frame (50-130 ms), so there are only two of them, after less dust has been tried */
+  function setLoad(v){ v = clamp(v, 0, 4); if (v === load.lv || !load.pr) return; const was = L_PR[load.lv]; load.lv = v; fxK = L_FX[v]; if (L_PR[v] !== was) renderer.setPixelRatio(Math.max(.6, load.pr * L_PR[v])); }
   function loadTick(){
     const n = performance.now(), d = n - load.last; load.last = n; if (d > 250 || d < 4) return; load.ema += (d - load.ema) * .1;   /* < 4 ms: not a real frame */
     if (n < load.next) return;
