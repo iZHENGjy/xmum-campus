@@ -89,11 +89,12 @@ body.gi-on .topbar,body.gi-on #hstat,body.gi-on #mini,body.gi-on #compass,body.g
   bill.addEventListener('click', () => { if (st === 'bill') wake(); });
 
   /* js/72-giant.js puts G, sim, jump and hit on XGiant once its engine is built (before that, start() is only pending) */
-  const core = () => { const G = GI(); return G && G.G && G.sim ? G : null; };
-  const canSit = () => { const C = core(); if (!C) return false; const Z = C.G; return Z.st === 'on' && !Z.jump && Z.sit <= 0; };
-  function sit(){ const C = core(); sits++; btn.classList.remove('pulse'); if (C && canSit()){ C.jump(); want = 0; } else want = performance.now() + 1500; }
+  /* js/72-giant.js's official interface: state (null until the engine is built), sit(), collapse() */
+  const state = () => g(() => GI().state, null);
+  const canSit = () => { const s = state(); return !!(s && s.canSit); };
+  function sit(){ sits++; btn.classList.remove('pulse'); if (canSit() && GI().sit()) want = 0; else want = performance.now() + 1500; }
   /* A3 down for sure: one hit a frame, so it still falls in its own two steps (one wing, then the rest), dust and sound and all */
-  function bringDown(){ const C = core(); if (!C) return; if (C.collapse){ C.collapse(); return; } if (C.sim.stage < 3 && !C.sim.next) C.hit({x:0, y:9, z:0}, 1, 'sit'); }
+  function bringDown(){ g(() => GI().collapse('A3')); }   /* once is enough; it still falls in its own two steps */
 
   /* ---------- the steps ---------- */
   function take(){
@@ -139,18 +140,12 @@ body.gi-on .topbar,body.gi-on #hstat,body.gi-on #mini,body.gi-on #compass,body.g
     if (mode !== 'naiwa'){ cleanup(); return; }           /* switched mode: js/72-giant.js has put everything back; the film waits for the next time in 奶娃 mode */
     if (st === 'wait'){ t += dt; if (!g(() => gx.paused, false)) tryGrow(); if (t > 10) giveUp(); return; }   /* 10 s and still not a giant: never a black wait */
     if (st !== 'giant') return;
-    const C = core(); if (!C){ t += dt; if (t > 10) giveUp(); return; }   /* start() accepted, the engine is still being built */
-    const Z = C.G, sim = C.sim;
-    if (!G.on){ if (Z.st === 'off') wake(); return; }      /* something else ended him: go on with the story */
-    G = C;
-    /* the camera stays in front of A3, a little to one side. js/72-giant.js swings it up to ~55° round for a jump; on a wide screen that put it over the
-       wings, it climbed to clear them and looked straight down on the roof, 奶娃 out of the picture. 0.3 keeps him and the falling half in view (2026-12-25,
-       until js/72-giant.js has a camera option for the intro) */
-    if (Math.abs(Z.orbTo || 0) > .3) Z.orbTo = Math.sign(Z.orbTo) * .3;
+    const sim = state(); if (!sim){ t += dt; if (t > 10) giveUp(); return; }   /* start() accepted, the engine is still being built */
+    if (!G.on){ if (sim.phase === 'off') wake(); return; }  /* something else ended him: go on with the story */
     if (g(() => XGuide.on, false)){ g(() => XGuide.close()); g(() => XGuide.closeMap()); }   /* P / M pressed by chance: the guide and the map wait until he is awake */
     if (g(() => gx.paused, false)) return;                /* paused, or the tab is in the background: the dream waits too */
-    if (want && performance.now() < want && canSit()){ want = 0; G.jump(); }
-    if (Z.st === 'grow') return;
+    if (want && performance.now() < want && sim.canSit){ want = 0; G.sit(); }
+    if (sim.phase === 'grow') return;
     if (!times.ctrl) times.ctrl = performance.now();
     t += dt;
     if (sim.stage > 0 && sits === 0) sits = 1;
@@ -160,9 +155,8 @@ body.gi-on .topbar,body.gi-on #hstat,body.gi-on #mini,body.gi-on #compass,body.g
     /* standing there doing nothing: the button asks, then he sits by himself */
     const idle = t - inputT;
     btn.classList.toggle('pulse', sim.stage < 3 && idle > 2.5);
-    if (sim.stage < 3 && idle > AUTO && !Z.jump && Z.sit <= 0){ faceA3(); G.jump(); inputT = t - 1.8; }   /* again ~3 s later if still idle */
+    if (sim.stage < 3 && idle > AUTO && sim.canSit){ faceA3(); G.sit(); inputT = t - 1.8; }   /* again ~3 s later if still idle */
     if (sim.stage < 3 && t > SAVE_AT) bringDown();
-    if (t > TIME && sim.stage < 3) bringDown();
     if (sim.fell && fellT < 0) fellT = t;
     if (fellT >= 0 && t - fellT > 1.6) showBill();
     if (t > TIME + 6) showBill();                          /* never stuck in the dream */
@@ -177,7 +171,7 @@ body.gi-on .topbar,body.gi-on #hstat,body.gi-on #mini,body.gi-on #compass,body.g
   const rm = v => v.toLocaleString('en-MY', {minimumFractionDigits:2, maximumFractionDigits:2});
   /* the same bill as a normal turn as a giant (js/72-giant.js bill(): {total, rows:[{name, sum}], line}); our own rows only if it has none */
   function ownBill(){
-    const s = g(() => core().G.score, {}) || {}, all = !!(s.a3 || g(() => core().sim.stage === 3, false));
+    const s = g(() => GI().G.score, {}) || {}, all = !!(s.a3 || g(() => state().stage === 3, false));
     const rows = [[all ? 'A3 百姓大楼 × 1（整栋）' : 'A3 百姓大楼（半栋）', all ? 88000000 : 44000000], ['图书馆的书（全部逾期）', 1400000]];
     if (s.win) rows.push([`窗户 × ${s.win}`, s.win * 380]);
     if (s.tree) rows.push([`树 × ${s.tree}`, s.tree * 650]);
@@ -190,7 +184,7 @@ body.gi-on .topbar,body.gi-on #hstat,body.gi-on #mini,body.gi-on #compass,body.g
   function showBill(b){
     if (st !== 'giant') return;
     st = 'bill'; times.bill = performance.now(); document.body.classList.add('gi-bill'); btn.hidden = true; skip.hidden = true; line.hidden = true;
-    if (!b || !b.rows) b = g(() => core().bill(), null);
+    if (!b || !b.rows) b = g(() => GI().bill(), null);
     if (!b || !b.rows || !b.rows.length) b = ownBill();
     const sum = +b.total || 0;
     bill.innerHTML = `<div class="b"><div class="k">损失账单</div><h2><small>你刚刚坐塌了 A3，一共</small>RM <span class="n">0.00</span></h2><ul>${b.rows.map(r => `<li><span>${esc(r.name)}</span><b>RM ${rm(+r.sum || 0)}</b></li>`).join('')}</ul><p>${esc(b.line || '')}</p><button type="button" class="go">……嗯？</button></div>`;
