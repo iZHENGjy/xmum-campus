@@ -259,6 +259,7 @@ function buildEats(){
     if (!st.cols.length) continue;
     const [cx, cz] = structCenter(st); let r = 0, a = 0;
     for (const c of st.cols){ const e = c.t ? c.r : Math.hypot(c.hx, c.hz); r = Math.max(r, Math.hypot(c.cx - cx, c.cz - cz) + e); a += c.t ? Math.PI * c.r * c.r : 4 * c.hx * c.hz; }
+    if (st.eatR) r = st.eatR;   /* a rebuilt block with long thin wings keeps the size it had before (js/09-dzone.js) */
     if (r > 150) continue;
     eats.push({k:'st', st, x:cx, z:cz, r:r * .72, a:a * 1.3, name:st.info && st.info.name});
   }
