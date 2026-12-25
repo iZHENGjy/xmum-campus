@@ -926,8 +926,9 @@ body.tr-on .topbar{visibility:hidden}
     if (!CS.on) return;
     if (mode !== 'naiwa' || g(() => titleOpen, false)){ abort(); return; }
     gx.paused = true;
-    CS.t += dt; const A = CS.A, t = CS.t; let half = 60;
-    switch (CS.ph){
+    CS.t += dt; let half = 60;
+    /* when a part ends, the next one is set up in the same frame (second pass, no time passing), so no frame shows the new place through the old camera */
+    for (let pass = 0, was = ''; pass < 2 && CS.on && was !== CS.ph; pass++, dt = 0){ was = CS.ph; const A = CS.A, t = CS.t; switch (CS.ph){
       case 'gate': {
         if (t > .5) charge(); A.gateFx(ez((t - .5) / .35) * (1 - ez((t - 1.8) / .4)));
         walk(A.go, dt, lenOf(A.go) / PH.gate); shot(A.cams.gate, t / PH.gate);
@@ -974,8 +975,12 @@ body.tr-on .topbar{visibility:hidden}
         const B = CS.B, L = lenOf(B.exit), T = L / 4.6; B.doorFx && B.doorFx(ez(t / .5)); shot(B.cams.exit, t / T);
         if (walk(B.exit, dt, 4.6)) finish();
         break; }
-    }
+    } }
+    if (!CS.on) return;
     /* camera */
+    { const tall = camera.aspect < .9, fv = tall ? 64 : 50;   /* a phone held upright sees a narrow strip: a wider lens, turned towards 奶娃 */
+      if (Math.abs(camera.fov - fv) > .01){ camera.fov = fv; camera.updateProjectionMatrix(); }
+      if (tall && CS.ph !== 'black') CS.camT.lerp(_v.set(nw.x, nw.y + 1.25, nw.z), CS.ph === 'door' || CS.ph === 'open' || CS.ph === 'board' ? .5 : .85); }
     camera.position.copy(CS.camP); camera.lookAt(CS.camT);
     fitShadow(Math.round(CS.camT.x / 4) * 4, Math.round(CS.camT.z / 4) * 4, half);
   }
