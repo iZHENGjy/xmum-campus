@@ -233,7 +233,6 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
   function skies(){
     if (SKY.fly) return SKY;
     SKY.fly = preset(P3.day, P3.day, 0, {fn:650, ff:1550, win:0, lamp:0, stars:0, moon:0});
-    SKY.hall = preset(P3.day, P3.day, 0, {fn:650, ff:1550, win:0, lamp:0, stars:0, moon:0, hi:.85, si:.75});
     SKY.west = preset(P3.day, P3.dusk, .55, {fn:420, ff:1350, win:0, lamp:0, stars:0, moon:0, glow:1.3}); SKY.west.d = V(-.85, .42, -.3).normalize();
     return SKY;
   }

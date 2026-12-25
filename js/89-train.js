@@ -457,7 +457,8 @@
     /* street lamps along the access road and coconut palms on the forecourt, as knock-down sets like the rest outside the gate */
     if (typeof outSet === 'function' && typeof outPostGeo !== 'undefined'){
       const P = kPath(ROADW), lamps = [];
-      for (let d = 30; d < P.L - 10; d += TOUCH ? 52 : 38){ const p = P.at(d), o = 6.2; lamps.push(outSpot(p.x - p.fz * o, p.z + p.fx * o, Math.atan2(p.fz, -p.fx), 1)); }
+      for (let d = 30; d < P.L - 10; d += TOUCH ? 52 : 38){ const o = 6.2; let p = P.at(d); const [ex, ez] = T(SX - 5, 1011); if (Math.hypot(p.x - p.fz * o - ex, p.z + p.fx * o - ez) < 9) p = P.at(Math.min(P.L, d + 16));   /* none right in front of the doors */
+        lamps.push(outSpot(p.x - p.fz * o, p.z + p.fx * o, Math.atan2(p.fz, -p.fx), 1)); }
       outSet('lamp', lamps, [[outPostGeo, M('#3b3f44', {metalness:.4, roughness:.5})], [outBulbGeo, bulbMat]], !TOUCH);
       if (typeof trunkGeo !== 'undefined'){ const palms = [], rr = mkRng(7071); for (let x = 684; x < 772; x += 14) if (Math.abs(x - SX) > 8) palms.push(outSpot(...T(x, 1017.6), rr() * 6.28, .85 + rr() * .3));
         outSet('tree', palms, [[trunkGeo, M('#ffffff', {vertexColors:true, roughness:.95})], [crownGeo, M('#ffffff', {side:THREE.DoubleSide, roughness:.8, vertexColors:true})]], true); }
@@ -669,7 +670,7 @@
       arrive:[[SX - 12, PY + .95, SZ + 5.9], [SX + 6, PY + 1.9, SZ + 2.8], [SX - 12.6, PY + 1.4, SZ + 6.1], [SX - 2, PY + 1.5, SZ + 3.3]],
       door:[[SX - 11.4, PY + 1.6, SZ + 6.5], [SX - 5.8, PY + 1.35, SZ + 3.9], [SX - 10.8, PY + 1.6, SZ + 6.4], [SX - 5.8, PY + 1.35, SZ + 3.3]],
       off:[[SX - 11.8, PY + 1.4, SZ - 5.5], [SX - 5.4, PY + 1.3, SZ - 4.2], [SX - 11, PY + 1.5, SZ - 5.7], [SX - 3.6, PY + 1.3, SZ - 5.6]],
-      exit:[[SX + 2.6, SY + 1.5, 1010.4], [SX - .1, SY + 2.5, 1019.5], [SX + .4, SY + 1.7, 1006], [SX - 5.4, SY + 1.9, 1013]]},
+      exit:[[SX + 2.6, SY + 1.5, 1010.4], [SX - .1, SY + 2.5, 1019.5], [SX - 3.4, SY + 1.7, 1005.4], [SX - 5.8, SY + 1.9, 1013]]},
     pass:PATH_W[3], doorFx(k){ g(() => window.XStation && XStation.doors(k)); },
     gateFx(k){ const G = ST.gate; if (!G) return; G.L.position.x = -.55 - .5 * k; G.R.position.x = .55 + .5 * k; G.L.rotation.y = -k * 1.2; G.R.rotation.y = k * 1.2; }
   };
@@ -981,7 +982,7 @@ body.tr-on .topbar{visibility:hidden}
   const passTr = {};
   function makeTrainOnce(lv){ const tr = passTr[lv] || (passTr[lv] = makeTrain(lv)); tr.root.visible = true; return tr; }
   function startRide(){
-    rideBuild(CS.out ? CS.dest.station0 || CS.dest.name : 'Salak Tinggi'); farClip(true); indoorLight(true, RIDE.light); if (CS.pass) CS.pass.root.visible = false;
+    rideBuild(CS.out ? CS.dest.station0 || CS.dest.name : 'Salak Tinggi'); farClip(true); indoorLight(true, XQ.cfg.shadow > 0 ? RIDE.light : Object.assign({}, RIDE.light, {hi:1.3})); if (CS.pass) CS.pass.root.visible = false;
     NW.root.visible = true; tone('sine', 120, 90, 2.2, .05); noise(2.4, .05, 300);
   }
   function abort(){
