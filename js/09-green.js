@@ -78,6 +78,10 @@ function greenA(){
   /* off the court, the walk and the covered walks behind A3 (filtered here, so the rest of the planting stays exactly where it was), then the date palms either side of the court */
   for (const L of [hedge, bush, bloom, tree, palm]) for (let i = L.length - 1; i >= 0; i--) if (AZ.back(L[i].x, L[i].z, L === tree || L === palm ? 2 : .9)) L.splice(i, 1);
   for (const [x, z, s, r] of [[86, 35.5, 1, .4], [79, 37.2, .92, 2.1], [71.5, 36, 1.04, 4], [124, 35.5, .96, 1.2], [131, 37.2, 1.05, 3.3], [138.5, 36, .93, 5.2]]) if (free2(x, z, 1)) palm.push({x, z, r, s, keep:true});
+  /* the beds behind A1 and A2: a clipped row along the wall, flowering shrubs behind it */
+  for (const b of AZ.backs()) for (const w of b.sides || []){ const L = Math.abs(w.xb - w.xa), s = Math.sign(w.xb - w.xa), r2 = mkRng(4400 + (b.x | 0) + s);
+    for (let t = 1.7; t < L - 1.2; t += 2.2){ const [x, z] = b.to(w.xa + s * t, w.d + 1.2); hedge.push({x, z, r:b.wr, s:.9, keep:true}); }
+    for (let t = 2; t < L - 1.4; t += 2.7){ const [x, z] = b.to(w.xa + s * (t + r2() * .8), w.d + 2.9 + r2() * .8); (r2() < .45 ? bloom : bush).push({x, z, r:r2() * 6.28, s:.8 + r2() * .3, keep:true}); } }
   GREEN.add({hedge, bush, bloom, tree, palm}, rr);
   GREEN.n = {hedge:hedge.length, bush:bush.length, bloom:bloom.length, tree:tree.length, palm:palm.length};
 }

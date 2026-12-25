@@ -101,7 +101,7 @@ const AZ = (() => {
   /* the back of A3, after the school's 360-degree aerial views. LINKS: the covered walks over the brick paths, from wall (x0) to wall (x1) along z, the higher middle roof over the path at c.
      COURT: the granite court and shallow steps in front of the back porch. WALK: the brick walk from its west side to the path beside A2 */
   const LINKS = [{x0:43.2, x1:63.2, z:87.2, c:56.4, name:'A2–A3 连廊'}, {x0:146.8, x1:165.9, z:91.3, c:152.7, name:'A3–A4 连廊'}], COURT = {x:105, hw:14.5, z0:42.3, z1:22}, WALK = [[90.2, 27.5], [74, 29.5], [58, 32.4]];
-  const back = (x, z, m) => Math.abs(x - COURT.x) < COURT.hw + m && z > COURT.z1 - m && z < COURT.z0 + 2 || WALK.some((q, i) => i && segDist(x, z, WALK[i - 1], q) < 1.7 + m) || LINKS.some(l => x > l.x0 && x < l.x1 && Math.abs(z - l.z) < (Math.abs(x - l.c) < 5.4 ? 4.4 : 2.6) + m);
+  const back = (x, z, m) => Math.abs(x - COURT.x) < COURT.hw + m && z > COURT.z1 - m && z < COURT.z0 + 2 || WALK.some((q, i) => i && segDist(x, z, WALK[i - 1], q) < 1.7 + m) || LINKS.some(l => x > l.x0 && x < l.x1 && Math.abs(z - l.z) < (Math.abs(x - l.c) < 5.4 ? 4.4 : 2.6) + m) || AZ.backs().some(b => b.on(x, z, m));
   return {H, SD, FB, TL, BL, R, E, NOTCH, BOX, raw, cover, part, near, prom, promZ, WALLS, FLIGHTS, CORR, LINKS, COURT, WALK, back, H1, PW, ST0, ST1, FU0, FU1, arcZ, arcUV, arcP, level, flat:false, built:false, PATHS, lifted:[], roads:[], meshes:[], cols:[], cheeks:[]};
 })();
 /* paved by this file already (js/10-world.js draws no path there): the promenade, the strips and stands below it with their stairs, the plazas and granite in front of every block, the walks over the big
@@ -117,6 +117,31 @@ AZ.paved = (x, z, arc) => {
   return AZ.PATHS.some(l => l.some((q, i) => i && segDist(x, z, l[i - 1], q) < 2.6));
 };
 /* height of the finished ground at a point of the zone's frame, above AZ_BASE (what everything in azBuild() stands on) */
+/* what stands behind the four side blocks (blockBacks() in js/09-ablocks.js). In the block's frame: x along the back wall, d = distance behind the middle of the block, wall at 28.
+   A4, A5: the terrace x0..x1 from di out to the wall at dw (A4's west end stays clear of the run-up of the ramp by the lake, js/89-stuntjumps.js; A5's east end of the shrubs there); the stair hw either side of sx from d0, falling sl per metre until it meets the grass, fanned out by fan [left, right] at the foot; beds: lawn strips.
+   A1, A2: the steps hw either side of sx from ds up to de in n treads, a walk on to the path at dr; sides: the walls [from the steps, to the end, d, width of the bed, lowest and highest top] */
+const AZ_BACKS = [
+  {x:-56.1, z:109.4, r:18.5, sx:1, hw:7, ds:34.2, de:43.4, n:9, dr:49, sides:[[-28, 32.7, 5.6, .8, 1.75], [29, 34.6, 5.4, .75, 1.3]]},
+  {x:15.6, z:91.8, r:9.5, sx:-2, hw:9.5, ds:37.4, de:43.4, n:4, dr:51, sides:[[-25, 36.6, 4.6, .6, .6], [27, 35.8, 5, .6, .6]]},
+  {x:193, z:97.4, r:-12.5, down:true, x0:-25.2, x1:30, di:32.2, dw:41.2, d0:39, sl:.36, sx:0, hw:9, fan:[.8, 2.4], beds:[[-22.5, -14.5], [16.5, 25]]},
+  {x:262, z:119, r:-20.6, down:true, x0:-30, x1:20.2, di:33.4, dw:44.4, d0:42, sl:.31, sx:1.5, hw:8, fan:[4.4, 1], beds:[[-26, -19.5], [-17, -10.5], [12.5, 18]]}];
+AZ.backs = () => { if (AZ._backs) return AZ._backs;
+  return AZ._backs = AZ_BACKS.map(o => { const wr = o.r * D2R, c = Math.cos(wr), s = Math.sin(wr), b = Object.assign({}, o, {wr, to:(x, d) => [o.x + x * c - d * s, o.z - x * s - d * c], from:(X, Z) => { const dx = X - o.x, dz = Z - o.z; return [dx * c - dz * s, -(dx * s + dz * c)]; }});
+    const g = b.g = (x, d) => AZ.gnd(...b.to(x, d)) - AZ.H, clamp = (a, v, z) => Math.max(a, Math.min(z, v));
+    if (o.down){
+      const run = b.run = .44, rise = b.rise = o.sl * run; let n = 2; for (; n < 40; n++){ const d = o.d0 + n * run; let m = -9; for (let k = 0; k < 7; k++) m = Math.max(m, g(o.sx + (k / 3 - 1) * (o.hw + 1.5), d)); if (-n * rise < m + .13) break; }
+      b.n = n; b.L = n * run; b.edge = (d, e) => o.sx + e * (o.hw + o.fan[e < 0 ? 0 : 1] * Math.pow(clamp(0, (d - o.d0) / b.L, 1.1), 1.7)); b.ramp = d => d <= o.d0 ? 0 : -Math.min(b.L, d - o.d0) * o.sl;
+      b.over = (X, Z) => { const [x, d] = b.from(X, Z); if (d < 29.7 || x < o.x0 || x > o.x1 || d < o.di && Math.abs(x) > 5) return null; if (d > o.d0 && d < o.d0 + b.L && x > b.edge(d, -1) - .5 && x < b.edge(d, 1) + .5) return b.ramp(d) + (d > o.d0 + .3 ? -rise / 2 : .1); return d < o.dw + .5 ? .1 : null; };
+      b.on = (X, Z, m) => { const [x, d] = b.from(X, Z); if (d < 29 || d > o.d0 + b.L + 2.2 + m) return false; return d < o.di ? Math.abs(x) < 5 + m * .6 : d < o.dw + .6 + m && x > o.x0 - .5 - m && x < o.x1 + .5 + m || d >= o.d0 && x > b.edge(d, -1) - .5 - m && x < b.edge(d, 1) + .5 + m; };
+    } else {
+      b.sides = o.sides.map(([xe, d, w, lo, hi]) => { const xa = o.sx + Math.sign(xe - o.sx) * (o.hw + .5), top = x => clamp(lo, g(x, d + w - 1) + .1, hi), foot = x => g(x, d + w) + .03, bed = (x, e) => { const t = clamp(0, (e - d - .5) / (w - .5), 1); return (top(x) - .12) * (1 - t) + foot(x) * t; };
+        return {xa, xb:xe, d, w, top, bed, has:(x, e, m) => x > Math.min(xa, xe) - m && x < Math.max(xa, xe) + m && e > d - m && e < d + w + m}; });
+      /* the height of tread k at x: one flat plane a tread, tilted sideways like the land, never under the grass and never lower than the tread before */
+      const K = []; b.step = (k, x) => { while (K.length <= k){ const i = K.length, run = (o.de - o.ds) / o.n, a = o.ds + i * run, S = (g(o.sx + o.hw, a + run) - g(o.sx - o.hw, a + run)) / o.hw / 2; let G = i ? K[i - 1][0] + .05 : -9; for (let u = -4; u <= 4; u++) for (const e of [0, .5, 1]) G = Math.max(G, g(o.sx + u / 4 * o.hw, a + run * e) - S * u / 4 * o.hw + .06); K.push([G, S]); } return K[k][0] + K[k][1] * (x - o.sx); };
+      b.over = (X, Z) => { const [x, d] = b.from(X, Z); if (d < 29.7 || d > 52) return null; if (d < 32.2 && Math.abs(x) > 5) return null; for (const w of b.sides) if (w.has(x, d, 0)) return d < w.d + .5 ? w.top(x) : w.bed(x, d); return Math.abs(x - o.sx) < o.hw && d < o.de ? d < o.ds ? g(x, d) + .1 : b.step(Math.min(o.n - 1, Math.floor((d - o.ds) / (o.de - o.ds) * o.n)), x) : null; };
+      b.on = (X, Z, m) => { const [x, d] = b.from(X, Z); return d > 29 && d < 32.2 && Math.abs(x) < 5 + m * .6 || d >= 32.2 && d < o.de + 2.4 + m * .5 && Math.abs(x - o.sx) < o.hw + .5 + m * .6 || b.sides.some(w => w.has(x, d, m * .5) && d < w.d + .5 + m); };
+    }
+    return b; }); };
 AZ.gnd = (x, z) => { const p = CF.A.to(x, z); return campusRaw(p[0], p[1]) - AZ_BASE; };
 const AZ_AX = 103;   /* the axis in the zone's frame: the middle of A3's stair, the statue, the gate */
 
@@ -185,7 +210,7 @@ function azBuildIn(){
       idx.push(v(a), v(cc), v(b), v(b), v(cc), v(d));
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
-    const gm = regWet(M('#ffffff', {vertexColors:true, roughness:.92}), .55); gfxDetail(gm, gfxTex.grass, 1 / 3.2, 1 / 47, 1); gfxDefine(gm, 'XQ_DETAIL', XQ.cfg.detail);   /* the same blades and patches as the lawns round it (js/18-gfx.js) */
+    const gm = regWet(M('#ffffff', {vertexColors:true, roughness:.92}), .55); gfxDetail(gm, gfxTex.grass, 1 / 3.2, 1 / 47, 1); gfxDefine(gm, 'XQ_DETAIL', XQ.cfg.detail); AZ.grassMat = gm;   /* the same blades and patches as the lawns round it (js/18-gfx.js) */
     const m = new THREE.Mesh(g, gm); m.receiveShadow = true; m.renderOrder = 5; scene.add(m); AZ.meshes.push(m);
   }
   /* q: a quad turned to face `dir` (whatever order its corners come in) */
@@ -355,7 +380,7 @@ function azBuildIn(){
     { const p = gm2(px, za + 2); addLabel('地下停车场', p[0], 7.5, p[1], true); }
   }
   /* ---- 连廊 across the two brick paths beside A3, and the granite court behind it (js/09-ablocks.js) ---- */
-  rowWalks(); a3Court();
+  rowWalks(); a3Court(); blockBacks();
   /* ---- the pavilions: a hexagonal stone base, six red columns, benches between them, a tiled roof with turned-up corners ---- */
   for (const [x, z, name, desc] of AZ_PAVS){
     const gy = AZ.gnd(x, z), info = {name, tag:'景观', desc}, parts = [], R6 = 3.2, roofC = '#b8462a';

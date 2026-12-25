@@ -45,6 +45,12 @@ function fanBlock(o){
   { const PW2 = 7, PD = 3.4; for (const u of [-PW2 + .7, -2.3, 2.3, PW2 - .7]) tbox(deco, 1.4, YS, 1.4, u, YS / 2, hw + PD - .7, F.STONE);
     tbox(deco, PW2 * 2 + .5, .85, PD + .3, 0, YS + .1, hw + PD / 2, F.STONE); tbox(deco, PW2 * 2 + .8, .9, .35, 0, YS + .95, hw + PD, F.STONE); for (const s of [-1, 1]) tbox(deco, .35, .9, PD, s * (PW2 + .22), YS + .95, hw + PD / 2, F.STONE);
     tbox(deco, PW2 * 2 - .4, .12, PD, 0, .32, hw + PD / 2, '#bdb8ad'); }
+  /* the back door: two heavy square piers under a thick stone lintel that stands above the slab, glazed rooms behind the piers either side */
+  { const B = o.porch || 3.1, bz = -hw; for (const s of [-1, 1]){ tbox(deco, 1.75, 6.4, 1.75, s * B, 3.2, bz - 2.75, F.STONE); tbox(deco, 2.2, .55, 2.2, s * B, .3, bz - 2.75, F.STONE2); tbox(deco, 1.3, 6.4, .9, s * B, 3.2, bz - .2, F.STONE); }
+    tbox(deco, B * 2 + 2.7, 1.25, 4.3, 0, 6.85, bz - 1.75, F.STONE); tbox(deco, B * 2 + 3.3, .32, 4.75, 0, 7.6, bz - 1.75, '#d6d0c3'); tbox(deco, B * 2 + 2.2, .1, 3.8, 0, 6.2, bz - 1.75, F.STONE2);
+    for (let k = 0; k < 9; k++) tbox(deco, k === 4 ? 3.4 : 2.6, k === 4 ? 3.9 : 3.1, .12, -hw + 7 + k * (w - 14) / 8, k === 4 ? 2.3 : 1.9, bz + 1.42, k === 4 ? '#8f2f22' : '#26323a');
+    for (const u of [-.85, .85]) tbox(deco, 1.35, 3.1, .08, u, 2, bz + 1.34, '#26323a');
+    washQuad(wq, true, -B + .9, B - .9, 6, .3, bz + 1.2, WASH_WARM, .34, .7); }
   /* ---- the floors above: a cross of white walls, open galleries in the four corners ---- */
   const H2 = YE - YS - .5, ym = YS + .5 + H2 / 2, arm = w - CZ * 2;
   walls.push(wallBox(arm, H2, w - 1.1, FL, {foot:false}).translate(0, ym, 0), wallBox(w - 1.1, H2, arm, FL, {foot:false}).translate(0, ym, 0));
@@ -126,7 +132,7 @@ function fanBlock(o){
   { const [cx, cz] = loc(0, -1.7), c = addBox(cx, cz, hw + .3, hw - 1.8, rot); c.dead = true; LATE_COLS.push([c, addBox(gx2, gz2, gw / 2 + .7, gd / 2 + .7, gr), st]);
     LATE_COLS.push([null, addBox(gx2 + Math.sin(gr) * (gd / 2 + 1), gz2 + Math.cos(gr) * (gd / 2 + 1), Math.max(10, gw * .26) / 2 + .5, 3, gr), st]);
     const solid = (lx, lz) => { const c2 = addCircle(...loc(lx, lz), .8); c2.dead = true; LATE_COLS.push([c2, undefined, st]); };
-    for (let k = 0; k <= NP; k++) solid(px(k), hw - .75); for (const u of [-6.3, -2.3, 2.3, 6.3]) solid(u, hw + 2.7); }
+    for (let k = 0; k <= NP; k++) solid(px(k), hw - .75); for (const u of [-6.3, -2.3, 2.3, 6.3]) solid(u, hw + 2.7); for (const s of [-1, 1]) solid(s * (o.porch || 3.1), -hw - 2.75); }
   addFp({t:0, x, z, w, d:w, rot});
   addLabel(o.name, x, YE + RISE + 8, z);
   curStruct = prev; return st;
@@ -154,7 +160,7 @@ function a3Piers(w, d, y0, y1){
 }
 
 /* A3's back, toward the lake, after the school's 360-degree aerial views and film: nearly the front again. A ground floor of round arches, in the middle a curved porch on six round
-   columns, over it one big round-headed window with a red lattice between two broad piers, tall double-height windows beside it, open galleries at the corners.
+   columns, over it one big round-headed window with a red lattice between two broad piers, tall double-height windows beside it. At the corners open galleries stand out over the wider base, and the arches go on along both sides.
    extra() of A3's base block (building(), js/00-core.js): origin in the middle of the base, y = 0 on the level top, the back wall at z = -34.5 */
 function a3Back(deco, k){
   const B = -34.5, F = -36.5, T = 8.1, P = 73.4 / 15, WALL = '#dcd6c9', DARK = '#2a2a2b', GL = '#2a353d', RED = '#8c2f24', LED = '#f1efea';
@@ -208,13 +214,36 @@ function a3Back(deco, k){
     if (k.wq){ washQuad(k.wq, true, -HW, HW, 25, 15.5, FZ + .7, WASH_WARM, .2, .5); washQuad(k.wq, true, -HW, HW, 14, 10, FZ + .6, WASH_WARM, .25, .6); }
     /* green over the edge of the terrace */
     for (const s of [-1, 1]) for (let i = 0; i < 4; i++) push(new THREE.IcosahedronGeometry(.75 + .2 * (i % 2), 0).translate(s * (7.4 + i * 1.05), 27.9 + .25 * ((i + 1) % 2), -33.6), i % 2 ? '#5c9440' : '#4c8136'); }
-  /* ---- the two lowest floors above the arches are one tall window in each bay; the corner bays are open galleries, on the back and round the corner ---- */
+  /* ---- the two lowest floors above the arches are one tall window in each bay ---- */
   for (const s of [-1, 1]) for (let i = 0; i < 5; i++){ const x = s * (i ? (2.5 + i - .5) * P : 9.25), w = i ? P - 1.35 : 4.6;
     tbox(deco, w, 5.4, .16, x, 12.55, B - .06, GL); tbox(deco, w, .95, .22, x, 14.8, B - .08, RED); for (const u of [-.12, .12]) tbox(deco, .13, 5.4, .24, x + u, 12.55, B - .1, RED); for (const u of [-.27, .27]) tbox(deco, .1, 5.4, .2, x + u * w, 12.55, B - .09, '#5d666c'); tbox(deco, w, .1, .2, x, 12.2, B - .09, '#5d666c');
     if (k.wq) washQuad(k.wq, true, x - w / 2, x + w / 2, 14.4, 9.9, B - .3, WASH_WARM, .18, .5); }
-  for (const s of [-1, 1]) for (let f = 2; f < 7; f++){ const y = 1 + f * 3.6;
-    tbox(deco, P - 1.3, 2.45, .16, s * 34.25, y + 2.05, B - .06, '#3b3733'); tbox(deco, P - 1.3, .95, .3, s * 34.25, y + .55, B - .3, FAN.WHITE); tbox(deco, P - 1.3, .08, .1, s * 34.25, y + 1.35, B - .3, '#5a2a22');
-    tbox(deco, .16, 2.45, 3.85, s * 37.26, y + 2.05, -31.4, '#3b3733'); tbox(deco, .3, .95, 3.85, s * 37.5, y + .55, -31.4, FAN.WHITE); tbox(deco, .1, .08, 3.85, s * 37.5, y + 1.35, -31.4, '#5a2a22'); }
+  /* ---- the two back corners: open galleries that stand out beside the body, two floors lower than its terrace, with a small tiled roof tucked against the wall ---- */
+  { const X0 = 37.1, X1 = 41.9, Z0 = -34.4, ZM = -29.4, Z1 = -24.6, YT = 22.6, roofs = {tile:[], ridge:[]};
+    for (const s of [-1, 1]){ const cx = s * (X0 + X1) / 2, w = X1 - X0, by = (x, y, z, a, h, d, col) => tbox(deco, a, h, d, x, y, z, col);
+      by(s * (X0 + .1), (8.4 + YT) / 2, (Z0 + Z1) / 2, .3, YT - 8.4, Z1 - Z0 - .4, '#4b4641');
+      for (let f = 2; f <= 6; f++){ const y = 1 + f * 3.6;
+        by(cx, y + .02, (Z0 + ZM) / 2, w, .34, ZM - Z0, FAN.WHITE); by(cx, y + .62, Z0 + .16, w, 1.05, .3, FAN.WHITE); by(s * (X1 - .16), y + .62, (Z0 + ZM) / 2, .3, 1.05, ZM - Z0, FAN.WHITE);
+        if (f < 6){ by(cx, y + 1.5, Z0 + .16, w, .07, .08, '#5a2a22'); by(s * (X1 - .16), y + 1.5, (Z0 + ZM) / 2, .08, .07, ZM - Z0, '#5a2a22'); } }
+      /* the closed half behind the gallery, a window on every floor, up to the little roof */
+      by(cx, (8.4 + YT + 1.5) / 2, (ZM + Z1) / 2, w - .2, YT + 1.5 - 8.4, Z1 - ZM, FAN.FIN);
+      for (let f = 2; f < 6; f++){ const y = 1 + f * 3.6; by(s * (X1 - .06), y + 2.1, (ZM + Z1) / 2, .12, 2.2, 3, GL); by(s * (X1 - .02), y + 2.95, (ZM + Z1) / 2, .14, .5, 3, RED); by(s * X1, y + 2.1, (ZM + Z1) / 2, .14, 2.2, .16, RED); by(cx, y + 1.7, ZM - .04, 1.5, 2.6, .1, '#2b2a2a'); }
+      /* piers: the heavy one on the corner stands above the parapet, a slimmer one at each end */
+      by(s * (X1 - .55), (8.4 + YT + 1.9) / 2, Z0 + .55, 1.45, YT + 1.9 - 8.4, 1.45, FAN.FIN); by(s * (X1 - .55), YT + 2.05, Z0 + .55, 1.85, .34, 1.85, FAN.WHITE); by(s * (X1 - .1), (8.4 + YT + 1.2) / 2, ZM, .9, YT + 1.2 - 8.4, .9, FAN.FIN); by(s * (X1 - .1), (8.4 + YT + 1.5) / 2, Z1, .9, YT + 1.5 - 8.4, .9, FAN.FIN);
+      by(cx, YT + 1.55, (ZM + Z1) / 2, w + .5, .3, Z1 - ZM + .7, FAN.WHITE); roofParts(w * 2, Z1 - ZM, 2.6, .8, s * X0, YT + 1.7, (ZM + Z1) / 2, roofs);
+      if (k.wq) for (let f = 2; f < 6; f++) washQuad(k.wq, false, Z0 + 1.2, ZM - .6, 1 + f * 3.6 + 3.3, 1 + f * 3.6 + 1.2, s * (X0 + .3), WASH_WARM, .22, .6); }
+    k.parts.push(...roofMeshes({tile:roofs.tile, ridge:[]}, roofMat('#c4502a'), k.g)); }
+  /* ---- the arches go on round the corners along both sides, up to the arcade of the front ---- */
+  { const n = 14, ZA = F, ZB = 34.4, SPZ = (ZB - ZA) / n, X = 43.1, D0 = 1, wall = new THREE.Shape(); wall.moveTo(0, 0);
+    for (let i = 0; i < n; i++){ const c = (i + .5) * SPZ; wall.lineTo(c - R, 0); wall.lineTo(c - R, SP); wall.absarc(c, SP, R, Math.PI, 0, true); wall.lineTo(c + R, 0); wall.lineTo((i + 1) * SPZ, 0); } wall.lineTo(n * SPZ, T); wall.lineTo(0, T); wall.lineTo(0, 0);
+    for (const s of [-1, 1]){
+      /* the shape runs along z: turned so its x is +z, its depth goes inward */
+      push(new THREE.ExtrudeGeometry(wall, {depth:D0, bevelEnabled:false, curveSegments:8}).rotateY(-Math.PI / 2).translate(s > 0 ? X : -X + D0, 0, ZA), WALL);
+      for (let i = 0; i < n; i++){ const z = ZA + (i + .5) * SPZ; tbox(deco, .06, SP + R + .1, R * 2 + .1, s * (X - D0 + .03), (SP + R) / 2, z, DARK); for (const u of [-.8, 0, .8]) tbox(deco, .06, 3.4, .1, s * (X - D0 + .1), 1.7, z + u, RED); tbox(deco, .16, .75, .5, s * (X + .06), SP + R + .3, z, FAN.FIN);
+        if (k.wq && i % 2 === 0) washQuad(k.wq, false, z - R, z + R, SP + R - .3, .2, s * (X - D0 + .2), WASH_WARM, .22, .6); }
+      for (let i = 0; i <= n; i++){ const z = ZA + i * SPZ + (i ? 0 : .5); tbox(deco, .5, T - .5, 1.25, s * (X + .18), (T - .5) / 2 + .5, z, FAN.FIN); tbox(deco, .8, .6, 1.6, s * (X + .15), .3, z, '#a59f92'); }
+      tbox(deco, 1.9, .5, ZB - ZA + .9, s * (X - .6), T + .25, (ZA + ZB) / 2 - .2, FAN.WHITE); tbox(deco, 1.5, .28, ZB - ZA + .4, s * (X - .6), T - .2, (ZA + ZB) / 2 - .1, FAN.STONE);
+      k.solid(s * (X - .4), (ZA + ZB) / 2, .75, (ZB - ZA) / 2); } }
 }
 
 /* ---- the granite court behind A3: a level landing under the porch, then broad shallow steps that go down with the land; a dark strip on every edge. Follows the ground, so it can lie flat in black-hole mode ---- */
@@ -257,4 +286,87 @@ function rowWalks(){
     for (const o of [m, ...roofMeshes(roofs, roofMat('#bd5a2c'), scene)]){ o.userData.info = info; pickables.push(o); azFlatAs(o, (x, y) => y - H); }
     addLabel('连廊', l.c, 9, z, true);   /* labels are lifted onto the ground under them by azFollow */
   }
+}
+
+/* ---- the ground behind A1, A2, A4 and A5 (AZ.BACKS, js/09-azone.js), after the school's film and aerial views. Everything is laid out in the block's own frame: x along the back wall,
+   d = how far behind the middle of the block (the wall is at 28), y from the level top.
+   down (A4, A5): the land falls to the lake. A granite terrace runs out over the slope to a long low wall with slots under it, and a wide stair with dark lines goes down to the grass,
+   fanning out on one side. up (A1, A2; seen only at an angle in the school's pictures, so modelled on the other two): the land rises. The court is cut into it: low walls hold planted
+   beds either side and a flight of steps climbs with the ground to the path ---- */
+function blockBacks(){
+  const G1 = ['#bcb7ac', '#b3aea3', '#c2bdb3', '#aba79c'], WALL = '#cbc4b6', CAP = '#ddd7ca', DK = '#7d7a74', tint = (i, j) => G1[(hash2(i * 7 + 3, j * 5 + 1) * 4) | 0], c0 = colliders.length;
+  for (const b of AZ.backs()){
+    const P = [], FL = [], GR = [], g = b.g;   /* FL: the height of every vertex when the campus lies flat (black-hole mode) */
+    const push = (geo, col, f) => { if (geo.index) geo = geo.toNonIndexed(); const a = geo.attributes.position; for (let i = 0; i < a.count; i++) FL.push(f(a.getX(i), a.getY(i), -a.getZ(i))); P.push(geoTint(geo, col)); };
+    const keep = (x, y) => Math.max(-.3, y), box = (x0, x1, y0, y1, d0, d1, col, f) => push(new THREE.BoxGeometry(x1 - x0, y1 - y0, d1 - d0).translate((x0 + x1) / 2, (y0 + y1) / 2, -(d0 + d1) / 2), col, f || keep);
+    /* a quad from four corners [x, y, d], turned to face dir (+z: the building's side) */
+    const q = (A, B, C, D, col, dir, f) => { const v = [A, B, C, D].map(p => [p[0], p[1], -p[2]]), u = v[1].map((k, i) => k - v[0][i]), w = v[2].map((k, i) => k - v[0][i]), s = (u[1] * w[2] - u[2] * w[1]) * dir[0] + (u[2] * w[0] - u[0] * w[2]) * dir[1] + (u[0] * w[1] - u[1] * w[0]) * dir[2];
+      push(s >= 0 ? quadGeo(v[0], v[1], v[2], v[3], col) : quadGeo(v[3], v[2], v[1], v[0], col), col, f); };
+    const UP = [0, 1, 0], solid = (x0, x1, d0, d1) => { const [x, z] = b.to((x0 + x1) / 2, (d0 + d1) / 2); AZ.cols.push(addBox(x, z, Math.abs(x1 - x0) / 2, Math.abs(d1 - d0) / 2, b.wr)); };
+    const seg = (xa, da, xb, db, t) => { const [x, z] = b.to((xa + xb) / 2, (da + db) / 2), l = Math.hypot(xb - xa, db - da); AZ.cols.push(addBox(x, z, l / 2 + .1, t, b.wr + Math.atan2(db - da, xb - xa))); };
+    /* paving that lies on the ground (or level): cells of about 2.3 m */
+    const pave = (x0, x1, d0, d1, y, f) => { if (x1 - x0 < .1 || d1 - d0 < .1) return; const nx = Math.max(1, Math.round((x1 - x0) / 2.3)), nd = Math.max(1, Math.round((d1 - d0) / 2.3)); for (let i = 0; i < nx; i++) for (let j = 0; j < nd; j++){ const a = x0 + (x1 - x0) * i / nx, c = x0 + (x1 - x0) * (i + 1) / nx, e = d0 + (d1 - d0) * j / nd, h = d0 + (d1 - d0) * (j + 1) / nd; q([a, y(a, e), e], [c, y(c, e), e], [c, y(c, h), h], [a, y(a, h), h], tint(i, j + nx), UP, f); } };
+    const lawn = (x, d) => { const c = campusLand.userData.shade(...CF.A.to(...b.to(x, d))); return new THREE.Color(c[0], c[1], c[2]); };
+    if (b.down){
+      const {x0, x1, di, dw, d0, L, n, run, rise, sx, hw} = b, eL = d => b.edge(d, -1), eR = d => b.edge(d, 1), ramp = d => b.ramp(d), T = .1, onS = () => .06, lev = () => T, cl = eL(dw) - .5, cr = eR(dw) + .5;
+      /* the terrace: a strip of lawn stays along the building, with the hedge in it */
+      pave(-5, 5, 29.7, di, lev, keep); pave(x0, x1, di, d0, lev, keep); pave(x0, sx - hw, d0, dw, lev, keep); pave(sx + hw, x1, d0, dw, lev, keep);
+      for (const [a, c] of b.beds){ const e = Math.min(d0, dw) - 3.4; box(a - .15, c + .15, T - .05, T + .1, e - .15, e + 1.95, WALL); q([a, T + .12, e], [c, T + .12, e], [c, T + .12, e + 1.8], [a, T + .12, e + 1.8], '#5f8a3c', UP, keep); }
+      /* the wall along its edge: a parapet, a row of dark slots between short piers under it, a plinth down to the grass */
+      const wall = (xa, xb) => { const m = Math.max(1, Math.round((xb - xa) / 5.2)); for (let i = 0; i < m; i++){ const a = xa + (xb - xa) * i / m, c = xa + (xb - xa) * (i + 1) / m, gm = Math.min(g(a, dw + .4), g(c, dw + .4), g((a + c) / 2, dw + .4)), gx = Math.max(g(a, dw + .4), g(c, dw + .4)), slot = gx < -1.05;
+          box(a, c, slot ? -.4 : gm - .5, 1, dw, dw + .5, i % 2 ? WALL : '#c7c0b1');
+          if (slot){ box(a, c, -.95, -.4, dw, dw + .1, '#1d1f21'); box(a, c, gm - .5, -.95, dw, dw + .55, '#b6ae9f'); for (let k = 0; k < 2; k++){ const u = a + (c - a) * (k + .5) / 2; box(u - .2, u + .2, -.95, -.4, dw + .1, dw + .5, WALL); } } }
+        box(xa - .05, xb + .05, 1, 1.13, dw - .1, dw + .6, CAP); solid(xa, xb, dw, dw + .5); };
+      wall(x0, cl); wall(cr, x1);
+      /* round the two ends, back to where the ground is level */
+      for (const s of [-1, 1]){ const x = s < 0 ? x0 : x1; let d = dw; while (d > di + 1.3 && g(x + s * .5, d) < -.12) d -= .5; box(Math.min(x, x + s * .5), Math.max(x, x + s * .5), Math.min(g(x + s * .5, dw), 0) - .5, 1, d, dw + .5, WALL); box(Math.min(x, x + s * .5) - .1, Math.max(x, x + s * .5) + .1, 1, 1.13, d - .1, dw + .6, CAP); solid(Math.min(x, x + s * .5), Math.max(x, x + s * .5), d, dw + .5); }
+      /* the stair: pale treads, darker risers, dark lines running down it every three metres */
+      const m = Math.round(hw * 2 / 2.9), at = (d, u) => eL(d) + (eR(d) - eL(d)) * u, LN = .085 / hw;
+      for (let k = 0; k < n; k++){ const a = d0 + k * run, c = a + run, y = -(k + 1) * rise, yp = k ? y + rise : T, bands = []; for (let i = 0; i < m; i++){ bands.push([i / m, (i + 1) / m - (i < m - 1 ? LN : 0), 0]); if (i < m - 1) bands.push([(i + 1) / m - LN, (i + 1) / m, 1]); }
+        for (const [u, v, dark] of bands){ q([at(a, u), y, a], [at(a, v), y, a], [at(c, v), y, c], [at(c, u), y, c], dark ? '#8f8b84' : k % 2 ? '#d2cec5' : '#cecac0', UP, onS); q([at(a, u), y, a], [at(a, v), y, a], [at(a, v), yp, a], [at(a, u), yp, a], dark ? DK : '#aba69b', [0, 0, -1], onS); } }
+      const de = d0 + L; for (let i = 0; i < 8; i++) q([at(de, i / 8), -n * rise, de], [at(de, (i + 1) / 8), -n * rise, de], [at(de, (i + 1) / 8), g(at(de, (i + 1) / 8), de) - .5, de], [at(de, i / 8), g(at(de, i / 8), de) - .5, de], '#aba69b', [0, 0, -1], onS);
+      pave(eL(de), eR(de), de, de + 2.2, (x, d) => g(x, d) + .07, (x, y, d) => y - g(x, d));
+      /* its two side walls run on from the parapet and come down with it */
+      const N = 7; for (const s of [-1, 1]){ const E = s < 0 ? eL : eR, top = d => ramp(d) + 1 - .4 * Math.max(0, (d - d0) / L), end = d0 + L + .4, dd = i => d0 - .02 + (end - d0) * i / N;
+        for (let i = 0; i < N; i++){ const a = dd(i), c = dd(i + 1), ia = E(a), ic = E(c), oa = ia + s * .5, oc = ic + s * .5, ba = Math.min(g(oa, a), ramp(a)) - .5, bc = Math.min(g(oc, c), ramp(c)) - .5, f = (x, y, d) => Math.max(-.3, y - ramp(d));
+          q([ia, top(a), a], [oa, top(a), a], [oc, top(c), c], [ic, top(c), c], CAP, UP, f); q([ia, ba, a], [ia, top(a), a], [ic, top(c), c], [ic, bc, c], WALL, [-s, 0, 0], f); q([oa, ba, a], [oa, top(a), a], [oc, top(c), c], [oc, bc, c], '#bdb5a6', [s, 0, 0], f);
+          seg((ia + oa) / 2, a, (ic + oc) / 2, c, .25);
+          if (!i) q([ia, 0, a], [oa, 0, a], [oa, top(a), a], [ia, top(a), a], WALL, [0, 0, 1], f); if (i === N - 1) q([ic, bc, c], [oc, bc, c], [oc, top(c), c], [ic, top(c), c], WALL, [0, 0, -1], f); } }
+    } else {
+      const {sx, hw, ds, de, dr, sides} = b, on = (x, y, d) => y - g(x, d), low = (x, y, d) => Math.max(-.3, y - g(x, d)), hg = x => (x0, d) => g(x0, d) + x;
+      /* the court, the steps and the walk on to the path all lean with the land under them */
+      pave(-5, 5, 29.7, 32.2, hg(.1), on); pave(sx - hw, sx + hw, 32.2, ds, hg(.1), on);
+      const n = b.n, run = (de - ds) / n, m = Math.round(hw * 2 / 2.9);
+      for (let k = 0; k < n; k++){ const a = ds + k * run, c = a + run, y = x => b.step(k, x), yp = x => k ? b.step(k - 1, x) : g(x, a) - .1;
+        for (let i = 0; i < m; i++){ const u = sx - hw + hw * 2 * i / m, v = sx - hw + hw * 2 * (i + 1) / m, w = v - (i < m - 1 ? .16 : 0), T = (p, r, d0, d1, col) => q([p, y(p), d0], [r, y(r), d0], [r, y(r), d1], [p, y(p), d1], col, UP, on);
+          T(u, w, a + .2, c, tint(i, k)); if (w < v) T(w, v, a + .2, c, '#8f8b84'); T(u, v, a, a + .2, '#8a867f'); q([u, yp(u), a], [v, yp(v), a], [v, y(v), a], [u, y(u), a], '#a39e93', [0, 0, 1], on); } }
+      { const far = x => { let d = de; while (d < dr && !onRoad(...CF.A.to(...b.to(x, d)), -.05)) d += .1; return d; }, c = Math.round(hw * 2 / 1.2);   /* the walk stops at the edge of the path, whatever angle that runs at */
+        for (let i = 0; i < c; i++){ const u = sx - hw + hw * 2 * i / c, v = sx - hw + hw * 2 * (i + 1) / c, eu = far(u), ev = far(v), h = hg(.09), y = x => b.step(n - 1, x); const at = (x, e, t) => [x, Math.max(h(x, de + (e - de) * t), y(x) + (h(x, e) - y(x)) * t), de + (e - de) * t]; if (eu + ev > de * 2 + .1) for (let j = 0; j < 4; j++) q(at(u, eu, j / 4), at(v, ev, j / 4), at(v, ev, (j + 1) / 4), at(u, eu, (j + 1) / 4), tint(i >> 1, 3), UP, on); } }
+      /* the walls that hold the bank back, the planted beds behind them, and the kerbs beside the steps */
+      for (const w of sides){ const s = Math.sign(w.xb - w.xa), nseg = Math.max(2, Math.round(Math.abs(w.xb - w.xa) / 4.2)), x = i => w.xa + (w.xb - w.xa) * i / nseg, lo = (a, c) => [Math.min(a, c), Math.max(a, c)];
+        for (let i = 0; i < nseg; i++){ const a = x(i), c = x(i + 1), ta = w.top(a), tc = w.top(c), D = w.d, bt = Math.min(g(a, D), g(c, D)) - .4;
+          q([a, bt, D], [c, bt, D], [c, tc, D], [a, ta, D], i % 2 ? WALL : '#c7c0b1', [0, 0, 1], keep); q([a, ta + .12, D - .08], [c, tc + .12, D - .08], [c, tc + .12, D + .5], [a, ta + .12, D + .5], CAP, UP, keep); q([a, ta, D - .08], [c, tc, D - .08], [c, tc + .12, D - .08], [a, ta + .12, D - .08], CAP, [0, 0, 1], keep); q([a, ta - .4, D + .5], [c, tc - .4, D + .5], [c, tc + .12, D + .5], [a, ta + .12, D + .5], WALL, [0, 0, -1], keep);
+          for (let j = 0; j < 3; j++){ const p = D + .5 + (w.w - .5) * j / 3, r = D + .5 + (w.w - .5) * (j + 1) / 3, col = lawn((a + c) / 2, w.d + w.w + 1).multiplyScalar(j ? .97 : .9); { const v = [[a, w.bed(a, p), -p], [c, w.bed(c, p), -p], [c, w.bed(c, r), -r], [a, w.bed(a, r), -r]]; GR.push(c > a ? quadGeo(v[0], v[1], v[2], v[3], col) : quadGeo(v[3], v[2], v[1], v[0], col)); } }
+          seg(a, D + .25, c, D + .25, .27); }
+        /* the outer end, turned back into the bank; the kerb beside the steps */
+        for (const [X, k] of [[w.xb, s], [w.xa, -s]]) for (let j = 0; j < 4; j++){ const E = w.w + .2, a = w.d - .08 + E * j / 4, c = w.d - .08 + E * (j + 1) / 4, h = d => Math.max(w.bed(X, Math.max(w.d + .5, d)) + .14, g(X, d) + .3) - .02, [i0, i1] = lo(X, X + k * .5), bt = Math.min(g(X, a), g(X + k * .5, a)) - .4;
+          q([i0, h(a), a], [i1, h(a), a], [i1, h(c), c], [i0, h(c), c], CAP, UP, low); for (const [e, t] of [[i0, -1], [i1, 1]]) q([e, bt, a], [e, h(a), a], [e, h(c), c], [e, bt, c], WALL, [t, 0, 0], low);
+          if (!j) q([i0, bt, a], [i1, bt, a], [i1, h(a), a], [i0, h(a), a], WALL, [0, 0, 1], low); if (j === 3) q([i0, bt, c], [i1, bt, c], [i1, h(c), c], [i0, h(c), c], WALL, [0, 0, -1], low); }
+        /* a pier where the kerb meets the top of the steps */
+        { const X = w.xa - s * .25, D = de - .8, y = g(X, D); box(X - .5, X + .5, y - .5, y + 1.25, D - .5, D + .5, WALL, on); box(X - .62, X + .62, y + 1.25, y + 1.42, D - .62, D + .62, CAP, on); solid(X - .5, X + .5, D - .5, D + .5); }
+        for (const [X, k] of [[w.xb, s], [w.xa, -s]]) seg(X + k * .25, w.d, X + k * .25, w.d + w.w, .25); }
+    }
+    const geo = geoMerge(P).rotateY(b.wr).translate(b.x, AZ.H, b.z), me = new THREE.Mesh(geo, decoMat); me.castShadow = me.receiveShadow = true; scene.add(me);
+    let i = 0; azFlatAs(me, () => FL[i++]);
+    if (GR.length){ const gm = new THREE.Mesh(geoMerge(GR).rotateY(b.wr).translate(b.x, AZ.H, b.z), AZ.grassMat); gm.receiveShadow = true; scene.add(gm); AZ.meshes.push(gm); }   /* the grass of the beds */
+  }
+  AZ.backCols = colliders.slice(c0); for (const c of AZ.backCols) c.dead = true;   /* not solid until the shrubs are planted (blockBacksLate): the planting would come out different */
+}
+/* feet and wheels stand on the terraces, stairs and beds (called from js/42-gate.js, after azBuild) */
+function blockBacksLate(){
+  for (const c of AZ.backCols) c.dead = AZ.flat;
+  const L = AZ.backs().map(b => { const [x, z] = CF.A.to(b.x, b.z); return {b, x, z}; }), base = terrainY;
+  terrainY = function(x, z){ const y = base(x, z); if (AZ.flat || TG.flat) return y;   /* TG.flat: set a moment earlier, when the shrubs are put down on the flat ground */
+    for (const {b, x:X, z:Z} of L) if (Math.abs(x - X) < 62 && Math.abs(z - Z) < 62){ const p = CF.A.from(x, z), h = b.over(p[0], p[1]); if (h != null) return Math.max(y, h + AZ.H + AZ_BASE); }
+    return y; };
 }
