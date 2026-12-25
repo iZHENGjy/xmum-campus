@@ -597,6 +597,25 @@ XI18N.add({
 '全校都能吞了，冲':'You can swallow the whole campus. Go',
 'WASD 移动 · 拖动鼠标转视角 · 捡发光道具 · 比你大的黑洞会吞掉你':'WASD move · drag to look · grab glowing power-ups · bigger holes will eat you',
 
+/* ---------- the giant Naiwa (js/72-giant.js) ---------- */
+'巨型奶娃':'Giant Naiwa', '变大':'Giant', '变大！！':'GOING GIANT!!', '一边塌了！':'One side is down!', '屋顶掉了！':'The roof came off!', '{0} 没了！':'{0} is gone!', '连着倒了 {0} 栋！':'{0} in a row!', '太大了，塞不进':'Too big to fit',
+'先下车再变大':'Get out of the car first', '到室外再变大':'Go outside first', '先把手上的挑战做完':'Finish your challenge first', '先听对方把话说完':'Let them finish talking first', '站稳了再变大':'Stand still first', '楼还在长回来，等几秒':'The buildings are still growing back. Wait a few seconds',
+'学校自己长回来了':'The campus grew back by itself', '同学们当没看见，继续上课':'Everyone pretends nothing happened. Class goes on', '这栋楼还在长回来':'This building is still growing back', '楼在长回来…':'Growing back…',
+'走到楼边，点「坐下」跳上去':'Walk up to a building and tap "Sit" to jump on it', 'WASD 走 · Shift 跑 · 空格 跳起来坐下':'WASD walk · Shift run · Space jump and sit',
+'🦶 巨型奶娃：变大一次拆掉的总额。只是玩笑，不扣钱也不发钱':'🦶 Giant Naiwa: the total damage of one go. Just a joke, no money is taken or given', '还没人变大过。奶娃模式里按 B 试试':'Nobody has gone giant yet. Press B in Naiwa mode to try',
+'重建总指挥':'Head of Rebuilding', '教务处重点关注对象':'On the Registrar\'s Watch List', '校园规划师':'Campus Planner', '拆迁队长':'Demolition Captain', '拆迁实习生':'Demolition Intern', '路过的奶娃':'Naiwa Passing Through',
+'坐下':'Sit', '知道了':'Got it', '个人新纪录':'New personal record', '现在不行':'Not right now', '一栋都没拆':'No buildings down', '拆了 {0} 栋':'{0} down', '拆了 {0} 栋，最多连着倒 {1} 栋':'{0} down, best chain {1}', '个人纪录 {0}':'Your record: {0}', '还没有个人纪录':'No record yet', '最贵':'Priciest', '最离谱':'Silliest',
+'开玩笑的，不扣你的钱，也不发钱。':'Just a joke. No money is taken or given.', '另外 {0} 栋楼':'{0} more buildings', '踩歪的楼 × {0}':'Buildings knocked crooked × {0}', '亭子、连廊 × {0}':'Pavilions and walkways × {0}',
+'投影仪 × 64（本来就连不上）':'Projectors × 64 (never connected anyway)', '还没开始的茶歇 × 1':'Tea break that never started × 1', '跑了三个月的实验数据（没备份）':'Three months of lab data (no backup)', '晾在阳台上的衣服 × 1,204':'Laundry on the balconies × 1,204',
+'食堂今天的鸡腿 × 860':'Today\'s canteen drumsticks × 860', '没写完的作业 × 312':'Unfinished homework × 312', '打到一半的奶茶 × 240':'Half-made bubble teas × 240', '社团借走没还的桌子 × 77':'Tables clubs never gave back × 77',
+'三角钢琴 × 1（刚调好音）':'Grand piano × 1 (just tuned)', '升降杆 × 1（本来就是开着的）':'Barrier arm × 1 (it was open anyway)', '天鹅的精神损失费':'Damages for the upset swans',
+'校方回复：学校今天改上网课。':'The university says: classes are online today.', '校方回复：施工队说他们想认你当师傅。':'The university says: the builders want to be your apprentices.', '校方回复：楼没了，但签到还是要签的。':'The university says: the building is gone, but you still have to sign in.',
+'校方回复：下次变大请提前三个工作日填表。':'The university says: next time, fill in the form three working days ahead.', '校方回复：谢谢你什么都没碰。':'The university says: thank you for not touching anything.',
+'国际学术交流中心第一段':'Exchange Centre, part 1', '国际学术交流中心第二段':'Exchange Centre, part 2', '国际学术交流中心第三段':'Exchange Centre, part 3', '国际学术交流中心第四段':'Exchange Centre, part 4', '研究生中心 {0} 号楼':'Postgraduate Centre {0}',
+/* the bill rows are also in the block of js/89-giant-intro.js, with the same words */
+'图书馆的书（全部逾期）':'Library books (all overdue)', '窗户 × {0}':'Windows × {0}', '树 × {0}':'Trees × {0}', '路灯、长椅 × {0}':'Lamps and benches × {0}', '停着的车 × {0}':'Parked cars × {0}', '被吓跑的同学 × {0}（奶茶赔礼）':'Students scared off × {0} (bubble tea to say sorry)', '{0} × 1':'{0} × 1',
+'校方回复：系统显示这栋楼「维护中」，明天早八照常上课。':'The university says: the building shows as "under maintenance". 8 a.m. class goes ahead as usual.',
+
 /* ---------- B1 arcade (91-arcade) ---------- */
 '社团人':'Club Regular', '第一次走进 B1 游戏厅':'Enter the B1 arcade', '全勤玩家':'Perfect Attendance', '游戏厅里每个小游戏都玩过一局':'Play every arcade game once',
 '街机高手':'Arcade Ace', '任意小游戏拿到金牌':'Win gold in any mini-game',
