@@ -180,10 +180,11 @@ function grFence(){
   const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#1d2023';
   for (let k = 0; k < 16; k++) g.fillRect(k * 16 + 5, 6, 3.4, 122); g.fillRect(0, 14, 256, 5); g.fillRect(0, 104, 256, 5); g.fillRect(0, 0, 11, 128); g.fillStyle = '#c9982e'; for (let k = 0; k < 16; k++) g.fillRect(k * 16 + 5, 2, 3.4, 5);
   const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.anisotropy = ANISO; const pos = [], uv = [], H = 2.3; let u = 0;
-  for (const [a, b] of CAMPUS_EDGE){ const L = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / L, tz = (b[1] - a[1]) / L, mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, o = inPoly(mx - tz * 3, mz + tx * 3, CG.edge) ? -.95 : .95, n = Math.max(1, Math.round(L / 4)); if (L < 2.5) continue;
+  for (const [a, b] of CAMPUS_EDGE.filter(e => !e.fence)){ const L = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / L, tz = (b[1] - a[1]) / L, mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, o = inPoly(mx - tz * 3, mz + tx * 3, CG.edge) ? -.95 : .95, n = Math.max(1, Math.round(L / 4)); if (L < 2.5) continue;
     for (let k = 0; k < n; k++){ const P = s => { const x = a[0] + tx * s - tz * o, z = a[1] + tz * s + tx * o; return [x, groundRaw(x, z), z]; }, p = P(L * k / n), q = P(L * (k + 1) / n), u1 = u + L / n / 2.56; pos.push(p[0], p[1] - .05, p[2], q[0], q[1] - .05, q[2], q[0], q[1] + H, q[2], p[0], p[1] - .05, p[2], q[0], q[1] + H, q[2], p[0], p[1] + H, p[2]); uv.push(u, 0, u1, 0, u1, 1, u, 0, u1, 1, u, 1); u = u1; } }
   const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ge.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); ge.computeVertexNormals();
-  const m = new THREE.Mesh(ge, new THREE.MeshStandardMaterial({map:t, transparent:true, depthWrite:false, side:THREE.DoubleSide, roughness:.7, metalness:.2})); m.renderOrder = 6; scene.add(m); AZ.meshes.push(m);
+  GR.railMat = new THREE.MeshStandardMaterial({map:t, transparent:true, depthWrite:false, side:THREE.DoubleSide, roughness:.7, metalness:.2});
+  const m = new THREE.Mesh(ge, GR.railMat); m.renderOrder = 6; scene.add(m); AZ.meshes.push(m);
 }
 
 /* ---------- planting ---------- */

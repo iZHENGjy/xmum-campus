@@ -23,6 +23,7 @@ function spawnPart(kind, x, y, z, size, o){
   p.life = 0; p.max = o.life || 1.2; p.op = o.op != null ? o.op : .85; p.s.visible = true;
 }
 function updateParts(dt){
+  FENCE.tick(dt);   /* the broken fence's own pieces (js/13-fence.js) */
   for (const p of parts){
     if (!p.s.visible) continue;
     p.life += dt; const k = p.life / p.max;

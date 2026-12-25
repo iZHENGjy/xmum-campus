@@ -29,7 +29,7 @@
   function cost(i){   /* 0 = not looked at yet, 255 = blocked, else tenths */
     if (cell[i]) return cell[i];
     const x = cx(i), z = cz(i);
-    if (wall[i] === 2 || wet[i] || GR.hit(x, z, 2) || outOfMap(x, z, 2)) return cell[i] = 255;
+    if (wall[i] === 2 || wet[i] || GR.hit(x, z, 2) || outOfMap(x, z, 2) || FENCE.at(x, z, 2, true)) return cell[i] = 255;   /* the fence counts as whole here: routes keep to the gates */
     const tight = wall[i] || GR.hit(x, z, 4.5);   /* an arcade or a gap barely wider than the car: only when there is no other way */
     if (onRoad[i]) return cell[i] = tight ? 16 : 10;
     return cell[i] = tight ? 90 : 19;
