@@ -135,7 +135,8 @@
       for (const [x, z, i] of two) put(p, i, 'idle', SX + x, SZ + z, PI + (r() - .5) * .7, {y:PY, bag:i !== 1 ? 1 : 0}); for (const [x, z, i] of one) put(p, i, 'idle', SX + x, SZ - z, (r() - .5) * .7, {y:PY, bag:i !== 5 ? 1 : 0});
       for (const [x, s, i] of [[-24.7, 1, 1], [-36.7, -1, 3], [35.6, 1, 4]].slice(0, few ? 1 : 3)) put(p, i, 'sit', SX + x, SZ + s * 7.95 + .9, 0, {y:PY - .02});
       const ma = crowdMat(), mp = crowdMat(DIMP), part = (l, mat) => () => { const c = H.people(S.gr, l, {gx:CX, gz:CZ, mat}); c.update(0, 0); S.crowd.push(c); };
-      a.sort((u, v) => u.i - v.i || (u.how < v.how ? -1 : 1)); const l = []; for (let i = 0; i < a.length; i += 4) l.push(part(a.slice(i, i + 4), ma)); l.push(part(p, mp)); queue.unshift(...l); },   /* four people a frame */
+      const kinds = l => { const m = new Map(); for (const q of l){ const k = q.i + q.how; if (!m.has(k)) m.set(k, []); m.get(k).push(q); } return [...m.values()]; };
+      queue.unshift(...kinds(a).map(l => part(l, ma)), ...kinds(p).map(l => part(l, mp))); },   /* one kind of figure a frame: baking its shape takes a moment on a phone */
     function show(){ S.hid = S.gr.children.slice(); for (const m of S.hid) m.visible = false; S.gr.visible = true; },
     function atlas(){ renderer.initTexture(S.A.tex); },
     function reveal(){ for (const m of S.hid.splice(0, S.shown++ < 24 ? 1 : 6)) m.visible = true; if (S.hid.length) queue.unshift(reveal); },   /* a few meshes a frame: each one compiles its shader and uploads its texture the first time it is drawn */
