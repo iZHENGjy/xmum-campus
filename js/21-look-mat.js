@@ -17,7 +17,8 @@
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++){ const k = ((i - j) % 4 + 4) % 4; if (k === 0) one(i * s, j * s, s * 2, s); else if (k === 3) one(i * s, j * s, s, s * 2); }
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = ANISO; return t;
   })();
-  gfxDetail(ringRoadMat, brick, 1 / 1.6, 1 / 23, 1.02); gfxDefine(ringRoadMat, 'XQ_DETAIL', XQ.cfg.detail);
+  gfxDetail(ringRoadMat, brick, 1 / 1.6, 1 / 23, 1.02); for (const m of [pathMat, brickRoad, GR.bayMat, GR.walkMat]) gfxDetail(m, brick, 1 / 1.6, 1 / 23, 1.02);
+  for (const m of [ringRoadMat, pathMat, brickRoad, GR.bayMat, GR.walkMat]) if (m) gfxDefine(m, 'XQ_DETAIL', XQ.cfg.detail);
 
   /* ---------- the lake ---------- */
   /* which way little waves lean: the slope of a tiling noise, so far away (small mips) it goes flat by itself */

@@ -31,8 +31,12 @@ const OUT_PADS = [
    untouched land, so every tree on the map stays exactly where it was; js/92-stuntpark.js clears the few standing in the park. */
 const PARK_PAD = {id:'park', x0:-1002, x1:-798, z0:-470, z1:262, fall:45};
 const OUT_ROADS = [
-  {id:'artN', kind:'main', w:8, line:[[-1400, 270], [1160, 270]]},
-  {id:'artS', kind:'main', w:8, line:[[-1400, 289], [1160, 289]]},
+  {id:'artN', kind:'main', w:8, line:[[-1400, 270], [540, 270], [551.5, 270.6]]},
+  {id:'artS', kind:'main', w:8, line:[[-1400, 289], [547.5, 289]]},
+  /* the south-east roundabout (OpenStreetMap 544542209, real size): Jalan Sunsuria from the west and the east, Persiaran Sunsuria from the north */
+  {id:'rbt', kind:'main', w:9, ring:true, line:RBT.ring},
+  {id:'artNE', kind:'main', w:8, line:[[610.5, 270.6], [622, 270], [1160, 270]]},
+  {id:'artSE', kind:'main', w:8, line:[[614.5, 289], [1160, 289]]},
   {id:'gate', kind:'gate', w:10, line:[[GX, 272], [GX, 307]]},   /* from Jalan Sunsuria across the median to Bell Avenue: the gate itself is closed, with the name stone in front */
   {id:'gateW', kind:'lane', w:GATE_FRONT.lw, line:[CF.GATE.to(GXO - GATE_FRONT.lane, 244), CF.GATE.to(GXO - GATE_FRONT.lane, 266), [GX - GATE_FRONT.lane + 1.2, 270]]},   /* the two lanes beside the gate: in (west) and out (east) */
   {id:'gateE', kind:'lane', w:GATE_FRONT.lw, line:[CF.GATE.to(GXO + GATE_FRONT.lane, 244), CF.GATE.to(GXO + GATE_FRONT.lane, 266), [GX + GATE_FRONT.lane + 1.2, 270]]},

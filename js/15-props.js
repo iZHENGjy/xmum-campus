@@ -36,7 +36,7 @@ function bLocal(px, py, rot, lx, lz){ const [x, z] = planXZ(px, py), r = -rot * 
 /* nearest asphalt road segment (named campusRoadAt: js/13-outskirts.js has its own global roadAt(r, s), which a second declaration here used to overwrite) */
 function campusRoadAt(x, z){
   let best = null, bd = 1e9;
-  for (const r of ROADS_W){ if (r.m !== asphalt) continue; for (let i = 0; i < r.p.length - 1; i++){ const d = segDist(x, z, r.p[i], r.p[i + 1]); if (d < bd){ bd = d; best = {a:r.p[i], b:r.p[i + 1], w:r.w}; } } }
+  for (const r of ROADS_W){ if (!isDrive(r.m)) continue; for (let i = 0; i < r.p.length - 1; i++){ const d = segDist(x, z, r.p[i], r.p[i + 1]); if (d < bd){ bd = d; best = {a:r.p[i], b:r.p[i + 1], w:r.w}; } } }
   return best;
 }
 /* push a vertex-coloured, placed box/geometry into the static prop mesh */
@@ -84,7 +84,7 @@ const rot2 = (lx, lz, ry) => [lx * Math.cos(ry) + lz * Math.sin(ry), -lx * Math.
   };
   /* where a real footpath crosses a campus road */
   const done = [], cross = (a, b, c, d) => { const rx = b[0] - a[0], rz = b[1] - a[1], sx = d[0] - c[0], sz = d[1] - c[1], q = rx * sz - rz * sx; if (Math.abs(q) < 1e-6) return null; const t = ((c[0] - a[0]) * sz - (c[1] - a[1]) * sx) / q, u = ((c[0] - a[0]) * rz - (c[1] - a[1]) * rx) / q; return t < -.02 || t > 1.02 || u < -.02 || u > 1.02 ? null : [a[0] + rx * t, a[1] + rz * t]; };
-  for (const w of ROADS_W) if (w.kind === 'path') for (const r of ROADS_W) if (r.kind === 'road') for (let i = 1; i < w.p.length; i++) for (let j = 1; j < r.p.length; j++){
+  for (const w of ROADS_W) if (w.kind === 'path') for (const r of ROADS_W) if (r.kind === 'road' && r.m === asphalt && !GR.LOT.has(r.id)) for (let i = 1; i < w.p.length; i++) for (let j = 1; j < r.p.length; j++){
     const p = cross(w.p[i - 1], w.p[i], r.p[j - 1], r.p[j]); if (!p || done.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 25)) continue; done.push(p); zebra(...p); }
   const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(.55, 3.4).rotateX(-Math.PI / 2), flatMat('#f4f1ea', 9), spots.length), E = new THREE.Euler();
   spots.forEach(([x, z, h], i) => { const s = Math.sin(h) * 1.7, c = Math.cos(h) * 1.7, a = groundRaw(x - s, z - c), b = groundRaw(x + s, z + c); _cm.compose(_cp.set(x, (a + b) / 2 + .065, z), _cq.setFromEuler(E.set(-Math.atan((b - a) / 3.4), h, 0, 'YXZ')), _cs.set(1, 1, 1)); im.setMatrixAt(i, _cm); });
@@ -121,7 +121,7 @@ const streetSpots = [];
 /* ---------- clear trees and lamps that were scattered onto a campus road, into the Music Island's base, onto the stadium track,
    or where the east gate, the B1 canopy columns and the sports posts now stand (those collide only from lateColsSwap() on) ---------- */
 (function(){
-  const asphaltSegs = []; for (const r of ROADS_W) if (r.m === asphalt) for (let i = 0; i < r.p.length - 1; i++) asphaltSegs.push([r.p[i], r.p[i + 1], r.w / 2, Math.hypot(r.p[i + 1][0] - r.p[i][0], r.p[i + 1][1] - r.p[i][1]) + r.w]);
+  const asphaltSegs = []; for (const r of ROADS_W) if (isDrive(r.m)) for (let i = 0; i < r.p.length - 1; i++) asphaltSegs.push([r.p[i], r.p[i + 1], r.w / 2, Math.hypot(r.p[i + 1][0] - r.p[i][0], r.p[i + 1][1] - r.p[i][1]) + r.w]);
   const ix = LK.IS.x, iz = LK.IS.z;
   const trackIn = (x, z, pad) => { [x, z] = CF.FIELD.from(x, z); x += FIELD.x - CF.FIELD.ox; z += FIELD.z - CF.FIELD.oz; const dz = Math.max(0, Math.abs(z - FIELD.z) - FIELD.a), dx = x - FIELD.x, r = Math.hypot(dx, dz); return r < FIELD.R + pad && r > FIELD.R - FIELD.lanes * FIELD.lw - pad; };
   const solids = LATE_SOLIDS.concat(EGATE.solids.map(([x, z, r]) => [x, z, r + .8]));

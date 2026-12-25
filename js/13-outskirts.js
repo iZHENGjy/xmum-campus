@@ -703,7 +703,7 @@ const outPostGeo = geoMerge([new THREE.CylinderGeometry(.09, .14, 5.6, 5, 1, tru
 const outBulbGeo = new THREE.BoxGeometry(.28, .05, .6).translate(0, 5.37, 1.5);
 (function(){
   const spots = [], step = TOUCH ? 56 : 42;
-  for (let x = MAP.x0 + 30; x < MAP.x1 - 20; x += step){ if (Math.abs(x - GX) < 16 || [264, 299, KIP_X0].some(v => Math.abs(x - v) < 10)) continue; const sd = Math.round(x / step) % 2 ? 1 : -1; spots.push(outSpot(x, 279.5, sd > 0 ? 0 : Math.PI, 1)); }
+  for (let x = MAP.x0 + 30; x < MAP.x1 - 20; x += step){ if (Math.abs(x - GX) < 16 || Math.abs(x - RBT.x) < RBT.R + 8 || [264, 299, KIP_X0].some(v => Math.abs(x - v) < 10)) continue; const sd = Math.round(x / step) % 2 ? 1 : -1; spots.push(outSpot(x, 279.5, sd > 0 ? 0 : Math.PI, 1)); }
   for (let x = 150; x < 420; x += 30){ spots.push(outSpot(x, BELL.zF - 3.6, 0, .9)); spots.push(outSpot(x + 15, BELL.zB + 3.6, Math.PI, .9)); }
   for (let s = 40; s < ROAD.kip.L - 20; s += step){ const [x, z, tx, tz] = outRoadAt(ROAD.kip, s), o = -(ROAD.kip.w / 2 + 1.8); spots.push(outSpot(x - tz * o, z + tx * o, Math.atan2(-tz, tx), 1)); }
   /* KIP: on the middle lines of the double rows of bays, along the back lane, and in KIP Sentral; then 麦当当 (by its bays and at the corners of the drive-thru) */
@@ -714,7 +714,7 @@ const outBulbGeo = new THREE.BoxGeometry(.28, .05, .6).translate(0, 5.37, 1.5);
 /* coconut palms in the Jalan Sunsuria median, from the KIP turn-off to Bell Suites (gaps at the gate and the Bell driveways) */
 (function(){
   const spots = [], rr = mkRng(4410);
-  for (let x = -40; x < 560; x += 19) if (Math.abs(x - GX) > 20 && Math.abs(x - 264) > 9 && Math.abs(x - 299) > 9) spots.push(outSpot(x + (rr() - .5) * 3, 279.5 + (rr() - .5) * 2, rr() * 6.28, .9 + rr() * .3));
+  for (let x = -40; x < 542; x += 19) if (Math.abs(x - GX) > 20 && Math.abs(x - 264) > 9 && Math.abs(x - 299) > 9) spots.push(outSpot(x + (rr() - .5) * 3, 279.5 + (rr() - .5) * 2, rr() * 6.28, .9 + rr() * .3));
   const parts = [[trunkGeo, M('#ffffff', {vertexColors:true, roughness:.95})], [crownGeo, M('#ffffff', {side:THREE.DoubleSide, roughness:.8, vertexColors:true})]];
   outSet('tree', spots, parts, true);
   /* and round the KIP car park, on the verges outside the bays (they were bare asphalt pads in the grass): one more set, culled with the view */
@@ -723,6 +723,7 @@ const outBulbGeo = new THREE.BoxGeometry(.28, .05, .6).translate(0, 5.37, 1.5);
   for (let z = 880; z < 1022; z += 15) lot.push(outSpot(-794.2, z + (rr() - .5) * 2, rr() * 6.28, .85 + rr() * .3));
   outSet('tree', TOUCH ? lot.filter((_, i) => i % 2) : lot, parts, true);   /* half as many on phones */
 })();
+grIsland();   /* the south-east roundabout (js/09-grounds.js) */
 /* hill trees: low-poly jungle trees everywhere, an oil-palm estate on the slopes east of Bell Avenue; one instanced mesh per kind per 1/36 of the map,
    culled by the camera frustum, the shadow frustum and (in the main loop) by distance */
 const jungleGeo = (() => {
@@ -885,14 +886,26 @@ function updatePeds(dt){
   for (const k in P) P[k].instanceMatrix.needsUpdate = true;
 }
 
+/* black-hole mode: the campus is laid flat, so the land round it must come down to meet it (it carries on at the height of the border otherwise: a step at the edge, trees standing in the air).
+   TG.hills / TG.low: the height grid as built, and one that eases to 0 over the last 130 m before the campus; the verges of the outside roads stay as they are */
+function outFlat(flat){
+  if (!TG.low){ const {nx, nz, C, x0, z0} = TG, L = TG.low = (TG.hills = TG.Y).slice(); OUT.mesh = []; OUT.sets = [];
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++){ const k = j * nx + i, x = x0 + i * C, z = z0 + j * C; if (inCampus(x, z)) L[k] = -.06; else if (L[k] > 0){ const d = Math.max(CG.x0 - x, x - CG.x1, CG.z0 - z, z - CG.z1, 0); if (d < 130) L[k] = (L[k] + .06) * (1 - (1 - smooth01(12, 130, d)) * (1 - (TG.RD[k] < 1e8 ? TG.RW[k] : 0))) - .06; } }
+    for (const m of TG.meshes){ if (m === TG.campusMesh) continue; const attr = m.geometry.attributes.position, lift = attr.array.slice(), low = lift.slice(); let ch = false; for (let i = 0; i < low.length; i += 3){ const k = Math.round((low[i + 2] - z0) / C) * nx + Math.round((low[i] - x0) / C), y = low[i + 1] + L[k] - TG.hills[k]; if (y !== low[i + 1]){ low[i + 1] = y; ch = true; } } if (ch) OUT.mesh.push([attr, lift, low]); }
+    const at = (Y, x, z) => { TG.Y = Y; return terrainY(x, z); }; for (const set of OUT_SETS) set.spots.forEach((o, i) => { const d = at(L, o.x, o.z) - at(TG.hills, o.x, o.z); if (d < -.02) OUT.sets.push([set, i, o, o.y || 0, (o.y || 0) + d]); }); }
+  TG.Y = flat ? TG.low : TG.hills;
+  for (const [attr, lift, low] of OUT.mesh){ attr.array.set(flat ? low : lift); attr.needsUpdate = true; }
+  for (const [set, i, o, y, low] of OUT.sets){ o.y = flat ? low : y; setKnock(set, i, !!o.down, 0, o.down ? 1 : 0); }
+}
+
 /* ---------- per frame (called from the main loop) ---------- */
 function updateOutskirts(dt, T){
   if (!OUT.ready) outInit();
   /* black-hole mode plays on a flat campus: hide the forest hills and stand their trees back on the ground; outside props get stood up again */
   const flat = mode === 'hole';
   if (flat !== TG.flat){
-    TG.flat = flat; if (TG.campusMesh) TG.campusMesh.visible = !flat;
-    for (const [set, i, o] of OUT.lift){ o.y = flat ? 0 : o.ty; if (!o.hidden && !o.down) setKnock(set, i, false, 0, 0); }
+    TG.flat = flat; outFlat(flat); if (TG.campusMesh) TG.campusMesh.visible = !flat;
+    for (const [set, i, o] of OUT.lift){ o.y = flat ? terrainY(o.x, o.z) : o.ty; if (!o.hidden && !o.down) setKnock(set, i, false, 0, 0); }
     for (const set of OUT_SETS) set.spots.forEach((o, i) => { if (o.down){ o.down = false; setKnock(set, i, false, 0, 0); } });
   }
   townMat.emissiveIntensity = Math.max(cur.win, wx.rain * .6);

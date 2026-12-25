@@ -2,9 +2,9 @@
    照学校官网 360° 全景（D 区航拍、D6 正面）和 OpenStreetMap 轮廓建。
    宿舍：四条长短不一的翼从中间的灰色平顶核心筒伸出去；下面五层是白框红砖，最上两层白墙；每条翼一个橙红四坡顶，屋脊上开一道灰色天井，檐下每间房一小块瓦檐。
    D6：两层高的白色圆柱托着二楼的弧形露台，露台和小圆顶边上垂着绿植，上面压一块横着的灰色大平顶，后面是两座红砖塔夹着玻璃中庭。
-   游戏里楼的间距比真实的小，宿舍的平面统一按 DZ.K 倍；为了让开小路和送餐点，D3、D4、D5 各有一条翼另外收窄或收短（见 DZ_BLOCKS 里的 was）。 */
+   平面是真实尺寸（每条翼都照轮廓量）。D4、D2、D3 的门开在真实步道通到的那个凹角，D5、D1 的门是推测的。 */
 'use strict';
-const DZ = {K:.8, FH:3, N:7, Y0:.3, WHITE:'#f1f0ec', WHITE2:'#dddbd4', BRICK:'#ad4a34', ROOF:'#d65f33', FLAT:'#77756f', FLAT2:'#8b8982', DARK:'#2a3036', LEAF:['#5c8a34', '#6a9a3c', '#4e7a2e', '#77a646']};
+const DZ = {K:1, FH:3, N:7, Y0:.3, WHITE:'#f1f0ec', WHITE2:'#dddbd4', BRICK:'#ad4a34', ROOF:'#d65f33', FLAT:'#77756f', FLAT2:'#8b8982', DARK:'#2a3036', LEAF:['#5c8a34', '#6a9a3c', '#4e7a2e', '#77a646']};
 /* one texture for a whole dorm wall, seven floors high. Columns (of 512): 0–192 four bays of rooms, 192–304 a gable with one window strip, 304–448 the wide gable of the longest wing, 448–512 the stair glazing */
 const DZ_U = {room:[0, 192], endA:[192, 304], endB:[304, 448], core:[448, 512]};
 const dzMat = (() => {
@@ -41,7 +41,7 @@ const dzMat = (() => {
   const m = new THREE.MeshStandardMaterial({map:mk(a), emissiveMap:mk(b), emissive:0xffffff, emissiveIntensity:0, roughness:.85});
   wallMats.push(m); return m;   /* applyTime() lights the windows of everything in wallMats */
 })();
-let dzPave = null;   /* the brick paving: made in dzoneBuild(), regWet() lives in js/10-world.js */
+let dzPave = null;   /* the brick paving: made in js/10-world.js, where regWet() lives */
 /* a flat piece of ground: local points in order round the edge, either way round (it always faces up) */
 function dzFlat(list, pts, y, col){
   let ar = 0; for (let i = 0; i < pts.length; i++){ const p = pts[i], q = pts[(i + 1) % pts.length]; ar += p[0] * q[1] - q[0] * p[1]; }
@@ -49,18 +49,18 @@ function dzFlat(list, pts, y, col){
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); list.push(geoTint(g, col));
 }
 
-/* the five blocks: name, middle in the game, angle of the plan, the real outline as rectangles in metres (x along the block, before DZ.K).
+/* the five blocks: name, middle in the game, angle of the plan, the real outline as rectangles in metres (x along the block).
    core: the lift and stair block; wings [x0, x1, z0, z1, direction]. The first wing is the longest one.
-   porch: which inner corner the door is in; to: the delivery point the path runs to (where it has always been) */
+   porch: which inner corner the door is in; to: the delivery point the path runs to; join: where a mapped footpath begins, the brick path then stops there */
 const DZ_DESC = '校内宿舍楼，围着圆形的 D6 食堂，离东门最近。四条长短不一的翼，下面红砖、上面白墙，橙红色的瓦顶。';
 const DZ_BLOCKS = [
-  {n:'D5', c:[1478, 112], old:-18, a:11.2, core:[-16, 3, -10, 9.5], w:[[3, 45.5, -7.7, 11.4, 'E'], [-39.7, -16, -12.3, 7.4, 'W'], [-18, -3, 9.5, 21, 'S'], [-11.9, 4.5, -27.5, -10, 'N']], porch:[1, 1], to:[305.66, -178.09], ext:-.5, was:'S 翼真实到 27.8，再长就压到通 LY 区的小路'},
-  {n:'D4', c:[1468, 212], old:-18, a:7.1, core:[-2, 16, -11.5, 8.5], w:[[-44.9, -2, -9.4, 9.5, 'W'], [16, 38.9, -12.8, 6.3, 'E'], [0, 18, 8.5, 21.4, 'S'], [-2.3, 12.5, -27.3, -11.5, 'N']], porch:[1, 1], to:[299.66, -118.09], was:'S 翼真实到 28，前面是送餐点'},
-  {n:'D2', c:[1720, 212], old:20, a:-17.6, core:[-3, 16, -11.4, 9], w:[[-40.8, -3, -10.7, 9, 'W'], [16, 37.2, -11.4, 6, 'E'], [-2.3, 17.2, 9, 27.9, 'S'], [-3.3, 12, -27.3, -11.4, 'N']], porch:[-1, 1], to:[436.41, -118.34]},
-  {n:'D3', c:[1612, 270], old:20, a:-14.6, core:[-14.5, 8, -10.5, 9], w:[[8, 39, -10, 8.4, 'E'], [-35.8, -14.5, -11, 6.8, 'W'], [-11.5, 1, 9, 29, 'S'], [-8.5, 6.5, -27.2, -10.5, 'N']], porch:[-1, 1], to:[371.61, -83.54], was:'S 翼真实从 -15.5 起，西边是送餐点'},
-  {n:'D1', c:[1740, 292], old:20, a:-18.7, core:[-1.5, 16.5, -12, 10], w:[[-40.4, -1.5, -9.4, 10.2, 'W'], [16.5, 37.8, -12.1, 3.8, 'E'], [-1, 17, 10, 27, 'S'], [-1.3, 13.4, -27.1, -12, 'N']], porch:[-1, 1], to:[448.41, -70.34]}
+  {n:'D5', c:[1478, 112], old:-18, a:11.2, core:[-16, 3, -10, 9.5], w:[[3, 45.5, -7.7, 11.4, 'E'], [-39.7, -16, -12.3, 7.4, 'W'], [-18, -3, 9.5, 27.8, 'S'], [-11.9, 4.5, -27.5, -10, 'N']], porch:[1, 1], to:CF.D5.from(307.4, -279.6), join:CF.D5.from(308.8, -277.6)},
+  {n:'D4', c:[1468, 212], old:-18, a:7.1, core:[-2, 16, -11.5, 8.5], w:[[-44.9, -2, -9.4, 9.5, 'W'], [16, 38.9, -12.8, 6.3, 'E'], [0, 18, 8.5, 28, 'S'], [-2.3, 12.5, -27.3, -11.5, 'N']], porch:[1, 1], to:CF.D4.from(321.8, -201), join:CF.D4.from(318.9, -211.5)},
+  {n:'D2', c:[1720, 212], old:20, a:-17.6, core:[-3, 16, -11.4, 9], w:[[-40.8, -3, -10.7, 9, 'W'], [16, 37.2, -11.4, 6, 'E'], [-2.3, 17.2, 9, 27.9, 'S'], [-3.3, 12, -27.3, -11.4, 'N']], porch:[1, 1], to:CF.D2.from(480, -203), join:CF.D2.from(473.1, -220.6)},
+  {n:'D3', c:[1612, 270], old:20, a:-14.6, core:[-14.5, 8, -10.5, 9], w:[[8, 39, -10, 8.4, 'E'], [-35.8, -14.5, -11, 6.8, 'W'], [-15.5, 1, 9, 29, 'S'], [-8.5, 6.5, -27.2, -10.5, 'N']], porch:[-1, 1], to:CF.D3.from(351, -154), join:CF.D3.from(361.2, -157.8)},
+  {n:'D1', c:[1740, 292], old:20, a:-18.7, core:[-1.5, 16.5, -12, 10], w:[[-40.4, -1.5, -9.4, 10.2, 'W'], [16.5, 37.8, -12.1, 3.8, 'E'], [-1, 17, 10, 27, 'S'], [-1.3, 13.4, -27.1, -12, 'N']], porch:[-1, 1], to:CF.D1.from(452, -136)}
 ];
-function dzoneBuild(){ dzPave = regWet(flatMat('#ffffff', 2, {vertexColors:true}), .4); DZ_BLOCKS.forEach(B => inFrame(CF[B.n], () => dormBlock(B))); for (const B of DZ_BLOCKS){ if (B.door) B.door = CF[B.n].to(...B.door); } }
+function dzoneBuild(){ DZ_BLOCKS.forEach(B => inFrame(CF[B.n], () => dormBlock(B))); for (const B of DZ_BLOCKS){ if (B.door) B.door = CF[B.n].to(...B.door); } }
 
 function dormBlock(B){
   const [x, z] = P(...B.c), rot = -B.a * D2R, k = DZ.K, YT = DZ.Y0 + DZ.N * DZ.FH, o = {name:B.n, tag:'宿舍', desc:DZ_DESC, floors:DZ.N, minor:true};
@@ -130,7 +130,7 @@ function dormBlock(B){
   }
 
   /* ---------- the way in: a door in the inner corner under a flat white canopy, two steps, a brick path to the delivery point, planters ---------- */
-  const wingS = B.w[2].map(v => v * k), longer = B.w.find(q => q[4] === (B.porch[0] > 0 ? 'E' : 'W')).map(v => v * k), sx = B.porch[0], qx = sx > 0 ? wingS[1] : wingS[0], qz = longer[3], to = inv(...B.to);
+  const wingS = B.w[2].map(v => v * k), longer = B.w.find(q => q[4] === (B.porch[0] > 0 ? 'E' : 'W')).map(v => v * k), sx = B.porch[0], qx = sx > 0 ? wingS[1] : wingS[0], qz = longer[3], to = inv(...(B.join || B.to));
   { const px = qx + sx * 2.3, pz = qz + 2.3;
     tbox(deco, 4.6, .3, 4.6, px, .15, pz, '#cfccc4'); tbox(deco, 5.3, .16, 5.3, px + sx * .35, .08, pz + .35, '#b4b1a9');
     tbox(deco, 4.9, .3, 4.9, px, 3.35, pz, DZ.WHITE); tbox(deco, 5.2, .14, 5.2, px, 3.56, pz, DZ.WHITE2); tbox(deco, .34, 3.1, .34, px + sx * 2, 1.75, pz + 2, DZ.WHITE);
@@ -139,8 +139,8 @@ function dormBlock(B){
     tbox(deco, 2.4, 1.3, .12, px, 1.9, qz + .1, '#6f3a2a'); tbox(deco, 2.1, 1, .06, px, 1.9, qz + .18, '#e9e2cf'); for (let i = 0; i < 4; i++) tbox(deco, .38, .5, .03, px - .75 + i * .5, 1.92 + (i % 2) * .12, qz + .22, ['#d9543c', '#f0c14b', '#4c8bb5', '#6aa25a'][i]);
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.7, .5), plaqueMat(B.n)); pl.position.set(px, 3.36, pz + 2.47); g.add(pl); pl.userData.info = o; pickables.push(pl);
     /* the path: straight out of the porch, one mitred bend (round the end of the wing if the point is on its other side), then to a little way past the point. Pale kerbs on both edges, the far end left open for a campus path to join */
-    const bend = [px + sx * .2, sx * (to[0] - qx) < 0 ? to[1] : Math.max(pz + 4.2, Math.min(to[1], pz + 7))], PW = 1.7, BR = ['#9c5642', '#98533f', '#a15a46'];
-    { const u = (p, q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; }, p0 = [px + sx * .2, pz + 2.6], d0 = u(p0, bend), d1 = u(bend, to), p2 = [to[0] + d1[0] * (B.ext == null ? 1.8 : B.ext), to[1] + d1[1] * (B.ext == null ? 1.8 : B.ext)];
+    const bend = B.join ? [(px + sx * .2 + to[0]) / 2, (pz + 2.6 + to[1]) / 2] : [px + sx * .2, sx * (to[0] - qx) < 0 ? to[1] : Math.max(pz + 4.2, Math.min(to[1], pz + 7))], PW = 1.7, BR = ['#9c5642', '#98533f', '#a15a46'];
+    { const u = (p, q) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; }, p0 = [px + sx * .2, pz + 2.6], d0 = u(p0, bend), d1 = u(bend, to), p2 = [to[0] + d1[0] * (B.join ? 0 : 1.8), to[1] + d1[1] * (B.join ? 0 : 1.8)];
       const m = [-d0[1] - d1[1], d0[0] + d1[0]], ml = Math.hypot(...m) || 1, mk2 = Math.min(1.8, 2 / ml), M = [m[0] / ml * mk2, m[1] / ml * mk2], N0 = [-d0[1], d0[0]], N1 = [-d1[1], d1[0]], rows = [];
       const leg = (a, na, b2, nb) => { const n = Math.max(1, Math.round(Math.hypot(b2[0] - a[0], b2[1] - a[1]) / 1.6)); for (let i = rows.length ? 1 : 0; i <= n; i++){ const t = i / n, mix = (p, q) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; rows.push([mix(a, b2), mix(na, nb)]); } };
       leg(p0, N0, bend, M); leg(bend, M, p2, N1);

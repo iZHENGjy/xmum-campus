@@ -207,7 +207,7 @@ function gfxDetail(m, fine, s1, s2, gain){
 }
 (function(){
   gfxDetail(asphalt, gfxTex.asphalt, 1 / 2.6, 1 / 31); gfxDetail(kerbMat, gfxTex.pave, 1 / 1.2, 1 / 23);
-  gfxDetail(paving, gfxTex.pave, 1 / 2.4, 1 / 23, .95); gfxDetail(pathMat, gfxTex.pave, 1 / 2.4, 1 / 23, .95); gfxDetail(rimMat, gfxTex.pave, 1 / 2.4, 1 / 23, .95);
+  gfxDetail(paving, gfxTex.pave, 1 / 2.4, 1 / 23, .95); gfxDetail(rimMat, gfxTex.pave, 1 / 2.4, 1 / 23, .95);
   if (typeof outGroundMat !== 'undefined') gfxDetail(outGroundMat, gfxTex.asphalt, 1 / 2.6, 1 / 31);
   if (typeof terrMat !== 'undefined') { gfxDetail(terrMat, gfxTex.grass, 1 / 3.2, 1 / 47, 1); gfxDetail(campusLand.userData.mat, gfxTex.grass, 1 / 3.2, 1 / 47, 1); }
   /* everything else registered as ground that is green is grass */

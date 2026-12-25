@@ -43,16 +43,22 @@ WATER = -7.7
 pads = []
 def pad(k, w, d, y=None, dx=0, dz=0, r=0):
     x, z, a = FR[k]; a += r; c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); pads.append([k, x + dx, z + dz, w, d, a, y])
-for k, y in dict(LY1=None, LY2=3, LY4=-1.8, LY5=-2, LY6=None, LY7=None, LY8=None, LY9=None).items(): pad(k, 46, 46, y, r=24 if k == 'LY1' else 45 if k in ('LY5', 'LY9') else 38)
+for k, y in dict(LY1=None, LY2=3, LY4=-1.8, LY5=-2, LY6=None, LY7=None, LY8=None, LY9=None).items():   # the two arms of the cross, and the corner on the east side where the way in is (js/09-ly.js)
+    r = 24 if k == 'LY1' else 45 if k in ('LY5', 'LY9') else 38; t, lx, lz = math.radians(r), *((27, 30.2) if k == 'LY1' else (22.7, 22.7)); h = 14
+    if y is None: y = float(np.mean([S(nat, FR[k][0] + a, FR[k][1] + b) for a in (-15, 0, 15) for b in (-15, 0, 15)]))
+    pad(k, lx * 2 + 5, 20, y, r=r); pad(k, 20, lz * 2 + 5, y, r=r); pad(k, 20, 20, y, dx=h * math.cos(t) + h * math.sin(t), dz=h * math.sin(t) - h * math.cos(t), r=r)
 pad('LY3', 62, 70, 3, r=-7.7); pads.append(['LY3f', 65, -243, 68, 46, -7.7, 3])
-for k, y in dict(D1=-2, D2=-2, D3=-2, D4=-2, D5=None).items(): pad(k, 52, 52, y)
-pads += [['D6', *FR['D6'][:2], 56, 56, 43, -2], ['B1', FR['B1'][0] + 1, FR['B1'][1] + 8, 132, 78, .5, -2.6], ['COURTS', *FR['COURTS'][:2], 118, 58, 0, -4], ['FIELD', *FR['FIELD'][:2], 112, 176, 11.2, -6]]
+# the D blocks: the box round the four wings, in the block's own directions: x0, x1, z0, z1 of js/09-dzone.js, its angle, height
+for k, (x0, x1, y0, y1, r, y) in dict(D1=(-40.4, 37.8, -27.1, 27, -18.7, -2), D2=(-40.8, 37.2, -27.3, 27.9, -17.6, -2), D3=(-35.8, 39, -27.2, 29, -14.6, -2), D4=(-44.9, 38.9, -27.3, 28, 7.1, -2), D5=(-39.7, 45.5, -27.5, 27.8, 11.2, None)).items():
+    mx, mz, t = (x0 + x1) / 2, (y0 + y1) / 2, math.radians(r); pad(k, x1 - x0 + 5, y1 - y0 + 5, y, dx=mx * math.cos(t) - mz * math.sin(t), dz=mx * math.sin(t) + mz * math.cos(t), r=r)
+pads += [['D6', *FR['D6'][:2], 56, 56, 43, -2], ['B1', FR['B1'][0] + 1, FR['B1'][1] + 8, 132, 78, .5, -2.6], ['COURTS', *FR['COURTS'][:2], 131, 77, 0, -4], ['FIELD', *FR['FIELD'][:2], 112, 176, 11.2, -6]]
 pads += [['AUDI', *FR['AUDI'][:2], 46, 48, -33.9, 2.6], ['AUDIP', FR['AUDI'][0] + 17.3, FR['AUDI'][1] + 25.7, 52, 44, -33.9, 2.6]]   # the hall and its forecourt
 ia = lambda t, r: (-236.2 + r * math.sin(math.radians(t)), 8.3 + r * math.cos(math.radians(t)))
 for t in range(-28, 57, 6): p = ia(t, 121); pads.append(['IAEC', p[0], p[1], 17, 44, -t, 6])
 pads.append(['HILL', *FR['HILL'][:2], 34, 34, 0, 42])
 for i in range(7): pad('P%d' % i, 52, 48, None, r=-FR['P%d' % i][2])
 pads.append(['WLOT', -211.5, 198, 41, 19, 0, 1.9])   # the west car park
+pads.append(['LYC', 186, -332.5, 34, 21, 0, None])   # the ball court between LY8 and LY9 (seen from the air, not mapped: the exact place is a guess)
 
 # ---- 3. the road network
 KEEP = {}   # id -> (kind, width)
@@ -103,11 +109,16 @@ for k, w, P, a, b in [('grad0', 6.5, [(-500, 43), (-480, 24), (-473.5, 4), (-473
     if a: P[0] = snap(P[0])
     if b: P[-1] = snap(P[-1])
     roads.append(dict(id=k, kind='road', w=w, p=spline(P)))
-# the ends that reach the old straight road (y = 0) south of the campus
+# the dormitories stand at their full size: where a mapped road runs closer than about a kerb's width to one of their corners, it bends away. (x, z, which way, by how much), the same for every way there, so junctions stay joined
+BEND = [(462, -192, .1, -1, 1.5), (490, -187, .26, -.97, .8), (482.5, -248, .3, -.95, 2.8), (10, -209, .43, .9, 2.8), (229, -232, 1, -.2, 1.8), (153, -256, 1, 0, 1.4), (17, -245, 1, -.25, 2), (245, -324, 1, 0, 1.8), (122, -220, .21, .98, 3.8), (-35, -218, 1, -.12, 1.5), (-71, -189, .17, .99, 1.4)]
+def bend(p):
+    x, z = p
+    for bx, bz, dx, dz, m in BEND:
+        t = max(0, 1 - math.dist(p, (bx, bz)) / 26); f = m * t * t * (3 - 2 * t); x += dx * f; z += dz * f
+    return (x, z)
 for r in roads:
-    if r['id'].endswith('42210'): r['p'] = [(577, 266)] + r['p'] if r['p'][0][1] > 200 else r['p'] + [(577, 266)]
-    if r['id'].endswith('34077'): r['p'] = [(587, 266)] + r['p'] if r['p'][0][1] > 200 else r['p'] + [(587, 266)]
-
+    if r['kind'] != 'main': r['p'] = [bend(p) for p in r['p']]
+    if r['id'].endswith('495481'): r['w'] = 4.6   # a lane between two blocks about 6 m apart
 # paths and the lake walk keep clear of the carriageways they run along, and paths clear of the lake walk (as mapped, some lie on the kerb): pushed out sideways, less and less toward their ends
 def clear(movers, others, rim):
     for r in roads:
