@@ -319,9 +319,9 @@
       N.body.position.y = Math.sin(o.t * 2) * .01; N.body.rotation.z = Math.sin(o.t * 1.3) * .02;
       const [aL, aR] = N.arms, [eL, eR] = N.elbows || [];
       const talkNow = talking && talking.npc === id && talking.who === id;
-      aL.rotation.set(-.32, 0, .36); if (eL) eL.rotation.set(-1.22 + Math.sin(o.t * 2) * .03, 0, -.32);
+      aL.rotation.set(NW_REST.sx, 0, NW_REST.sz); if (eL) eL.rotation.set(NW_REST.ex + Math.sin(o.t * 2) * .03, 0, NW_REST.ez);
       const w = Math.max(o.wave, talkNow ? .55 : 0);
-      aR.rotation.set(-.32 - w * .1, 0, -(.36 + w * 2.1)); if (eR) eR.rotation.set(-1.22 + w * (.6 + Math.sin(o.t * (talkNow ? 6 : 9)) * .45), 0, .32);
+      aR.rotation.set(NW_REST.sx - w * .1, 0, -(NW_REST.sz + w * 1.85)); if (eR) eR.rotation.set(NW_REST.ex + w * (.6 + Math.sin(o.t * (talkNow ? 6 : 9)) * .45), 0, -NW_REST.ez * (1 - w));
       N.mouth.scale.y = talkNow ? .02 + Math.abs(Math.sin(o.t * 12)) * .05 : .018;
       N.eyes[0].scale.y = N.eyes[1].scale.y = (o.t % 3.9) < .12 ? .1 : 1;
     }
@@ -343,9 +343,9 @@
     N.root.rotation.y += Math.atan2(Math.sin(want - N.root.rotation.y), Math.cos(want - N.root.rotation.y)) * Math.min(1, dt * 8);
     const gy = g(() => groundAt(o.x, o.z), 0); N.root.position.set(o.x, gy, o.z); o.lbl.pos.set(o.x, gy + 3.3, o.z);
     const w = o.wph || 0, [aL, aR] = N.arms, [lL, lR] = N.legs, [eL, eR] = N.elbows || [];
-    if (moving){ lL.rotation.set(Math.sin(w) * .6, 0, 0); lR.rotation.set(-Math.sin(w) * .6, 0, 0); aL.rotation.set(-.25 - Math.sin(w) * .4, 0, .38); aR.rotation.set(-.25 + Math.sin(w) * .4, 0, -.38); N.body.position.y = Math.abs(Math.sin(w)) * .05; N.body.rotation.z = Math.sin(w) * .07; }
-    else { lL.rotation.set(0, 0, 0); lR.rotation.set(0, 0, 0); aL.rotation.set(-.32, 0, .36); aR.rotation.set(-.32, 0, -.36); N.body.position.y = Math.sin(o.t * 2) * .01; N.body.rotation.z = 0; }
-    if (eL){ eL.rotation.set(-1.22, 0, -.32); eR.rotation.set(-1.22, 0, .32); }
+    if (moving){ lL.rotation.set(Math.sin(w) * .6, 0, 0); lR.rotation.set(-Math.sin(w) * .6, 0, 0); aL.rotation.set(-.12 - Math.sin(w) * .5, 0, .5); aR.rotation.set(-.12 + Math.sin(w) * .5, 0, -.5); N.body.position.y = Math.abs(Math.sin(w)) * .05; N.body.rotation.z = Math.sin(w) * .07; }
+    else { lL.rotation.set(0, 0, 0); lR.rotation.set(0, 0, 0); aL.rotation.set(NW_REST.sx, 0, NW_REST.sz); aR.rotation.set(NW_REST.sx, 0, -NW_REST.sz); N.body.position.y = Math.sin(o.t * 2) * .01; N.body.rotation.z = 0; }
+    if (eL){ const x = moving ? -.6 : NW_REST.ex, z = moving ? -.1 : NW_REST.ez; eL.rotation.set(x, 0, z); eR.rotation.set(x, 0, -z); }
     const talkNow = talking && talking.who === o.id; N.mouth.scale.y = talkNow ? .02 + Math.abs(Math.sin(o.t * 12)) * .05 : .018;
     N.eyes[0].scale.y = N.eyes[1].scale.y = (o.t % 3.9) < .12 ? .1 : 1;
     return true;

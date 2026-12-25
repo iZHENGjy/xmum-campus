@@ -448,7 +448,7 @@ body.wd-open #socStat,body.wd-open #socMenu,body.wd-open #socCard,body.wd-open #
     for (let i = 0; i < _bubList.length; i++) _bubList[i][1].L.dead = i >= cap;
   }
   /* poses for an emote on any 奶娃 (yours or a ghost): arms, elbows, body; k fades it in and out */
-  const REST = {sx:-.32, sz:.36, ex:-1.22, ez:-.32};
+  const REST = NW_REST;
   function pose(n, id, t){
     if (!n || !n.arms) return;
     const k = Math.min(1, t / .25) * Math.max(0, Math.min(1, (EMO_DUR - t) / .3));

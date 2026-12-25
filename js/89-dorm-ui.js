@@ -198,9 +198,8 @@ function dmUiHide(all){ dmVigEl.hidden = true; dmClockEl.hidden = true; dmUiPadC
 /* ---------- 衣橱独家配件: bought with 周边券 from the dorm, not with RM ---------- */
 const DM_WEAR = [
   {id:'dm_lanyard', slot:'neck', name:'门禁卡挂绳', desc:'刷卡进宿舍的那张卡', price:0, tier:'r', dorm:2, sw:'#3b82f6', build(k){
-    const y = 1.43, r = nwR(y) + .032, blue = wdMat('#3b82f6', {roughness:.6}), g = new THREE.Group(); g.position.set(0, y - .02, nwLean(y) + .02); g.rotation.x = Math.PI / 2 - .25;
-    g.add(new THREE.Mesh(new THREE.TorusGeometry(r, .013, 6, 32), blue)); k.put(k.N.body, g);
-    k.put(k.N.body, new THREE.Mesh(wdWrap({y0:1.2, y1:1.42, off:.046, th0:-.035, th1:.035, rows:6, cols:1}), blue));
+    const blue = wdMat('#3b82f6', {roughness:.6}); k.put(k.N.body, wdCord(blue, .013, 1.3, 1.5, .05));
+    k.put(k.N.body, new THREE.Mesh(wdWrap({y0:1.2, y1:1.3, off:.05, th0:-.035, th1:.035, rows:4, cols:1}), blue));
     const c = wdAt(0, 1.13, .06); k.put(k.N.body, wdMesh(new THREE.BoxGeometry(.13, .17, .012), wdMat('#f6f6f2', {roughness:.4}), c.x, c.y, c.z, -.12));
     k.put(k.N.body, wdMesh(new THREE.BoxGeometry(.13, .045, .014), wdMat('#b5442a', {roughness:.5}), c.x, c.y + .05, c.z + .002, -.12));
   }},
@@ -222,12 +221,12 @@ const DM_WEAR = [
     k.put(k.N.body, wdMesh(roundBox(.42, .44, .3, .05), m, p.x, p.y, p.z));
     k.put(k.N.body, wdMesh(roundBox(.44, .07, .32, .03), dark, p.x, p.y + .2, p.z));
     k.put(k.N.body, wdMesh(new THREE.BoxGeometry(.2, .12, .01), wdMat('#f6f3ea'), p.x, p.y, p.z - .152));
-    for (const s of [-1, 1]) k.put(k.N.body, new THREE.Mesh(wdWrap({y0:.95, y1:1.48, off:.02, th0:s * 1 - .05, th1:s * 1 + .05, rows:6, cols:1}), dark));
+    for (const s of [-1, 1]) k.put(k.N.body, new THREE.Mesh(wdWrap({y0:.95, y1:1.48, off:.042, th0:s * .86 - .05, th1:s * .86 + .05, rows:6, cols:1}), dark));
   }},
   {id:'dm_pajama', slot:'outfit', name:'条纹睡衣', desc:'穿着它在楼道里走，宿管以为你住这层（并不会）', price:0, tier:'r', dorm:7, sw:'repeating-linear-gradient(90deg,#8fb6e6 0 5px,#f4f6fa 5px 10px)', build(k){
     const tex = wdTex('dmPj', 128, 8, (g, w, h) => { for (let i = 0; i < 16; i++){ g.fillStyle = i % 2 ? '#f4f6fa' : '#8fb6e6'; g.fillRect(i * w / 16, 0, w / 16, h); } });
     const st = wdMat('#ffffff', {map:tex, roughness:.85}), plain = wdMat('#8fb6e6', {roughness:.85});
-    wdSuit(k, {mat:st, y0:.5, sleeve:'long', sleeveMat:plain, legs:plain, legLen:.3});
+    wdSeat(k, .6, .014, plain); wdSuit(k, {mat:st, y0:.57, sleeve:'long', sleeveMat:plain, legs:plain, legLen:.3});
     wdBand(k, 1.4, 1.5, .05, wdMat('#f4f6fa', {roughness:.85}));
     for (const y of [1.25, 1.08, .91]){ const p = wdAt(0, y, .05); k.put(k.N.body, wdMesh(new THREE.SphereGeometry(.02, 8, 6), wdMat('#f4f6fa'), p.x, p.y, p.z)); }
   }},
