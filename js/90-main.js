@@ -117,7 +117,7 @@ canvas.addEventListener('pointerdown', e => {
   const D = camDrag; D.ptrs.delete(e.pointerId);
   D.cur = {id:e.pointerId, x:e.clientX, y:e.clientY, moved:0}; D.ptrs.set(e.pointerId, D.cur);
   if (D.ptrs.size > 1) for (const p of D.ptrs.values()) p.moved = 99;   /* two fingers: never a tap on a building */
-  D.touch = e.pointerType !== 'mouse'; D.vx = D.vy = 0; D.hist.length = 0;
+  D.touch = e.pointerType !== 'mouse'; D.vx = D.vy = 0; D.hist.length = 0; camRig.up = camRig.side = 0;
   if (mode !== 'orbit') try { canvas.setPointerCapture(e.pointerId); } catch(err){}   /* let go outside the window and we still hear about it */
   controls.autoRotate = false; canvas.classList.remove('grab'); ac();
 });
@@ -139,7 +139,7 @@ function viewEnd(id, at){   /* at: when the finger lifted (only then does the vi
   if (at != null && !D.cur && !REDUCED && n > 3 && at - H[n - 3] < 50){   /* a finger that stopped before lifting does not throw the view */
     let k = n - 3, x = 0, y = 0; while (k > 0 && at - H[k - 3] < 90){ x += H[k + 1]; y += H[k + 2]; k -= 3; }
     const t = (H[n - 3] - H[k]) / 1000, v = t > .012 ? Math.hypot(x, y) / t : 0;
-    if (v > 60){ const c = Math.min(1, VIEW_VMAX / v) / t; D.vx = x * c; D.vy = y * c; }
+    if (v > 60){ const c = Math.min(1, VIEW_VMAX / v) / t; D.vx = x * c; D.vy = y * c; if (Math.abs(D.vy) < .5 * Math.abs(D.vx)) D.vy = 0; }   /* thrown sideways: it does not creep up or down */
   }
   H.length = 0;
 }
@@ -156,7 +156,11 @@ function viewTurn(dx, dy){
   if (mode === 'walk'){ player.yaw -= dx * .0045; player.pitch = Math.max(-1.2, Math.min(1.2, player.pitch - dy * .0045)); return; }
   camYaw -= dx * .005; camRig.out -= dx * .005; if (mode === 'hole') return;
   if (driving || window.RIDE_CAM && window.RIDE_CAM.car) camRig.mp = Math.max(-.3, Math.min(1, camRig.mp + dy * .004));   /* in a car: up and down for as long as you hold it */
-  else camPitch = Math.max(indoorNow() ? (window.XINDOOR_PITCH != null ? window.XINDOOR_PITCH : .75) : -.1, Math.min(1.2, camPitch + dy * .004));
+  else {
+    const R = camRig; R.up += dy; R.side += dx;
+    if (Math.abs(R.up) > 14 && Math.abs(R.up) > .6 * Math.abs(R.side) && !indoorNow()){ camPitch += R.tilt; R.tilt = R.tv = 0; R.mine = 4; }   /* he means to look up or down (not the wobble of a sideways drag): take over from the hill's lean */
+    camPitch = Math.max(indoorNow() ? (window.XINDOOR_PITCH != null ? window.XINDOOR_PITCH : .75) : -.1, Math.min(1.2, camPitch + dy * .004));
+  }
 }
 function viewTick(dt){
   const D = camDrag;
@@ -204,12 +208,18 @@ joyEl.addEventListener('pointerup', endJoy); joyEl.addEventListener('pointercanc
 
 /* ---------- first-person walking ---------- */
 let bobT = 0;
-/* stairs and kerbs lift the feet all at once; the eyes follow a moment later. Returns what to add to the height; a real drop or a teleport is not softened */
-function stepSoft(S, y, on, dt){
-  if (on && S.on && Math.abs(y - S.y) < 1.5) S.off -= y - S.y; else if (Math.abs(y - S.y) >= 1.5) S.off = 0;
-  S.y = y; S.on = on; S.off = Math.max(-1, Math.min(1, S.off * Math.exp(-dt / .08))); return S.off;
+/* The feet stay glued to the ground: every kerb, stair and bend in a slope moves them at once. The eyes trail that height with a soft start and a soft stop
+   (a critically damped spring, w = how stiff; solved exactly for a height that moves evenly through the frame, so 30 and 120 fps look the same).
+   Returns what to add to the height. on = false (in the air, sitting ...): the feet themselves, so jumps and landings stay crisp */
+function stepSoft(S, y, on, dt, w){
+  if (on && S.on && dt > 1e-5){
+    const u = (y - S.y) / dt, k = 2 * u / w, z = S.off + k, zv = S.v - u, c = zv + w * z, e = Math.exp(-w * dt);
+    S.off = (z + c * dt) * e - k; S.v = (zv - w * c * dt) * e + u;
+  } else { S.off *= Math.exp(-dt / .3); S.v = 0; }
+  if (Math.abs(S.off) > 6) S.off = S.v = 0;
+  S.y = y; S.on = on; return S.off;
 }
-const walkStep = {y:0, on:false, off:0};
+const walkStep = {y:0, on:false, off:0, v:0, x:0, z:0};
 function updateWalk(dt){
   if (keys.ArrowLeft || keys.KeyQ) player.yaw += 1.9 * dt;
   if (keys.ArrowRight || keys.KeyE) player.yaw -= 1.9 * dt;
@@ -223,7 +233,8 @@ function updateWalk(dt){
   if (stuck || !blocked(player.x + mx, player.z)) player.x += mx;
   if (stuck || !blocked(player.x, player.z + mz)) player.z += mz;
   const moving = l > .05; if (moving && !REDUCED) bobT += dt * (run ? 13 : 9);
-  { const g = groundAt(player.x, player.z); camera.position.set(player.x, 1.7 + g + stepSoft(walkStep, g, true, dt) + (moving && !REDUCED ? Math.sin(bobT) * .05 : 0), player.z); }
+  { const g = groundAt(player.x, player.z), S = walkStep, far = Math.hypot(player.x - S.x, player.z - S.z) > 4; S.x = player.x; S.z = player.z; if (far) S.off = 0;
+    camera.position.set(player.x, 1.7 + g + Math.max(-.6, Math.min(.6, stepSoft(S, g, !far, dt, 20))) + (moving && !REDUCED ? Math.sin(bobT) * .05 : 0), player.z); }
   camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
   fitShadow(Math.round(player.x / 20) * 20, Math.round(player.z / 20) * 20, 170);
   checkCPs(player.x, player.z);
@@ -238,9 +249,10 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), _cv = new THR
    camYaw stays the one number everybody else reads and sets (walking direction, minimap, doors ...). Set from outside, the camera simply goes there.
      yaw where the car's own camera looks · m, mp how far the player has turned away from it, sideways and up · out camYaw as we left it
      back 0 just let go … 1 fully following the car again · own 0 the finger decides … 1 the rig's own small lag shows
+     tilt on foot, how much the picture leans with the slope (tv: its speed) · tilt0 the lean at the moment the player last chose a height, mine: seconds that choice still stands untouched, up, side: pixels dragged since the finger came down
      q how much of the wanted distance is free of walls · lift out of the ground · spare free metres behind the camera,
      pull how much closer js/94-drive-feel.js is about to move it (the walls count for where it ends up) */
-const camRig = {yaw:0, out:0, m:0, mp:0, back:1, own:1, q:1, lift:0, zoom:9, spare:99, pull:0, ax:0, az:0, x:0, z:0, h:null, pos:new THREE.Vector3(), want:new THREE.Vector3(1e9, 0, 0), last:new THREE.Vector3(1e9, 0, 0), step:{y:0, on:false, off:0}};
+const camRig = {yaw:0, out:0, m:0, mp:0, back:1, own:1, q:1, lift:0, zoom:9, spare:99, pull:0, ax:0, az:0, x:0, z:0, h:null, pos:new THREE.Vector3(), want:new THREE.Vector3(1e9, 0, 0), last:new THREE.Vector3(1e9, 0, 0), step:{y:0, on:false, off:0, v:0}, tilt:0, tv:0, tilt0:0, mine:0, up:0, side:0, slope:0, slopeT:0, tight:0};
 const wrapPi = a => Math.atan2(Math.sin(a), Math.cos(a));
 function camJolt(dt){   /* crashes and landings shake camPos */
   if (camShake > .01){ camPos.x += (rnd() - .5) * camShake; camPos.y += (rnd() - .5) * camShake; camPos.z += (rnd() - .5) * camShake; camShake *= Math.exp(-dt * 6); }
@@ -249,6 +261,23 @@ function camJolt(dt){   /* crashes and landings shake camPos */
    new place each frame would leave it nearer after a long frame than after a short one, and the car would jerk back and forth in the picture whenever
    the frame rate wobbles. Same as before at a steady 60 */
 function lagStep(lag, d, rate, dt){ if (dt < 1e-5) return lag - d; const e = Math.exp(-dt * rate), e60 = Math.exp(-rate / 60); return lag * e - d * (1 - e) / dt * e60 / (1 - e60) / 60; }
+/* on foot: on a hill the picture leans a little with the ground (up a slope it looks up a bit, down a slope down a bit), over the 12 m around him, slowly.
+   The player's own up / down drag wins: what he sees then is the new normal, and only a different slope moves it again */
+function footTilt(x, z, yaw, dt, snap){
+  const R = camRig; R.slopeT -= dt;
+  if (snap || R.slopeT <= 0){   /* the ground is read 20 times a second, the lean itself moves every frame */
+    R.slopeT = .05; R.slope = 0;
+    if (!REDUCED && !indoorNow()){
+      const dx = -Math.sin(yaw), dz = -Math.cos(yaw); let h = groundAt(x - dx * 6, z - dz * 6), s = 0;
+      for (let k = -4; k <= 6; k += 2){ const g = groundAt(x + dx * k, z + dz * k); s += Math.max(-1, Math.min(1, g - h)); h = g; }   /* a wall top is not a slope */
+      R.slope = -Math.max(-.12, Math.min(.12, s / 12 * .45));
+    }
+  }
+  const want = R.slope;
+  if (snap){ R.tilt = want; R.tv = R.tilt0 = R.mine = 0; return R.tilt; }
+  if (R.mine > 0){ R.mine -= dt; R.tilt0 = want; }
+  const w = 4, d = R.tilt - (want - R.tilt0), c = R.tv + w * d, e = Math.exp(-w * dt); R.tilt = want - R.tilt0 + (d + c * dt) * e; R.tv = (R.tv - w * c * dt) * e; return R.tilt;
+}
 function rigYaw(h, rate, dt){   /* in a car: the camera swings round behind it */
   const R = camRig; if (camYaw !== R.out){ R.yaw = camYaw; R.m = R.mp = 0; R.back = R.own = 1; }
   const y0 = R.yaw, held = camYawHold > 0; let m = wrapPi(camYaw - y0); if (Math.abs(m) < 1e-9) m = 0;
@@ -270,10 +299,11 @@ function camNear(x, z, D){
   for (let j = Math.floor((z - D) / q); j <= (z + D) / q; j++) for (let i = Math.floor((x - D) / q); i <= (x + D) / q; i++) for (const b of GR.boxes.get(i * 4096 + j) || [])
     if (b.k === 'car' && !(b.o && (b.o.down || b.o.hidden)) && camWalls.indexOf(b, n) < 0) camWalls.push(b);
 }
-function camRay(x, z, ux, uz, D, rise, up){   /* rise: how steeply the line of sight climbs · up: its height over the ground here. It passes over parked cars */
+function camRay(x, z, ux, uz, D, rise, up, at){   /* at: where the camera would stand · rise: how steeply the line of sight climbs · up: its height over the ground here. It passes over parked cars and railings (a box with a height, c.low) */
   const R = .4; let best = D;
-  for (const c of camWalls){
-    const car = c.k === 'car', dx = x - (car ? c.x : c.cx), dz = z - (car ? c.z : c.cz); let a, b;
+  for (const posts of [false, true]) for (const c of camWalls){   /* walls first, then thin posts */
+    const car = c.k === 'car'; if (posts !== (!car && (c.t ? c.r : Math.max(c.hx, c.hz)) <= .5)) continue;
+    const dx = x - (car ? c.x : c.cx), dz = z - (car ? c.z : c.cz); let a, b;
     if (c.t){ const B = dx * ux + dz * uz, r = c.r + R, q = B * B - dx * dx - dz * dz + r * r; if (q <= 0) continue; const s = Math.sqrt(q); a = -B - s; b = -B + s; }
     else {
       const px = dx * c.c - dz * c.s, pz = dx * c.s + dz * c.c, vx = ux * c.c - uz * c.s, vz = ux * c.s + uz * c.c, X = c.hx + R, Z = c.hz + R; a = -1e9; b = 1e9;
@@ -282,7 +312,8 @@ function camRay(x, z, ux, uz, D, rise, up){   /* rise: how steeply the line of s
       if (a >= b) continue;
     }
     if (a <= 0 || a >= best) continue;   /* a <= 0: behind us, or we stand in it (a seat, a table) */
-    if (car && up + Math.min(a * rise, b * rise) > 2.1) continue;
+    if ((car || c.low) && up + Math.min(a * rise, b * rise) > (car ? 2.1 : c.low + .4)) continue;
+    if (posts){ const m = Math.min(best, at); if (a >= m || b <= m) continue; }   /* a pillar hides next to nothing: only step out of it, never jump in front of it */
     best = a;
   }
   return best;
@@ -295,12 +326,13 @@ function rigPlace(tx, ty, tz, gy, yaw, el, r, min, dt){
   else {
     /* a corner coming into view shortens the distance little by little before it is in the way: each direction to the side counts with what it still leaves */
     const D = H0 - cut, rise = Math.tan(el), up = ty - gy; camNear(tx, tz, D + 3);
-    const h0 = camRay(tx, tz, Math.sin(yaw), Math.cos(yaw), D + 3, rise, up); let want = Math.min(D, h0);
-    if (camWalls.length) for (let i = 1; i <= 10; i++) for (const s of [-1, 1]){ const a = i * .075, w = a * D * 1.3; if (w < want) want = Math.min(want, w + camRay(tx, tz, Math.sin(yaw + s * a), Math.cos(yaw + s * a), D, rise, up)); }
+    const h0 = camRay(tx, tz, Math.sin(yaw), Math.cos(yaw), D + 3, rise, up, D); let want = Math.min(D, h0);
+    if (camWalls.length) for (let i = 1; i <= 10; i++) for (const s of [-1, 1]){ const a = i * .075, w = a * D * 1.3; if (w < want) want = Math.min(want, w + camRay(tx, tz, Math.sin(yaw + s * a), Math.cos(yaw + s * a), D, rise, up, D)); }
     const q = want / D; R.q = snap ? q : R.q + (q - R.q) * (1 - Math.exp(-dt / (q < R.q ? .05 : .35))); if (R.q > .9995) R.q = 1;
     H = Math.min(D * R.q, h0); R.spare = h0 - H; if (cut) H += H >= D ? cut : cut * smooth01(4, 6, H);
   }
-  const tight = Math.max(0, Math.min(min, H0) - H), y0 = H * Math.tan(el) + .9 * tight; R.ax = -Math.sin(yaw) * .55 * tight; R.az = -Math.cos(yaw) * .55 * tight;
+  { const t = Math.max(0, Math.min(min, H0) - H); R.tight = snap ? t : R.tight + (t - R.tight) * (1 - Math.exp(-dt / (t > R.tight ? .05 : .25))); if (R.tight < 1e-3) R.tight = 0; }
+  const tight = R.tight, y0 = H * Math.tan(el) + .9 * tight; R.ax = -Math.sin(yaw) * .55 * tight; R.az = -Math.cos(yaw) * .55 * tight;
   const x = tx + Math.sin(yaw) * H, z = tz + Math.cos(yaw) * H, y = ty + y0;
   /* a metre over the ground; a ramp or a step a little way off already counts in part, so the camera is on its way up when it gets there */
   const g = groundAt(x, z); let need = g;
@@ -348,9 +380,10 @@ function updateNaiwaMode(dt, T){
     rigPlace(tx, ty, tz, p.y, camYaw + wrapPi(Math.atan2(dx, dz) - camRig.yaw) * camRig.own, Math.max(-.1, Math.min(1.3, Math.atan2(dy, h) + camRig.mp)), r, T.L * .5 + 2, dt);
   } else {
     const R = camRig; if (moved) R.zoom = camDist; else { R.zoom += (camDist - R.zoom) * (1 - Math.exp(-dt / .09)); if (Math.abs(camDist - R.zoom) < .002 || Math.hypot(nw.x - R.x, nw.z - R.z) > 8) R.zoom = camDist; }
-    tx = nw.x; ty = nw.y + 2.4 + stepSoft(R.step, nw.y, !nw.air && nw.state === 'idle', dt); tz = nw.z;
+    const far = moved || Math.hypot(nw.x - R.x, nw.z - R.z) > 8; if (far) R.step.on = false, R.step.off = 0;
+    tx = nw.x; ty = nw.y + 2.4 + stepSoft(R.step, nw.y, !nw.air && nw.state === 'idle', dt, 13); tz = nw.z;
     if (camera.fov !== 60){ camera.fov += (60 - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
-    rigPlace(tx, ty, tz, nw.y, camYaw, camPitch, R.zoom, 2.8, dt);
+    rigPlace(tx, ty, tz, nw.y, camYaw, Math.max(Math.min(camPitch, -.1), camPitch + footTilt(tx, tz, camYaw, dt, far)), R.zoom, 2.8, dt);
     if (camShake > .01){ camPos.copy(camera.position); camJolt(dt); camera.position.copy(camPos); R.last.copy(camPos); }
     R.pos.copy(camera.position); R.yaw = R.out = camYaw; R.m = R.mp = 0; R.back = R.own = 1; R.h = null; R.want.x = 1e9;   /* ready for getting into a car */
   }
