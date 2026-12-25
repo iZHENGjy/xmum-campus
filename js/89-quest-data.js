@@ -155,7 +155,6 @@ window.XQD = (() => {
     const c = tune.cars[k];
     return Object.keys(c.fit).some(s => { const it = TN.byKey[s + '.' + c.fit[s]]; return !!it && !!it.tier && it.tier !== 'n' && c.own.includes(it.key); });
   }), false);
-  const SHOWROOM_AT = () => G(() => [SHOWROOM[0], SHOWROOM[1]], campusAt([42, 196]));
   const stationDoor = () => G(() => XTrain.station.door, {x:950, z:520});
   /* KLIA 里的步骤：还在校园这边时指向 Salak Tinggi 站门口（先坐车过去），到了 KLIA 里就交给那边自己的指引 */
   const toKlia = () => G(() => XTrain.inside, null) === 'klia' ? null : (d => [d.x, d.z])(stationDoor());
@@ -247,9 +246,9 @@ window.XQD = (() => {
         hint:{pc:'出南门到 Bell Avenue，走进蜜雪冰橙门口的粉圈按 <kbd>F</kbd>', touch:'出南门到 Bell Avenue，走进蜜雪冰橙门口的粉圈点「打工」', flash:'#act-f'},
         tip:'摇奶茶要按顺序加料，手快就有金牌。', guide:'earn',
         nudge:'蜜雪冰橙在南门外 Bell Avenue 往东，门口有个粉色的圈。'},
-      {id:'c2_wg1', text:'在水枪工坊升级一次', rm:30, at:SHOWROOM_AT(), r:0,
+      {id:'c2_wg1', text:'在水枪工坊升级一次', rm:30,
         done:Q => Q.ach('wg1'),
-        hint:{pc:'在车行旁边按 <kbd>G</kbd> 打开车行，往下翻到「水枪工坊」', touch:'点右上角「车行」，往下翻到「水枪工坊」', flash:'#garageBtn'},
+        hint:{pc:'按 <kbd>G</kbd> 打开车行，往下翻到「水枪工坊」', touch:'点右上角「车行」，往下翻到「水枪工坊」', flash:'#garageBtn'},
         tip:'水枪射程远一点，保安和猴子都好对付。', guide:'cops',
         nudge:'水枪工坊在车行面板最下面，最便宜的是水箱，RM 60。'},
       {id:'c2_repaint', text:'被通缉时开车冲进喷漆车间', rm:50, at:G(() => [XSPRAY.door.x, XSPRAY.door.z], [115, 316]), r:0,
@@ -258,13 +257,13 @@ window.XQD = (() => {
         tip:'卷帘门一落，自动换漆，警戒清零，每颗星收 RM 50。', guide:'cops',
         nudge:'先在校园里撞两下保安车让它追你，甩开他的视线，再开去南门外 Bell 那间喷漆车间。'},
       /* 可选：28% 的玩家才攒到过 RM 500，不再挡主线 */
-      {id:'c2_car', opt:true, text:'买一辆 RM 500 以上的车', rm:0, parts:{rim:3, lacq:3}, at:SHOWROOM_AT(), r:0,
+      {id:'c2_car', opt:true, text:'买一辆 RM 500 以上的车', rm:0, parts:{rim:3, lacq:3},
         done:Q => Q.ownedAny(['p911', 'mase', 'moto', 'lambo', 'gwag', 'rr']),
         hint:{pc:'攒够 RM 500，按 <kbd>G</kbd> 打开车行买一辆保时洁 911 或更好的', touch:'攒够 RM 500，点右上角「车行」买一辆保时洁 911 或更好的', flash:'#garageBtn'},
         tip:'保时洁 911 只要 RM 500，过弯比 Myvi 灵多了。买车送一包零件。', guide:'earn'},
-      {id:'c2_tune1', text:'给车装上第一件改装', rm:50, at:SHOWROOM_AT(), r:0,
+      {id:'c2_tune1', text:'给车装上第一件改装', rm:50,
         done:Q => Q.ach('tune1'),
-        hint:{pc:'车行里点「改装车间」，挑一个零件，点「买下装上」', touch:'点「车行」里的「改装车间」，挑一个零件，点「买下装上」', flash:'#garageBtn'},
+        hint:{pc:'按 <kbd>G</kbd> 打开车行，点「改装车间」，挑一个零件，点「买下装上」', touch:'点右上角「车行」，再点「改装车间」，挑一个零件，点「买下装上」', flash:'#garageBtn'},
         tip:'第一件改装 30 秒就完工，零件包里的东西够用。', guide:'tune',
         nudge:'改装车间在车行面板顶上，付了钱马上装好。最便宜的二三十块。'},
       /* 第 1 章挪过来的可选小事（id 还叫 c1_…，存档记的是 id）：不挡进度，做了照样给钱 */
@@ -438,9 +437,9 @@ window.XQD = (() => {
     ],
     reward:{rm:600, parts:{ti:1, bp_swan:1}, note:'一件航空钛锭 + 鹅颈尾翼配方'},
     steps:[
-      {id:'c5_midtune', text:'装上一件稀有改装', rm:60, at:SHOWROOM_AT(), r:0, isNew:true,
+      {id:'c5_midtune', text:'装上一件稀有改装', rm:60, isNew:true,
         done:() => tunedRare(),
-        hint:{pc:'改装车间里挑一件标「稀有」的零件，点「买下装上」', touch:'「车行」里的「改装车间」挑一件标「稀有」的零件，点「买下装上」', flash:'#garageBtn'},
+        hint:{pc:'按 <kbd>G</kbd> 打开车行，在「改装车间」里挑一件标「稀有」的零件，点「买下装上」', touch:'点右上角「车行」，在「改装车间」里挑一件标「稀有」的零件，点「买下装上」', flash:'#garageBtn'},
         tip:'中改要稀有零件（碳纤维板、涡轮……），挑战赛金牌、抓小偷都会掉。', guide:'tune',
         nudge:'标着「稀有」的零件，轮毂、尾翼、排气里都有。'},
       {id:'c5_bigjump', text:'一园大跳台飞一次', rm:40, at:[-920, 200], r:0,

@@ -1,4 +1,4 @@
-/* XMUM 校园漫游 · 校园小品：斑马线、路灯、巴士站、指示牌、旗杆、单车架、遮阳伞、护柱、花坛和灌木 */
+/* XMUM 校园漫游 · 校园小品：斑马线、路灯、巴士站、指示牌、单车架、遮阳伞、护柱、花坛和灌木 */
 'use strict';
 /* everything here uses its own random stream (never rnd()), so trees, lamps and pickups stay where they were */
 const propRng = mkRng(31337);
@@ -205,34 +205,6 @@ signpost(...planXZ(1030, 240), 0, [['LY3 食堂', '↑'], ['LY 宿舍区', '↑'
   }
 })();
 
-/* ---------- flagpoles on the west gate lawn, generic pennant colours (animated in updateProps) ---------- */
-const FLAGS = [[62, 236], [68, 236], [74, 236]], FLAG_F = (() => { const [x, z] = CF.A.to(68, 236); return campusFrame(68, 236, x, z, CF.A.deg); })();   /* in the A zone's frame */
-let flagGeo; propIn(FLAG_F, () => { flagGeo = (() => {
-  const parts = [];
-  FLAGS.forEach(([x, z], i) => {
-    hideSpotsNear(x, z, 3);
-    pd(new THREE.CylinderGeometry(.06, .1, 11, 8), '#d8dadc', x, 5.5, z); pBox(1.1, .4, 1.1, '#b7b0a4', x, .2, z);
-    const g = new THREE.PlaneGeometry(3, 2, 12, 4); g.translate(1.5 + .08, 0, 0); const uv = g.attributes.uv;
-    for (let k = 0; k < uv.count; k++) uv.setY(k, (2 - i + uv.getY(k)) / 3);
-    parts.push(g.translate(x, 9.8 - (i === 1 ? 0 : .5), z));
-  });
-  const g = geoMergeUV(parts), b = g.attributes.position.array.slice(), n = b.length / 3, fx = new Float32Array(n), fi = new Float32Array(n);
-  /* per vertex: how far out from the pole (0..1) and which flag, for the ripple */
-  for (let i = 0; i < n; i++){ let k = 0; for (let j = 1; j < FLAGS.length; j++) if (Math.abs(b[i * 3] - FLAGS[j][0] - 1.5) < Math.abs(b[i * 3] - FLAGS[k][0] - 1.5)) k = j; fi[i] = k; fx[i] = Math.max(0, (b[i * 3] - FLAGS[k][0] - .08) / 3); }
-  g.userData = {base:b, fx, fi}; return g;
-})();
-FLAGS.forEach(([x, z]) => propDeco.push(geoMerge([geoTint(new THREE.SphereGeometry(.16, 10, 8).translate(x, 11.08, z), '#d6a63a')]))); });
-const flagMesh = (() => {
-  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 192; const g = cv.getContext('2d');
-  /* three made-up pennants: oxblood with a gold band, navy with white chevron, green with cream bars */
-  g.fillStyle = '#9c2f1d'; g.fillRect(0, 0, 128, 64); g.fillStyle = '#e3b34a'; g.fillRect(0, 26, 128, 12);
-  g.fillStyle = '#20406a'; g.fillRect(0, 64, 128, 64); g.fillStyle = '#f4f1ea'; g.beginPath(); g.moveTo(0, 64); g.lineTo(44, 96); g.lineTo(0, 128); g.lineTo(0, 116); g.lineTo(28, 96); g.lineTo(0, 76); g.fill();
-  g.fillStyle = '#2d7a54'; g.fillRect(0, 128, 128, 64); g.fillStyle = '#f2ead6'; g.fillRect(0, 140, 128, 8); g.fillRect(0, 172, 128, 8);
-  const t = new THREE.CanvasTexture(cv);
-  const m = new THREE.Mesh(flagGeo, new THREE.MeshStandardMaterial({map:t, side:THREE.DoubleSide, roughness:.85}));
-  m.frustumCulled = false; m.rotation.y = FLAG_F.ry; { const [x, z] = FLAG_F.to(0, 0); m.position.set(x, groundRaw(FLAG_F.nx, FLAG_F.nz), z); } scene.add(m); AZ.lifted.push({g:m, y:m.position.y}); return m;
-})();
-
 /* ---------- bicycle racks beside dorm entrances, B1 and the A row ---------- */
 const bikeSpots = [];
 (function(){
@@ -342,14 +314,3 @@ const bollardSpots = [], hedgeSpots = [], shrubSpots = [];
   const faces = new THREE.Mesh(geoMergeUV(signFaces), new THREE.MeshStandardMaterial({map:signTex, roughness:.55})); faces.receiveShadow = true; scene.add(faces); AZ.meshes.push(faces);
   document.fonts && document.fonts.ready.then(() => { signPaint.forEach(f => f()); signTex.needsUpdate = true; });
 })();
-
-/* per-frame prop animation (called from updateNPCs): flags ripple from the pole outwards */
-function updateProps(dt, T){
-  if (REDUCED) return;
-  const p = flagGeo.attributes.position, {base:b, fx:fxA, fi:fiA} = flagGeo.userData;
-  for (let i = 0; i < p.count; i++){
-    const fx = fxA[i], x0 = b[i * 3], y0 = b[i * 3 + 1], z0 = b[i * 3 + 2], ph = T * 6 - fx * 5 + fiA[i] * 1.3;
-    p.setXYZ(i, x0 - fx * .1 * (1 + Math.sin(ph * .5)), y0 - fx * fx * .25, z0 + Math.sin(ph) * .32 * fx);
-  }
-  p.needsUpdate = true; flagGeo.computeVertexNormals();
-}
