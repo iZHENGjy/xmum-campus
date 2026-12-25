@@ -2,7 +2,7 @@
 'use strict';
 /* ---------- ramps ---------- */
 const rampMat = M('#e1b12c', {roughness:.6});
-/* the lake ramp stays by the lake; the others on level grass beside the car park road and the south-east lawn, and one on the west ring road (third step: give them proper places) */
+/* the lake ramp stays by the lake; the others on level grass beside the car park road and the south-east lawn, and one on the west ring road */
 const rampPlace = (x0, z0, h0) => x0 === 350 ? [320, -80, 5.5] : x0 === 360 ? [354, 115, Math.PI] : x0 === 192 ? [284, 201, -Math.PI / 2] : [-581.4, -23, -3.03];
 const RAMPS = [[350, -5, -Math.PI / 2, 11, 6, 3.2],   /* the lake ramp: on the east shore, between the walk and the water */
   [360, 150, Math.PI, 11, 6, 3.2], [192, 190, Math.PI / 2, 12, 7, 3], [-564, 30, Math.PI, 11, 7, 3.2]].map(([x0, z0, h0, L, W, H]) => {
@@ -13,9 +13,10 @@ const RAMPS = [[350, -5, -Math.PI / 2, 11, 6, 3.2],   /* the lake ramp: on the e
   for (const sx of [-1, 1]){ const st = box(L * .98, .08, .5, M('#222222'), 0, 0, 0); st.position.set(0, 0, 0); m.add(st); st.position.set(0, H / 2 + .05, sx * (W / 2 - .25)); st.rotation.z = Math.atan2(H, L); }
   return r;
 });
-/* clear trees and lamps that grew on a ramp */
+/* clear trees and lamps that grew on a ramp or in the 45 m before it */
 for (const set of knockSets) set.spots.forEach((o, i) => {
-  if (RAMPS.some(r => { const dx = o.x - r.x, dz = o.z - r.z; return Math.abs(dx * r.fx + dz * r.fz) < r.L / 2 + 3 && Math.abs(dx * r.fz - dz * r.fx) < r.W / 2 + 3; })){
+  if (RAMPS.some(r => { const dx = o.x - r.x, dz = o.z - r.z; const u = dx * r.fx + dz * r.fz, v = Math.abs(dx * r.fz - dz * r.fx);
+    return Math.abs(u) < r.L / 2 + 3 && v < r.W / 2 + 3 || u < 0 && u > -45 && v < r.W / 2; })){   /* and out of its run-up */
     o.down = true; o.hidden = true; o.s = 0; setKnock(set, i, false, 0, 0);
   }
 });

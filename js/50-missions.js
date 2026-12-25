@@ -43,14 +43,18 @@ const qDeliv = () => { if (!window.XQuest || !XQuest.ready || XQuest.ph !== 'ste
 const qStep = () => { if (!window.XQuest || !XQuest.ready || XQuest.ph === 'done' || XQuest.state.quiet === 'all' || XQuest.state.hideQ) return null; const s = XQuest.step && XQuest.step(); return s && !/deliv/.test(s.id) ? s : null; };
 /* one order from this pick-up: rush = less time, more pay; far ones carry a distance fee (RM 4 per 100 m), so the three on the card are really worth different money.
    est is what it pays if you drive it at an ordinary pace */
+/* how far it is by car: the length of the route the car can take (js/ui-road-arrow.js), or 0 when there is none to be found */
+const drivenM = (ax, az, bx, bz) => window.XRoadArrow && XRoadArrow.dist ? XRoadArrow.dist(ax, az, bx, bz) : 0;
+/* the distance an order on campus is timed and paid by: the drive over 1.3 (on the old map the drive was 1.3 × the straight line, and the rates were set on straight lines) */
+const DETOUR = 1.3, orderM = (ax, az, bx, bz) => drivenM(ax, az, bx, bz) / DETOUR || Math.hypot(bx - ax, bz - az);
 function missionOrder(pk, to, rush){
-  const dist = Math.hypot(to.x - pk.x, to.z - pk.z), hot = pk === hotPk && prog.daily !== dayKey();
+  const dist = orderM(pk.x, pk.z, to.x, to.z), hot = pk === hotPk && prog.daily !== dayKey();
   const cross = typeof outCross === 'function' ? outCross(pk, to) : null;   /* through the gate: longer limit, better pay (js/89-outskirts-play.js) */
   /* DELIV_EASE: 35% more time than the pay is worked out from; the extra seconds are a cushion, not money (grace below) */
   /* story chapter 1 (js/89-quest.js): on foot, campus orders only, 1.5× the time; the extra is cushion (grace), not pay */
   const q1 = window.XQuest && XQuest.ch1Deliv() ? 1.5 : 1;
-  const base = Math.round((cross ? cross.limit : dist / 13 + 14) * (rush ? .72 : 1)), limit = Math.round(base * DELIV_EASE * q1), grace = limit - base, mult = rush ? 1.5 : 1, route = cross ? cross.route : dist;
-  const fee = route * .04, est = (25 + fee + Math.max(0, base - route / 16) * 1.2) * (hot ? 2 : 1) * (cross ? cross.mult : 1) * mult * (typeof outCred === 'function' ? outCred() : 1);
+  const base = Math.round((cross ? cross.limit : dist / 11 + 16) * (rush ? .72 : 1)), limit = Math.round(base * DELIV_EASE * q1), grace = limit - base, mult = rush ? 1.5 : 1, route = cross ? cross.route : dist * DETOUR;
+  const fee = (cross ? route : dist) * .04, est = (25 + fee + Math.max(0, base - route / 16) * 1.2) * (hot ? 2 : 1) * (cross ? cross.mult : 1) * mult * (typeof outCred === 'function' ? outCred() : 1);
   return {to, dist, route, limit, grace, hot, cross, rush:!!rush, mult, fee, est};
 }
 /* what a pick-up has on the counter right now: a short one, a long one (through the gate when there is one), and a rush order */

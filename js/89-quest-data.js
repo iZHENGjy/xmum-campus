@@ -31,6 +31,7 @@
 'use strict';
 window.XQD = (() => {
   const D = {people:{}, npcs:{}, chapters:[], sides:[], diary:{}, msgs:{}, events:[], homesick:{}, watch:[]};
+  const SWING_AT = [-9, -136];   /* the swing (SW in js/89-swing-monkeys.js, loaded later) */
   const K = (pc, touch) => (typeof TOUCH !== 'undefined' && TOUCH) ? touch : pc;
   const G0 = (f, d) => { try { const v = f(); return v === undefined ? d : v; } catch(e){ return d; } };
   const npcAt0 = id => window.XQuest && XQuest.npcAt ? XQuest.npcAt(id) : null;
@@ -284,7 +285,7 @@ window.XQD = (() => {
         done:Q => Q.flag('guide2'),
         hint:{pc:'按 <kbd>P</kbd> 打开游戏指南，往后翻一页', touch:'点「暂停」，再点「指南」，往左滑一页', flash:'#gxPauseBtn'},
         tip:'第一页就是这本日记，往后翻是各种玩法的说明。', guide:'hello'},
-      {id:'c1_swing', opt:true, text:'去音乐岛旁边荡一次秋千', rm:20, at:campusAt([-26, -58]), r:5,
+      {id:'c1_swing', opt:true, text:'去音乐岛旁边荡一次秋千', rm:20, at:SWING_AT, r:5,
         done:Q => Q.ach('swing'),
         hint:{pc:'走到秋千旁按 <kbd>F</kbd> 坐上去，按住 <kbd>空格</kbd> 越荡越高', touch:'走到秋千旁点「上车」坐上去，按住「荡」越荡越高', flash:'#act-f'},
         tip:'秋千在音乐岛西边的草坪上，荡高了松手能飞出去。',
@@ -922,8 +923,8 @@ window.XQD = (() => {
       {id:'c8_d6', hint:{pc:'走回 D6 食堂的外卖点，阿豆跟着你；开车他会坐上来', touch:'走回 D6 食堂的外卖点，阿豆跟着你；开车他会坐上来'}, calmNear:true, text:'带阿豆去 D6 食堂认认外卖点', rm:40, at:campusAt([342, -146.4]), r:6,
         done:Q => Q.near(...campusAt([342, -146.4]), 9) && Q.withMe('adou'),
         tip:'老周在那儿。阿豆有点怕他。'},
-      {id:'c8_swing', hint:{pc:'去音乐岛西边的秋千，阿豆跟着你', touch:'去音乐岛西边的秋千，阿豆跟着你'}, calmNear:true, text:'带阿豆去音乐岛的秋千', rm:40, at:campusAt([-26, -58]), r:5,
-        done:Q => Q.near(...campusAt([-26, -58]), 8) && Q.withMe('adou'),
+      {id:'c8_swing', hint:{pc:'去音乐岛西边的秋千，阿豆跟着你', touch:'去音乐岛西边的秋千，阿豆跟着你'}, calmNear:true, text:'带阿豆去音乐岛的秋千', rm:40, at:SWING_AT, r:5,
+        done:Q => Q.near(...SWING_AT, 8) && Q.withMe('adou'),
         tip:'就是你第一天荡过的那架秋千。'},
       {id:'c8_mamak', hint:{pc:'出南门去 Bell 嘛嘛档的露天座位，阿豆跟着你', touch:'出南门去 Bell 嘛嘛档的露天座位，阿豆跟着你'}, calmNear:true, text:'带阿豆去嘛嘛档喝一杯拉茶', rm:40, at:[127, 330], r:5,
         done:Q => Q.near(127, 330, 9) && Q.withMe('adou'),

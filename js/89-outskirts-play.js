@@ -42,8 +42,8 @@ function opRoute(ax, az, bx, bz){
 /* called by js/50-missions.js: an order that leaves or enters the campus gets a route-based time limit and a pay multiplier */
 function outCross(pk, to){
   if (opZone(pk.x, pk.z) === opZone(to.x, to.z)) return null;
-  const route = opRoute(pk.x, pk.z, to.x, to.z);
-  return {route, limit:Math.round(route / 18 + 20), mult:Math.round((1.2 + route / 3000) * 20) / 20};
+  const route = drivenM(pk.x, pk.z, to.x, to.z) || opRoute(pk.x, pk.z, to.x, to.z);
+  return {route, limit:Math.round(route / 17 + 21), mult:Math.round((1.3 + route / 3000) * 20) / 20};
 }
 /* a start ring with its label: true while the player stands in it (after leaving it once, if it was just used) */
 function opSpot(color, s, x, z, text, r){

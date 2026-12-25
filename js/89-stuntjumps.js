@@ -25,10 +25,10 @@
   const JUMPS = [
     {id:'ly',     x:-100, z:-256, h:1.564,  k:'r', name:'宿舍后墙',   hint:'LY 宿舍北边，贴着围墙的那段环校路'},
     {id:'nw',     x:-432, z:-240, h:-1.515, k:'r', name:'后山脚下',   hint:'校园西北角，环校路拐弯前'},
-    {id:'bridge', x:198,  z:-108, h:1.571,  k:'r', name:'桥头冲刺',   hint:'芙蓉桥东头，往 LY5 的路上'},
-    {id:'hall',   x:-142, z:14,   h:1.326,  k:'r', name:'音乐厅小路', hint:'陈华春音乐厅西北边的小路'},
+    {id:'bridge', x:198,  z:-108, h:1.571,  k:'r', name:'桥头冲刺',   hint:'芙蓉桥北头，LY 宿舍前面那条环湖路'},
+    {id:'hall',   x:-142, z:14,   h:1.326,  k:'r', name:'音乐厅小路', hint:'陈华春音乐厅东北边，教学楼背后的小路'},
     {id:'a5',     x:360,  z:92,   h:Math.PI, k:'r', name:'A5 侧门',    hint:'A5 东边，田径场西侧那条路'},
-    {id:'trail',  x:-351, z:-38,  h:.695,   k:'r', name:'步道入口',   hint:'上山步道口附近的岔路'},
+    {id:'trail',  x:-351, z:-38,  h:.695,   k:'r', name:'步道入口',   hint:'A 区南边的路，快到上山步道口'},
     {id:'se',     x:552,  z:150,  h:3.142,  k:'r', name:'东南转角',   hint:'校园东南角，田径场东边的环校路'},
     {id:'east',   x:558,  z:-32,  h:3.142,  k:'r', name:'东墙直道',   hint:'校园东边的环校路，B1 背后'},
     {id:'peak',   x:-316, z:-183, h:1.833,  k:'h', name:'后山飞瀑',   hint:'后山最高处，观景亭旁边，往下冲'},
@@ -49,8 +49,11 @@
   const TRAPS = [
     {id:'trap_lake', x:83, z:11, h:1.868, k:'r', trap:true, name:'湖边圈套'}
   ];
-  /* those on campus were given on the old plan: they stand on the real road nearest to their old place, the way they faced (third step: choose them again); the summit one goes with the hill */
+  /* those on campus were given on the old plan: they stand on the real road nearest to their old place, the way they faced; the summit one goes with the hill.
+     Four had a building or a fence in the way there and could never rise: they have a place of their own, tried with XJumps.check() */
+  const MOVED = {bridge:[141.4, -218.8, 1.719], hall:[-119.5, 97, -.892], a5:[369.4, 47.7, 3.115], trail:[-400.1, 103, 1.176]};
   for (const J of JUMPS) if (J.z < 264 && Math.abs(J.x) < 640){
+    if (MOVED[J.id]){ [J.x, J.z, J.h] = MOVED[J.id]; continue; }
     if (J.id === 'peak'){ J.x = HILL.sx + 14; J.z = HILL.sz + 6; continue; }
     const [x, z, h] = campusAt([J.x, J.z, J.h]), r = roadNear(x, z); J.x = r.x; J.z = r.z; J.h = Math.cos(r.h - h) < 0 ? r.h + Math.PI : r.h; }
   { const T = TRAPS[0]; [T.x, T.z] = [176, 3]; T.h = Math.atan2(222 - T.x, -40 - T.z); }   /* the bank south of the lake */

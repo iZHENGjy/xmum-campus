@@ -13,10 +13,15 @@
   /* the shortest way a car fits through, on a 4 m grid: roads cost 1, grass 1.9, so it keeps to the road unless that is a long way round.
      Cells are looked at only when the search gets there, and remembered (a tree or a wall does not move). */
   const C = 4, X0 = MAP.x0, Z0 = MAP.z0, W = Math.ceil((MAP.x1 - X0) / C), H = Math.ceil((MAP.z1 - Z0) / C);
-  let cell = null, onRoad = null;
+  let cell = null, onRoad = null, wall = null, wet = null;
   /* the cells on a road, drawn once from the roads (a cell asking every stretch of every road froze the first route for seconds) */
   function start(){
-    if (cell) return; cell = new Uint8Array(W * H); onRoad = new Uint8Array(W * H);
+    if (cell) return; cell = new Uint8Array(W * H); onRoad = new Uint8Array(W * H); wall = new Uint8Array(W * H); wet = new Uint8Array(W * H);
+    /* walls the same way: every collider marks the cells round it, 1 = closer than 4.5 m, 2 = closer than 2 m (the test of hitsBuilding, js/00-core.js, turned round: asking 710 colliders at every cell took seconds in all) */
+    const each = (x0, z0, x1, z1, f) => { for (let v = Math.max(0, Math.floor((z0 - Z0) / C - .5)); v <= Math.min(H - 1, Math.ceil((z1 - Z0) / C)); v++) for (let u = Math.max(0, Math.floor((x0 - X0) / C - .5)); u <= Math.min(W - 1, Math.ceil((x1 - X0) / C)); u++) f(v * W + u, X0 + (u + .5) * C, Z0 + (v + .5) * C); };
+    for (const c of colliders){ if (c.dead) continue; const q = (c.t ? c.r : Math.hypot(c.hx, c.hz) + 2) + 4.6;
+      each(c.cx - q, c.cz - q, c.cx + q, c.cz + q, (i, x, z) => { if (wall[i] === 2) return; const dx = x - c.cx, dz = z - c.cz, lx = Math.abs(dx * c.c - dz * c.s), lz = Math.abs(dx * c.s + dz * c.c), hit = R => c.t ? dx * dx + dz * dz < (c.r + R) * (c.r + R) : lx < c.hx + R && lz < c.hz + R; if (hit(2)) wall[i] = 2; else if (hit(4.5)) wall[i] = 1; }); }
+    for (const L of lakes){ const a = L.map(p => p[0]), b = L.map(p => p[1]); each(Math.min(...a), Math.min(...b), Math.max(...a), Math.max(...b), (i, x, z) => { if (inPoly(x, z, L)) wet[i] = 1; }); }
     for (const r of ROADS_W) if (r.w >= 7 || r.kind === 'road') for (let k = 0; k < r.p.length - 1; k++){ const a = r.p[k], b = r.p[k + 1], h = Math.max(r.w / 2, 3);
       for (let v = Math.max(0, Math.floor((Math.min(a[1], b[1]) - h - Z0) / C)); v <= Math.min(H - 1, Math.floor((Math.max(a[1], b[1]) + h - Z0) / C)); v++) for (let u = Math.max(0, Math.floor((Math.min(a[0], b[0]) - h - X0) / C)); u <= Math.min(W - 1, Math.floor((Math.max(a[0], b[0]) + h - X0) / C)); u++){ const i = v * W + u; if (!onRoad[i] && segDist(cx(i), cz(i), a, b) < h) onRoad[i] = 1; } }
   }
@@ -24,8 +29,8 @@
   function cost(i){   /* 0 = not looked at yet, 255 = blocked, else tenths */
     if (cell[i]) return cell[i];
     const x = cx(i), z = cz(i);
-    if (hitsBuilding(x, z, 2) || outOfMap(x, z, 2) || lakes.some(L => inPoly(x, z, L))) return cell[i] = 255;
-    const tight = hitsBuilding(x, z, 4.5);   /* an arcade or a gap barely wider than the car: only when there is no other way */
+    if (wall[i] === 2 || wet[i] || GR.hit(x, z, 2) || outOfMap(x, z, 2)) return cell[i] = 255;
+    const tight = wall[i] || GR.hit(x, z, 4.5);   /* an arcade or a gap barely wider than the car: only when there is no other way */
     if (onRoad[i]) return cell[i] = tight ? 16 : 10;
     return cell[i] = tight ? 90 : 19;
   }
@@ -69,13 +74,21 @@
     for (let q = bi; q < path.length - 1; q++) left += Math.hypot(path[q + 1][0] - path[q][0], path[q + 1][1] - path[q][1]);
     return {x:path[i][0], z:path[i][1], left};
   }
-  /* look at the grid a little at a time while the opening film plays (3 ms a go), so the first route does not make a phone stutter */
+  /* the length of the way plan() finds, remembered (js/50-missions.js: orders are timed and paid by it) */
+  const lens = new Map();
+  function dist(ax, az, bx, bz){
+    const k = [ax, az, bx, bz].map(Math.round).join(); if (lens.has(k)) return lens.get(k);
+    const p = g(() => plan(ax, az, bx, bz), null); let d = 0;
+    if (p) for (let i = 1; i < p.length; i++) d += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+    if (lens.size > 400) lens.clear(); lens.set(k, d); return d;
+  }
+  /* look at the grid a little at a time (3 ms a go while the opening film plays, 1 ms later on), so the first route does not make a phone stutter */
   let w = 0;
   const warm = setInterval(() => {
-    if (g(() => mode, '') !== 'naiwa') return; if (!g(() => XCh1End.first(), false)){ if (g(() => XQuest.ready, false)) clearInterval(warm); return; }
+    if (g(() => mode, '') !== 'naiwa') return;
     start();
-    const t = performance.now(); while (w < cell.length && performance.now() - t < 3){ for (let k = 0; k < 20 && w < cell.length; k++) cost(w++); }
+    const t = performance.now(); const ms = g(() => XCh1End.first(), false) ? 3 : 1; while (w < cell.length && performance.now() - t < ms){ for (let k = 0; k < 20 && w < cell.length; k++) cost(w++); }
     if (w >= cell.length) clearInterval(warm);
   }, 40);
-  window.XRoadArrow = {next, plan};
+  window.XRoadArrow = {next, plan, dist};
 })();
