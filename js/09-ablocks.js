@@ -133,12 +133,12 @@ function fanBlock(o){
 }
 const P2W = G => P(G.px, G.py);
 
-/* A3's front and sides: tall white piers between the red-framed windows, rising past the parapet of the seventh floor; in the middle the big arched window over the porch */
+/* A3's front, sides and back (the middle of the back is a3Back below): tall white piers between the red-framed windows, rising past the parapet of the seventh floor; in the middle the big arched window over the porch */
 function a3Piers(w, d, y0, y1){
   return deco => {
     const nx = 15, nz = 13;
     for (const s of [-1, 1]){
-      for (let k = 0; k <= nx; k++){ const t = -w / 2 + .5 + (w - 1) * k / nx; if (s > 0 && Math.abs(t) < 8) continue; tbox(deco, 1.25, y1 - y0, 1.7, t, (y0 + y1) / 2, s * (d / 2 + .55), FAN.FIN); tbox(deco, 1.55, .35, 2, t, y1 + .1, s * (d / 2 + .55), FAN.WHITE); }
+      for (let k = 0; k <= nx; k++){ const t = -w / 2 + .5 + (w - 1) * k / nx; if (Math.abs(t) < 8) continue; tbox(deco, 1.25, y1 - y0, 1.7, t, (y0 + y1) / 2, s * (d / 2 + .55), FAN.FIN); tbox(deco, 1.55, .35, 2, t, y1 + .1, s * (d / 2 + .55), FAN.WHITE); }
       for (let k = 1; k < nz; k++){ const t = -d / 2 + .5 + (d - 1) * k / nz; tbox(deco, 1.7, y1 - y0, 1.25, s * (w / 2 + .55), (y0 + y1) / 2, t, FAN.FIN); tbox(deco, 2, .35, 1.55, s * (w / 2 + .55), y1 + .1, t, FAN.WHITE); }
     }
     /* the central bay: two broad piers, a stone wall with a wide round-headed window, a round vent over it, a balcony below */
@@ -151,4 +151,110 @@ function a3Piers(w, d, y0, y1){
     deco.push(geoTint(new THREE.CylinderGeometry(.75, .75, .2, 18).rotateX(Math.PI / 2).translate(0, y1 - .75, zf + .5).toNonIndexed(), '#2b3339'));
     tbox(deco, 14.4, .4, 2, 0, y1 - 10.1, zf + 1, FAN.STONE); tbox(deco, 14.4, .9, .2, 0, y1 - 9.5, zf + 1.9, FAN.WHITE);
   };
+}
+
+/* A3's back, toward the lake, after the school's 360-degree aerial views and film: nearly the front again. A ground floor of round arches, in the middle a curved porch on six round
+   columns, over it one big round-headed window with a red lattice between two broad piers, tall double-height windows beside it, open galleries at the corners.
+   extra() of A3's base block (building(), js/00-core.js): origin in the middle of the base, y = 0 on the level top, the back wall at z = -34.5 */
+function a3Back(deco, k){
+  const B = -34.5, F = -36.5, T = 8.1, P = 73.4 / 15, WALL = '#dcd6c9', DARK = '#2a2a2b', GL = '#2a353d', RED = '#8c2f24', LED = '#f1efea';
+  const push = (geo, col) => deco.push(geoTint(geo.index ? geo.toNonIndexed() : geo, col)), rect = (p, x0, x1, y0, y1) => { p.moveTo(x0, y0); p.lineTo(x1, y0); p.lineTo(x1, y1); p.lineTo(x0, y1); p.lineTo(x0, y0); return p; };
+  /* ---- ground floor: six round arches either side of the porch, dark glazed doors deep in them ---- */
+  const R = 1.62, SP = 4.7;
+  for (const s of [-1, 1]) for (let i = 0; i < 6; i++){
+    const x = s * (2.5 + i) * P + s * P / 2, sh = new THREE.Shape(); sh.moveTo(-P / 2, 0); sh.lineTo(-R, 0); sh.lineTo(-R, SP); sh.absarc(0, SP, R, Math.PI, 0, true); sh.lineTo(R, 0); sh.lineTo(P / 2, 0); sh.lineTo(P / 2, T); sh.lineTo(-P / 2, T); sh.lineTo(-P / 2, 0);
+    push(new THREE.ExtrudeGeometry(sh, {depth:1.2, bevelEnabled:false, curveSegments:10}).translate(x, 0, F), WALL);
+    tbox(deco, R * 2 + .1, SP + R + .1, .06, x, (SP + R) / 2, F + 1.17, DARK);
+    for (const u of [-.8, 0, .8]) tbox(deco, .1, 3.4, .06, x + u, 1.7, F + 1.11, RED); tbox(deco, R * 2, .14, .08, x, 3.45, F + 1.1, RED);
+    tbox(deco, .5, .75, .16, x, SP + R + .3, F - .06, FAN.FIN);
+    if (k.wq) washQuad(k.wq, true, x - R, x + R, SP + R - .3, .2, F + 1, WASH_WARM, .22, .6);
+  }
+  for (const s of [-1, 1]) for (let i = 0; i < 7; i++){ const x = s * Math.min((2.5 + i) * P, 41.45); tbox(deco, 1.25, T - .5, .5, x, (T - .5) / 2 + .5, F - .18, FAN.FIN); tbox(deco, 1.6, .6, .8, x, .3, F - .15, '#a59f92'); }
+  tbox(deco, 84.6, .5, B - F + .5, 0, T + .25, (B + F) / 2 - .25, FAN.WHITE); tbox(deco, 84.2, .28, B - F + .2, 0, T - .2, (B + F) / 2 - .1, FAN.STONE);
+  k.solid(0, (B + F) / 2 - .3, 42.4, 1.1);
+  /* ---- behind the porch: a stone wall with the doors, a row of windows over them and a tall slot at each side ---- */
+  { const X = 2.5 * P, sh = rect(new THREE.Shape(), -X, X, 0, T); sh.holes.push(rect(new THREE.Path(), -3.6, 3.6, .02, 4.4), rect(new THREE.Path(), -3.6, 3.6, 5.5, 6.9)); for (const s of [-1, 1]) sh.holes.push(rect(new THREE.Path(), s * 7.6 - 1.3, s * 7.6 + 1.3, .02, 6.9));
+    push(new THREE.ExtrudeGeometry(sh, {depth:1.2, bevelEnabled:false}).translate(0, 0, F), WALL); tbox(deco, 20, 7.1, .06, 0, 3.55, F + 1.17, GL);
+    for (let i = 0; i <= 6; i++){ const x = -3.6 + 1.2 * i; tbox(deco, i % 2 ? .08 : .16, 4.4, .1, x, 2.2, F + 1.08, '#8f979c'); tbox(deco, .08, 1.4, .1, x, 6.2, F + 1.08, '#8f979c'); } tbox(deco, 7.2, .14, .12, 0, 3, F + 1.08, '#8f979c');
+    for (const s of [-1, 1]) for (const y of [2.3, 4.6]) tbox(deco, 2.6, .14, .1, s * 7.6, y, F + 1.08, '#8f979c');
+    tbox(deco, 8.6, .9, .25, 0, 4.95, F - .1, FAN.STONE);
+    if (k.wq){ washQuad(k.wq, true, -3.6, 3.6, 4.4, .1, F + 1, WASH_WARM, .34, .7); for (const s of [-1, 1]) washQuad(k.wq, true, s * 7.6 - 1.3, s * 7.6 + 1.3, 6.9, .1, F + 1, WASH_WARM, .34, .7); } }
+  /* ---- the porch: six columns on a shallow arc, a curved entablature with the hall's name in gold, a flat grey deck ---- */
+  { const n = 6, X = 11.6, Z = F - 1.9, zc = x => Z - 2.8 * (1 - (x / X) ** 2), E0 = 7.7, E1 = 9.5;
+    for (let i = 0; i < n; i++){ const x = -X + 2 * X * i / (n - 1), z = zc(x);
+      push(new THREE.CylinderGeometry(.7, .84, E0 - 1, 18).translate(x, .6 + (E0 - 1) / 2, z), LED); push(new THREE.CylinderGeometry(1.02, 1.08, .6, 18).translate(x, .3, z), '#b7b0a4');
+      push(new THREE.CylinderGeometry(1, .72, .42, 18).translate(x, E0 - .2, z), FAN.WHITE); k.solid(x, z, 1); }
+    /* a slab that follows the arc, from o0 in front of the columns' line to o1 behind it (o1 null: back to the wall) */
+    const arc = (hx, o0, o1, y0, y1, col) => { const sh = new THREE.Shape(), m = 20, at = i => -hx + 2 * hx * i / m; for (let i = 0; i <= m; i++) i ? sh.lineTo(at(i), zc(at(i)) - o0) : sh.moveTo(at(i), zc(at(i)) - o0); if (o1 == null){ sh.lineTo(hx, B); sh.lineTo(-hx, B); } else for (let i = m; i >= 0; i--) sh.lineTo(at(i), zc(at(i)) + o1); sh.lineTo(-hx, zc(-hx) - o0);
+      push(new THREE.ExtrudeGeometry(sh, {depth:y1 - y0, bevelEnabled:false}).rotateX(Math.PI / 2).translate(0, y1, 0), col); };
+    arc(12.7, .85, .85, E0, E1, WALL); arc(12.95, 1.25, .95, E1, E1 + .38, FAN.WHITE); arc(12.75, .98, .9, E0 + .5, E0 + .62, FAN.STONE); arc(12.3, 0, null, E0 + .5, E1 - .1, '#8b8c8b');
+    for (const s of [-1, 1]) tbox(deco, 1.7, E1 - E0, F - Z + 1.4, s * 11.85, (E0 + E1) / 2, (F + Z) / 2 + .7, WALL);
+    if (k.wq) washQuad(k.wq, true, -X, X, .3, E0, F - .3, WASH_WARM, .3, .75);
+    /* the name */
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 80; const g = c.getContext('2d'); g.fillStyle = '#d9a441'; g.font = '700 58px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const t = "PEOPLE'S GREAT HALL"; if ('letterSpacing' in g) g.letterSpacing = '12px'; g.fillText(t, 512, 42, 1000);
+    const tx = new THREE.CanvasTexture(c); tx.anisotropy = ANISO; const pos = [], uv = [], W = 7, m = 14;
+    for (let i = 0; i < m; i++){ const a = W - 2 * W * i / m, b = W - 2 * W * (i + 1) / m, za = zc(a) - .9, zb = zc(b) - .9, y0 = E0 + .68, y1 = E1 - .06, u0 = i / m, u1 = (i + 1) / m; pos.push(a, y0, za, b, y0, zb, b, y1, zb, a, y0, za, b, y1, zb, a, y1, za); uv.push(u0, 0, u1, 0, u1, 1, u0, 0, u1, 1, u0, 1); }
+    const ng = new THREE.BufferGeometry(); ng.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ng.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); ng.computeVertexNormals();
+    const nm = new THREE.Mesh(ng, M('#ffffff', {map:tx, alphaTest:.45, roughness:.5})); k.g.add(nm); k.parts.push(nm); }
+  /* ---- over it: the big window between two broad piers, a white balcony, the glazed hall below it ---- */
+  { const y1 = 28, FZ = -35.7, X = 5.05, sh = rect(new THREE.Shape(), -X, X, 8.6, y1), a = new THREE.Path(), HW = 4.45; a.moveTo(-HW, 15.4); a.lineTo(HW, 15.4); a.lineTo(HW, 22.6); a.absellipse(0, 22.6, HW, 3, 0, Math.PI, false); a.lineTo(-HW, 15.4); sh.holes.push(a, rect(new THREE.Path(), -HW, HW, 9.95, 14));
+    push(new THREE.ExtrudeGeometry(sh, {depth:1.1, bevelEnabled:false, curveSegments:14}).translate(0, 0, FZ), '#cfc9bd'); tbox(deco, X * 2, 17.4, .08, 0, 17.6, FZ + 1.12, '#25313a');
+    for (const s of [-1, 1]){ tbox(deco, 1.9, 20.2, 2.3, s * 5.95, 18.7, -35.2, LED); tbox(deco, 2.3, .4, 2.7, s * 5.95, 28.95, -35.2, FAN.WHITE); }
+    tbox(deco, 14.2, .5, 1.6, 0, y1 + .1, -35.3, FAN.WHITE);
+    for (const y of [18.6, 22.2]) tbox(deco, HW * 2, .55, .16, 0, y, FZ + .98, '#56636a'); for (let i = 0; i <= 8; i++) if (i % 2 === 0) tbox(deco, .1, 9.8, .1, -HW + HW * 2 * i / 8, 20.2, FZ + 1.02, '#4a565d');
+    for (let i = 0; i < 9; i++) tbox(deco, .17, 8.4, .14, -2.4 + .6 * i, 20.2, FZ + .84, RED); for (const y of [17, 19.6, 21.2, 23.8]) tbox(deco, 5, .16, .12, 0, y, FZ + .82, RED);
+    for (let i = 0; i < 10; i++) tbox(deco, .15, 3.7, .2, -2.25 + .5 * i, 12, FZ + .7, LED);
+    tbox(deco, 10.2, 1.25, .3, 0, 14.75, FZ - .55, FAN.WHITE); tbox(deco, 10.2, .25, 1.2, 0, 14.15, FZ - .1, FAN.STONE);
+    if (k.wq){ washQuad(k.wq, true, -HW, HW, 25, 15.5, FZ + .7, WASH_WARM, .2, .5); washQuad(k.wq, true, -HW, HW, 14, 10, FZ + .6, WASH_WARM, .25, .6); }
+    /* green over the edge of the terrace */
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) push(new THREE.IcosahedronGeometry(.75 + .2 * (i % 2), 0).translate(s * (7.4 + i * 1.05), 27.9 + .25 * ((i + 1) % 2), -33.6), i % 2 ? '#5c9440' : '#4c8136'); }
+  /* ---- the two lowest floors above the arches are one tall window in each bay; the corner bays are open galleries, on the back and round the corner ---- */
+  for (const s of [-1, 1]) for (let i = 0; i < 5; i++){ const x = s * (i ? (2.5 + i - .5) * P : 9.25), w = i ? P - 1.35 : 4.6;
+    tbox(deco, w, 5.4, .16, x, 12.55, B - .06, GL); tbox(deco, w, .95, .22, x, 14.8, B - .08, RED); for (const u of [-.12, .12]) tbox(deco, .13, 5.4, .24, x + u, 12.55, B - .1, RED); for (const u of [-.27, .27]) tbox(deco, .1, 5.4, .2, x + u * w, 12.55, B - .09, '#5d666c'); tbox(deco, w, .1, .2, x, 12.2, B - .09, '#5d666c');
+    if (k.wq) washQuad(k.wq, true, x - w / 2, x + w / 2, 14.4, 9.9, B - .3, WASH_WARM, .18, .5); }
+  for (const s of [-1, 1]) for (let f = 2; f < 7; f++){ const y = 1 + f * 3.6;
+    tbox(deco, P - 1.3, 2.45, .16, s * 34.25, y + 2.05, B - .06, '#3b3733'); tbox(deco, P - 1.3, .95, .3, s * 34.25, y + .55, B - .3, FAN.WHITE); tbox(deco, P - 1.3, .08, .1, s * 34.25, y + 1.35, B - .3, '#5a2a22');
+    tbox(deco, .16, 2.45, 3.85, s * 37.26, y + 2.05, -31.4, '#3b3733'); tbox(deco, .3, .95, 3.85, s * 37.5, y + .55, -31.4, FAN.WHITE); tbox(deco, .1, .08, 3.85, s * 37.5, y + 1.35, -31.4, '#5a2a22'); }
+}
+
+/* ---- the granite court behind A3: a level landing under the porch, then broad shallow steps that go down with the land; a dark strip on every edge. Follows the ground, so it can lie flat in black-hole mode ---- */
+function a3Court(){
+  /* the land also falls to the east, 1.5 m over the width of the court: every tread leans with it, so feet and wheels stay on the stone */
+  const {x:cx, hw, z0, z1} = AZ.COURT, parts = [], gy = (x, z) => Math.min(AZ.H, AZ.gnd(x, z)), SL = ['#c9c5bb', '#c3bfb5', '#cdc9c0', '#bfbbb0'], ZL = 35.6, n = 8, D = (ZL - z1) / n;
+  const lean = (from, zm) => { for (let i = from; i < parts.length; i++){ const a = parts[i].attributes.position; for (let v = 0; v < a.count; v++) a.setY(v, a.getY(v) + gy(a.getX(v), zm)); } };
+  const tread = (za, zb) => { const nx = Math.round(hw * 2 / 2.4), l = za - zb, z = (za + zb) / 2, from = parts.length;
+    for (let i = 0; i < nx; i++) tbox(parts, hw * 2 / nx, 1, l, cx - hw + hw * 2 * (i + .5) / nx, -.38, z, SL[(hash2(i * 5 + 3, Math.round(za * 7)) * 4) | 0]);
+    for (let i = 0; i < nx; i++) tbox(parts, hw * 2 / nx, .03, .28, cx - hw + hw * 2 * (i + .5) / nx, .12, zb + .16, '#6f6b64');
+    for (const s of [-1, 1]) tbox(parts, .5, 1.1, l + .02, cx + s * (hw + .25), -.38, z, '#b3ada0'); lean(from, za - l * .15); };
+  tread(z0, 39); tread(39, ZL);
+  for (let i = 0; i < n; i++) tread(ZL - i * D, ZL - (i + 1) * D);
+  const m = new THREE.Mesh(geoMerge(parts), decoMat); m.castShadow = m.receiveShadow = true; scene.add(m); azFlatAs(m, (x, y, z) => y - gy(Math.max(cx - hw, Math.min(cx + hw, x)), Math.max(z1, Math.min(z0, z))));
+}
+
+/* ---- 连廊: the covered walks over the brick paths either side of A3 (AZ.LINKS): white columns, a higher hipped roof across the path with green ridges, lower wings to the walls.
+   4.4 m clear under the middle, so cars drive through ---- */
+function rowWalks(){
+  for (const l of AZ.LINKS){
+    const parts = [], roofs = {tile:[], ridge:[]}, H = AZ.H, WHITE = '#f4efe6', GREEN = '#2f5b3c', z = l.z, info = {name:l.name, tag:'景观', desc:'教学楼之间挡雨的连廊：白柱子、橙瓦顶，中间高、两头低，横跨在红砖路上。底下够高，车能直接开过去。'};
+    const col = (x, dz, h) => { parts.push(geoTint(new THREE.CylinderGeometry(.22, .26, h, 12).translate(x, H + h / 2, z + dz).toNonIndexed(), WHITE)); tbox(parts, .72, .34, .72, x, H + .17, z + dz, '#d8d1c4'); tbox(parts, .56, .18, .56, x, H + h - .12, z + dz, '#e4ddd0'); AZ.cols.push(addCircle(x, z + dz, .32)); };
+    /* tiles: a flat slope from the eave a-b up to c-d, wound to face up */
+    const slope = (a, b, c, d) => { const u = Math.hypot(b[0] - a[0], b[2] - a[2]), v = Math.hypot((c[0] + d[0] - a[0] - b[0]) / 2, c[1] - a[1], (c[2] + d[2] - a[2] - b[2]) / 2) * 2 / TILE_V, ux = (b[0] - a[0]) / u, uz = (b[2] - a[2]) / u, U = p => ((p[0] - a[0]) * ux + (p[2] - a[2]) * uz) * 2 / TILE_U, up = (b[2] - a[2]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[2] - a[2]) > 0;
+      const T3 = (p, q, r) => { const o = up ? [p, q, r] : [p, r, q], ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(o.flat(), 3)); ge.setAttribute('uv', new THREE.Float32BufferAttribute(o.flatMap(w => [U(w), w[1] > a[1] + .01 ? v : 0]), 2)); ge.computeVertexNormals(); roofs.tile.push(ge); };
+      T3(a, b, c); T3(a, c, d); };
+    const rod = (a, b, r) => parts.push(geoTint(rodGeo(r, r, a, b, 5).toNonIndexed(), GREEN));
+    /* the middle, over the path */
+    { const hx = 5.2, hz = 4.7, r = 1.5, h = 4.4, y = H + h + .5, t = y + 2.5, c = l.c, A = [c - hx, y, z + hz], B = [c + hx, y, z + hz], C = [c + hx, y, z - hz], D = [c - hx, y, z - hz], P = [c - r, t, z], Q = [c + r, t, z];
+      slope(A, B, Q, P); slope(C, D, P, Q); slope(B, C, Q, Q); slope(D, A, P, P); for (const [a, b] of [[A, P], [B, Q], [C, Q], [D, P]]) rod(a, b, .16); rod(P, Q, .24);
+      tbox(parts, hx * 2, .2, hz * 2, c, y - .1, z, '#e9e2d4'); for (const s of [-1, 1]){ tbox(parts, hx * 2 + .06, .24, .1, c, y - .06, z + s * hz, GREEN); tbox(parts, .1, .24, hz * 2 + .06, c + s * hx, y - .06, z, GREEN); }
+      for (const s of [-1, 1]){ tbox(parts, 8.9, .42, .34, c, H + h + .1, z + s * 3.7, WHITE); tbox(parts, .34, .42, 7.7, c + s * 4.25, H + h + .1, z, WHITE); for (const e of [-1, 1]) col(c + s * 4.25, e * 3.7, h); } }
+    /* the wings: a lower ridge from under the middle roof to the wall */
+    for (const [xa, xb] of [[l.x0, l.c - 4.1], [l.c + 4.1, l.x1]]){ if (xb - xa < .6) continue; const h = 3.3, y = H + h + .35, t = y + 1.15, hz = 2.75, mx = (xa + xb) / 2, L = xb - xa;
+      slope([xa, y, z + hz], [xb, y, z + hz], [xb, t, z], [xa, t, z]); slope([xb, y, z - hz], [xa, y, z - hz], [xa, t, z], [xb, t, z]); rod([xa, t, z], [xb, t, z], .18);
+      tbox(parts, L, .16, hz * 2, mx, y - .08, z, '#e9e2d4'); for (const s of [-1, 1]){ tbox(parts, L, .2, .1, mx, y - .06, z + s * hz, GREEN); tbox(parts, L, .34, .28, mx, H + h + .05, z + s * 1.95, WHITE); }
+      const wall = xa === l.x0 ? xa + .5 : xb - .5, n = Math.max(1, Math.round((L - .5) / 3.3)); for (let i = 0; i < n; i++) for (const s of [-1, 1]) col(wall + (xa === l.x0 ? 1 : -1) * (L - .5) * i / n, s * 1.95, h);
+      tbox(parts, L + (xa === l.x0 ? 1.6 : 1.6), .1, 4.6, mx + (xa === l.x0 ? .8 : -.8), H + .07, z, '#cfcabf'); }
+    const m = new THREE.Mesh(geoMerge(parts), decoMat); m.castShadow = m.receiveShadow = true; scene.add(m);
+    for (const o of [m, ...roofMeshes(roofs, roofMat('#bd5a2c'), scene)]){ o.userData.info = info; pickables.push(o); azFlatAs(o, (x, y) => y - H); }
+    addLabel('连廊', l.c, 9, z, true);   /* labels are lifted onto the ground under them by azFollow */
+  }
 }

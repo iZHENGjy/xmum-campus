@@ -358,7 +358,7 @@ XI18N.add({
 '正面是一道弧形的大立面：六根粗大的方柱、正门两边两根圆柱，柱间是深蓝色的竖条玻璃窗，正门上方竖写着金色的「陈华春音乐厅」。门前是一大片灰色石砖广场。':'Its front is a great curved façade: six massive square columns and two round ones by the door, with tall deep-blue windows between them and the gold name above the entrance. A wide grey stone plaza lies in front.',
 '后山观景亭':'Back Hill Pavilion', '后山步道':'Back Hill trail', '上山步道':'Hill trail',
 '校园西北角的后山，满山是树林和油棕，山顶有一座两层檐的红顶凉亭。从山脚的石阶步道走上去大约 26 米高，能看到 LY 宿舍楼、音乐岛和整片湖；山脊往东一直通到猴山。':'The back hill in the north-west corner, covered in forest and oil palms, with a red two-tier pavilion on top. The stone-step trail climbs about 26 m; from there you see the LY dorms, Music Island and the whole lake. The ridge runs east to Monkey Hill.',
-'地下停车场':'Underground car park', '连廊':'Covered walkway', '湖边亭':'Lakeside pavilion', '桥头亭':'Bridge pavilion',
+'地下停车场':'Underground car park', '连廊':'Covered walkway', 'A2–A3 连廊':'A2–A3 covered walkway', 'A3–A4 连廊':'A3–A4 covered walkway', '教学楼之间挡雨的连廊：白柱子、橙瓦顶，中间高、两头低，横跨在红砖路上。底下够高，车能直接开过去。':'A covered walkway between the teaching blocks: white columns and an orange tiled roof, higher in the middle, crossing the brick path. There is room to drive under it.', '湖边亭':'Lakeside pavilion', '桥头亭':'Bridge pavilion',
 '停车场':'Car park', '下雨':'Rain', '来一场午后阵雨':'Bring on an afternoon shower', '时间和天气':'Time & weather',
 '下雨了':'It\'s raining', '雪邦的午后阵雨，一会儿就停':'A Sepang afternoon shower; it\'ll pass soon',
 '奶娃航空':'Naiwa Air', '擦身而过':'Near miss', '撞倒':'Knocked over',

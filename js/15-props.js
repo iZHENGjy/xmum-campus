@@ -186,7 +186,7 @@ function signpost(x, z, ry, boards){
 }
 /* each board faces +z (south) unless turned; arrows are as seen by someone facing the board */
 signpost(90, 226, 0, [['A3 百姓大楼', '↑'], ['中心湖 · LY 宿舍', '↑'], ['B1 · D6 · 田径场', '→'], ['A1 · 音乐厅 · 二期', '←']]);
-signpost(117, 32, 0, [['中心湖 · LY 宿舍区', '↑'], ['D6 食堂 · B1', '→'], ['音乐岛', '←']]);
+signpost(124, 29, 0, [['中心湖 · LY 宿舍区', '↑'], ['D6 食堂 · B1', '→'], ['音乐岛', '←']]);
 signpost(...planXZ(1560, 535), 0, [['D6 食堂 · D 区宿舍', '↑'], ['B1 学生活动中心', '→'], ['田径场 · 户外球场', '→'], ['A5 · A4', '←']]);
 signpost(...planXZ(1030, 240), 0, [['LY3 食堂', '↑'], ['LY 宿舍区', '↑'], ['南门 · A3', '↓']]);
 
