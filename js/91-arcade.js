@@ -533,7 +533,7 @@ function arcEsc(){
 function arcActor(root, o){
   o = o || {};
   const A = makeNaiwa(), [aL, aR] = A.arms, [eL, eR] = A.elbows, [lL, lR] = A.legs;
-  if (o.color) A.mats.skin.color.set(o.color);
+  if (o.color){ A.mats.skin.color.set(o.color); if (A.tone) A.tone(); }
   if (o.belly) A.mats.belly.color.set(o.belly);
   root.add(A.root);
   const a = {obj:A.root, parts:A, x:0, z:0, y:0, h:0, spd:0, walkT:0, up:false, lean:0,
@@ -542,7 +542,8 @@ function arcActor(root, o){
       const sw = mv ? Math.sin(a.walkT) : 0;
       lL.rotation.x = air ? -.6 : sw * .55; lR.rotation.x = air ? -.6 : -sw * .55;
       if (a.up || air){ aL.rotation.set(-.2, 0, a.up ? 2.5 : 1.3); aR.rotation.set(-.2, 0, a.up ? -2.5 : -1.3); eL.rotation.set(-.3, 0, 0); eR.rotation.set(-.3, 0, 0); }
-      else { aL.rotation.set(-.32 - sw * .35, 0, .36); aR.rotation.set(-.32 + sw * .35, 0, -.36); eL.rotation.set(-1.22, 0, -.32); eR.rotation.set(-1.22, 0, .32); }
+      else if (mv){ aL.rotation.set(-.12 - sw * .6, 0, .5); aR.rotation.set(-.12 + sw * .6, 0, -.5); eL.rotation.set(-.8, 0, -.1); eR.rotation.set(-.8, 0, .1); }
+      else { aL.rotation.set(NW_REST.sx, 0, NW_REST.sz); aR.rotation.set(NW_REST.sx, 0, -NW_REST.sz); eL.rotation.set(NW_REST.ex, 0, NW_REST.ez); eR.rotation.set(NW_REST.ex, 0, -NW_REST.ez); }
       A.body.rotation.set(a.lean, 0, sw * .08); A.body.position.y = mv ? Math.abs(sw) * .05 : 0;
       A.root.position.set(a.x, a.y, a.z); A.root.rotation.y = a.h;
     }};

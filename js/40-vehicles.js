@@ -375,13 +375,14 @@ function nwRoofRing(kind, shape){
     const s = sh.s || 1, y0 = roofAt(seat[0], seat[2]), top = seat[1] + S * (s * 1.825 - NW_SIT_DROP);
     if (y0 == null || y0 < seat[1] + .6 || y0 > top - .3) return null;     /* no roof over the seat, or the head fits under it */
     const at = (th, y, off) => { const p = nwOnBody(th, ((y - seat[1]) / S + NW_SIT_DROP) / s, off); return [seat[0] + S * s * p[0], seat[2] + S * s * p[2]]; };
-    const pts = [], N = 32;
+    /* a roof as low as the shoulders: the arms reach out over the windscreen, so only the part behind them is sealed */
+    const yb = ((y0 - seat[1]) / S + NW_SIT_DROP) / s, low = yb > .9 && yb < 1.42, pts = [], N = 32;
     for (let i = 0; i < N; i++){
-      const th = i / N * Math.PI * 2; let y = y0;
+      const th = low ? 1.75 + i / (N - 1) * (Math.PI * 2 - 3.5) : i / N * Math.PI * 2; let y = y0;
       for (let k = 0; k < 3; k++){ const [x, z] = at(th, y, .02), r = roofAt(x, z); if (r == null) break; y = r; }   /* follow the curve of the roof */
-      const [x, z] = at(th, y, .03); pts.push(new THREE.Vector3(x, y + .012, z));
+      const [x, z] = at(th, y, low && (i === 0 || i === N - 1) ? -.05 : .03); pts.push(new THREE.Vector3(x, y + .012, z));
     }
-    const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 64, .05, 6, true); g.keep = true;
+    const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, !low), 64, .05, 6, !low); g.keep = true;
     return g;
   });
 }
@@ -592,8 +593,8 @@ function updateFoot(dt){
     const fst = footBlocked(nw.x, nw.z);
     if (fst || !footBlocked(nw.x + dx * v, nw.z)) nw.x += dx * v;
     if (fst || !footBlocked(nw.x, nw.z + dz * v)) nw.z += dz * v;
-    nw.spd = v / dt; nw.walkT += dt * (run ? 13 : 9);
-    if (Math.floor(nw.walkT / Math.PI) !== Math.floor((nw.walkT - dt * (run ? 13 : 9)) / Math.PI)) knockAround(nw.x, nw.z, 1.6, nw.x - dx, nw.z - dz);
+    nw.spd = v / dt; nw.walkT += dt * (run ? 16 : 11.5);
+    if (Math.floor(nw.walkT / Math.PI) !== Math.floor((nw.walkT - dt * (run ? 16 : 11.5)) / Math.PI)) knockAround(nw.x, nw.z, 1.6, nw.x - dx, nw.z - dz);
   }
   const g = groundAt(nw.x, nw.z);
   if (nw.air){ nw.vy -= 24 * dt; nw.y += nw.vy * dt; if (nw.y <= g){ nw.y = g; nw.air = false; if (nw.vy < -8){ sfx.thud(.4); dustBurst(nw.x, .3, nw.z, 3, 2); } } }

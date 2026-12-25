@@ -174,7 +174,7 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
     let lean = 0, roll = A.roll0 || 0, yaw = A.yaw0 || 0, lift = 0, bob = 0, mouth = .018, eye = 1, lLx = 0, lRx = 0;
     const L = Object.assign({}, REST), R = Object.assign({}, REST);
     if (A.sit){ lift = -SIT_DROP; lLx = lRx = -1.4; L.sx = R.sx = -.75; L.sz = R.sz = .22; L.ex = R.ex = -.75; L.ez = R.ez = -.3; }
-    else if (moving){ const w = A.wph; roll += Math.sin(w) * .08; lLx = Math.sin(w) * .55; lRx = -lLx; L.sx = -.25 - Math.sin(w) * .35; R.sx = -.25 + Math.sin(w) * .35; L.sz = R.sz = .38; L.ex = R.ex = -1.1; bob = Math.abs(Math.sin(w)) * .05; }
+    else if (moving){ const w = A.wph; roll += Math.sin(w) * .08; lLx = Math.sin(w) * .55; lRx = -lLx; L.sx = -.25 - Math.sin(w) * .35; R.sx = -.25 + Math.sin(w) * .35; L.sz = R.sz = .5; L.ex = R.ex = -.8; L.ez = R.ez = -.1; bob = Math.abs(Math.sin(w)) * .05; }
     else { bob = Math.sin(A.tt * 2) * .006; L.ex += Math.sin(A.tt * 2) * .03; R.ex += Math.sin(A.tt * 2) * .03; }
     if (A.look) yaw += Math.sin(A.tt * 1.7) * .8 * A.look + Math.sin(A.tt * 3.1) * .12 * A.look;
     if (A.up) lean -= .34 * A.up;
@@ -184,7 +184,7 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
       else if (t > 3) A.laughT = null;
     }
     if (A.flag){ R.sx = 0; R.sz = 2.74 + Math.sin(A.tt * 2.2) * .05; R.ex = -.12; R.ez = 0; A.flag.rotation.y = Math.sin(A.tt * 3) * .22; }
-    else if (A.wave){ const w = A.wave; R.sx = REST.sx - w * .1; R.sz = REST.sz + w * 2.1; R.ex = REST.ex + w * (.6 + Math.sin(A.tt * 9) * .45); R.ez = -.32; }
+    else if (A.wave){ const w = A.wave; R.sx = REST.sx - w * .1; R.sz = REST.sz + w * 1.85; R.ex = REST.ex + w * (.6 + Math.sin(A.tt * 9) * .45); R.ez = -.32; }
     if (A.talk > 0){ A.talk -= dt; mouth = Math.max(mouth, .02 + Math.abs(Math.sin(A.tt * 12)) * .05); }
     if (A.smile){ mouth = Math.max(mouth, .018 + .035 * A.smile); eye = 1 - .5 * A.smile; }
     const blink = ((A.tt + 1.3) % 3.7) < .12 ? .1 : 1;

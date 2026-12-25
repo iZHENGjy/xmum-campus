@@ -750,7 +750,7 @@
       const lg = new THREE.LatheGeometry(prof, 14), lp = lg.attributes.position, col = new Float32Array(lp.count * 3);
       for (let i = 0; i < lp.count; i++){
         const x = lp.getX(i) * nwW, y = lp.getY(i), z = lp.getZ(i) * nwW, th = Math.atan2(x, z), q = nwShape(x, y, z, Math.hypot(x, z));
-        const c = Math.pow(th / 1.02, 2) + Math.pow((y - 1) / .305, 2) <= 1 ? belly : skin;
+        const b = (y - .95) / .32, c = Math.pow(th / (1.2 * (1 - .3 * Math.max(0, b))), 2) + b * b <= 1 ? belly : skin;
         col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; lp.setXYZ(i, q[0], q[1], q[2]);
       }
       lg.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -758,20 +758,21 @@
       bodyParts.push(piece(lg, sk0, N.body, null, cloth));
     });
     /* 眼睛、胳膊、手（胳膊按休息姿势烤进身体里）、腿和脚 */
+    const blob = (m, a, b) => { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); const B = m.geometry.boundingBox, c = B.getCenter(new THREE.Vector3()), s = B.getSize(new THREE.Vector3()); return geoAt(new THREE.SphereGeometry(.5, a, b), c.x, c.y, c.z, 0, 0, 0, s.x, s.y, s.z); };
     for (const e of N.eyes || []){
       const ms = e.children.filter(x => x.isMesh);
-      if (ms[0]) bodyParts.push(piece(geoAt(new THREE.SphereGeometry(.064, 6, 4), 0, 0, 0, 0, 0, 0, 1, 1, .62), ms[0], N.body, iris));
-      if (ms[2]) bodyParts.push(piece(geoAt(new THREE.SphereGeometry(.033, 5, 3), 0, 0, 0, 0, 0, 0, 1, 1, .5), ms[2], N.body, new THREE.Color('#141210')));
+      if (ms[0]) bodyParts.push(piece(blob(ms[0], 6, 4), ms[0], N.body, iris));
+      if (ms[2]) bodyParts.push(piece(blob(ms[2], 5, 3), ms[2], N.body, new THREE.Color('#141210')));
     }
     for (let i = 0; i < 2; i++){
-      const up = N.arms[i] && N.arms[i].children.find(x => x.isMesh), el = N.elbows && N.elbows[i];
-      const em = el ? el.children.filter(x => x.isMesh) : [];
-      if (up) bodyParts.push(piece(nwCapsule(.09, .078, .27, 8, 2), up, N.body, skin, cloth));
-      if (em[0]) bodyParts.push(piece(nwCapsule(.078, .066, .22, 8, 2), em[0], N.body, skin, cloth));
-      if (em[1]) bodyParts.push(piece(geoAt(new THREE.SphereGeometry(.074, 6, 4), 0, -.01, 0, 0, 0, 0, 1, .92, .72), em[1], N.body, hand));
-      const lm = N.legs[i] ? N.legs[i].children.filter(x => x.isMesh) : [];
-      if (lm[0]) legParts[i].push(piece(nwCapsule(.145, .112, .46, 8, 2), lm[0], N.legs[i], skin, cloth));
-      if (lm[1]) legParts[i].push(piece(geoAt(new THREE.SphereGeometry(1, 8, 4), 0, -.56, .1, 0, 0, 0, .125, .062, .23), lm[1], N.legs[i], foot));
+      nwWith(N.shape, () => {
+        const am = nwArmMesh(N.body, N.arms[i], N.elbows[i], i ? -1 : 1, M.skin, {seg:7, fine:false}); am.updateMatrixWorld(true); N.body.remove(am);
+        bodyParts.push(piece(am.geometry, am, N.body, skin, cloth));
+      });
+      const hd = N.wrists[i].o, ft = N.feet[i], lm = N.legs[i].children.find(x => x.isMesh);
+      bodyParts.push(piece(blob(hd, 6, 4), hd, N.body, hand));
+      legParts[i].push(piece(new THREE.LatheGeometry([[.07, -.52], [.09, -.4], [.125, -.22], [.15, -.06], [.14, .06], [0, .15]].map(p => new THREE.Vector2(p[0], p[1])), 8), lm, N.legs[i], skin, cloth));
+      legParts[i].push(piece(blob(ft, 8, 4), ft, N.legs[i], foot));
     }
     /* 配件：每个网格换成同样大小、同样颜色的小椭球（扁的用小方块），最多 16 块 */
     g(() => nwDress(N, only(k => k !== 'outfit'), {shadow:false})); N.root.updateMatrixWorld(true);
@@ -989,6 +990,15 @@
     }
     wantLod = out;
   }
+  /* 完整模型和自己的奶娃用同一套动作（js/30-naiwa.js 的 nwMove）；身体皮肤的弯曲比较费，只给 14 米以内的算 */
+  const _gq = {}, _still = {hy:0, hp:0, hr:0, bx:0, by:0, bz:0};
+  function moveGhost(G, dt, st, bike){
+    const n = G.n, q = _gq, m = n.mv || (n.mv = nwNewMove()), vy = dt > 0 && G.py != null ? (G.y - G.py) / dt : 0; G.py = G.y; G.vy = (G.vy || 0) + (vy - (G.vy || 0)) * Math.min(1, dt * 14);
+    G.airT = st === 'idle' && Math.abs(G.vy) > 3.2 && Math.abs(G.vy) < 40 ? .22 : Math.max(0, (G.airT || 0) - dt);
+    q.st = st; q.t = 0; q.h = G.h; q.spd = st === 'sit' ? 0 : G.spd > .4 ? G.spd : 0; q.walkT = G.walkT; q.air = G.airT > 0; q.y = G.y; q.vy = G.vy; q.spin = 0; q.steer = st === 'sit' ? Math.max(-1, Math.min(1, m.turn * .6)) : 0; q.bike = bike; q.up = 0; q.plain = false;
+    const d = nwMove(n, m, q, dt, performance.now() / 1000 + (G.seed || (G.seed = Math.random() * 50)));
+    nwSoften(n, camera.position.distanceToSquared(n.root.position) < 196 ? d : _still);
+  }
   function frame(now){
     requestAnimationFrame(frame);
     const dt = Math.min(.1, (now - lastFrame) / 1000); lastFrame = now;
@@ -1026,13 +1036,16 @@
         G.car.x = G.x; G.car.z = G.z; G.car.h = G.h;
         G.car.root.position.set(G.x, G.y, G.z); G.car.root.rotation.set(0, G.h, 0);
         const w = G.spd * dt / (G.car.T.r || .35); G.car.wheels.forEach(wh => { wh.rotation.x += w; });
-        nwSitPose(G.n, G.car.T.bike);
+        if (G.n.lite) nwSitPose(G.n, G.car.T.bike); else moveGhost(G, dt, 'sit', !!G.car.T.bike);
       } else if (G.n){
         G.n.root.position.set(G.x, G.y, G.z); G.n.root.rotation.y = G.h;
-        const moving = G.spd > .4; if (moving) G.walkT += dt * Math.min(14, 4 + G.spd * 1.1);
-        const sw = moving ? Math.sin(G.walkT) : 0, [aL, aR] = G.n.arms, [lL, lR] = G.n.legs;
-        lL.rotation.set(sw * .55, 0, 0); lR.rotation.set(-sw * .55, 0, 0); aL.rotation.set(-.35 - sw * .4, 0, .1); aR.rotation.set(-.35 + sw * .4, 0, -.1);
-        G.n.body.position.y = moving ? Math.abs(sw) * .05 : 0; G.n.body.rotation.set(0, 0, sw * .09);
+        const moving = G.spd > .4; if (moving) G.walkT += dt * Math.min(16, 5 + G.spd * 1.25);
+        if (!G.n.lite) moveGhost(G, dt, 'idle', false);
+        else {
+          const sw = moving ? Math.sin(G.walkT) : 0, [lL, lR] = G.n.legs;
+          lL.rotation.set(sw * .6, 0, 0); lR.rotation.set(-sw * .6, 0, 0);
+          G.n.body.position.y = moving ? sw * sw * .06 : 0; G.n.body.rotation.set(moving ? Math.min(.2, G.spd * .02) : 0, sw * .12, moving ? -Math.cos(G.walkT) * .08 : 0);
+        }
       }
       G.L.pos.set(G.x, G.y + (CT ? CT.H + 1.6 : 3.4), G.z);
     }

@@ -71,20 +71,23 @@ const WD_TEX = {
 
 /* ---------- geometry helpers: clothes follow the body surface (they read the body shape being built) ---------- */
 /* a sheet wrapped round the body between heights y0..y1 (either may depend on the angle th, 0 = front),
-   off = gap from the skin (number or (y, th, t) => number). uv: u around (front = .5 for a full wrap), v bottom to top. cap closes it at the crown. */
+   off = gap from the skin (number or (y, th, t) => number). uv: u around (front = .5 for a full wrap), v bottom to top. cap closes it at the crown.
+   skirt: below the hips it hangs down instead of following the body in. */
 function wdWrap(o){
   const cols = o.cols || 40, rows = o.rows || 10, th0 = o.th0 != null ? o.th0 : -Math.PI, th1 = o.th1 != null ? o.th1 : Math.PI;
   const pos = [], uv = [], idx = [], val = (f, a, b, c) => typeof f === 'function' ? f(a, b, c) : f;
   for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++){
     const th = th0 + (th1 - th0) * i / cols, t = j / rows, y0 = val(o.y0, th), y1 = val(o.y1, th);
-    let y = y0 + (y1 - y0) * (o.ease ? 1 - Math.pow(1 - t, 1.6) : t), off = val(o.off, y, th, t), r = nwR(y) + off;
+    let y = y0 + (y1 - y0) * (o.ease ? 1 - Math.pow(1 - t, 1.6) : t), off = val(o.off, y, th, t), r = nwR(o.skirt ? Math.max(y, .76) : y) + off;
     if (o.cap && j === rows){ y = 1.825 + off * .85; r = 0; }
     const p = nwShape(Math.sin(th) * r, y, Math.cos(th) * r, Math.max(r, 1e-4));
     pos.push(p[0], p[1], p[2]); uv.push(i / cols, t);
   }
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++){ const a = j * (cols + 1) + i, b = a + 1, c = a + cols + 1, d = c + 1; idx.push(a, b, d, a, d, c); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-  g.computeVertexNormals(); return g;
+  g.computeVertexNormals();
+  if (th1 - th0 > 6.28){ const N = g.attributes.normal, v = new THREE.Vector3(); for (let j = 0; j <= rows; j++){ const a = j * (cols + 1), b = a + cols; v.set(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z); } }   /* no seam down the back */
+  return g;
 }
 /* the rim of a helmet / hat over the head: high over the eyes, low at the back */
 const wdBrow = (front, side, back) => th => { const c = Math.cos(th); return side + (c > 0 ? (front - side) * c : (side - back) * c) + .13 * Math.exp(-Math.pow((Math.abs(th) - .84) / .55, 2)); };
@@ -101,15 +104,28 @@ const WD_TIER = {n:'普通', r:'稀有', l:'传说'};
 /* full outfit: a body sheet, optional sleeves (arms) and trouser legs */
 function wdSuit(k, o){
   const N = k.N, mat = o.mat;
-  k.put(N.body, new THREE.Mesh(wdWrap({y0:o.y0, y1:o.y1 || 1.47, off:o.off || .032, th0:o.th0, th1:o.th1, rows:14}), mat));
-  if (o.sleeve) N.arms.forEach((a, i) => {
-    k.put(a, new THREE.Mesh(nwCapsule(.103, .094, o.sleeve === 'long' ? .27 : .16, 14), o.sleeveMat || mat));
-    if (o.sleeve === 'long') k.put(N.elbows[i], new THREE.Mesh(nwCapsule(.092, .082, o.cuff ? .19 : .21, 14), o.sleeveMat || mat));
-    if (o.cuff) k.put(N.elbows[i], wdMesh(new THREE.TorusGeometry(.085, .028, 8, 20), o.cuff, 0, -.2, 0, Math.PI / 2));
-  });
-  if (o.legs) N.legs.forEach(l => k.put(l, new THREE.Mesh(nwCapsule(.162, .14, o.legLen || .26, 14), o.legs)));
+  k.put(N.body, new THREE.Mesh(wdWrap({y0:o.y0, y1:o.y1 || 1.47, off:o.off || .032, th0:o.th0, th1:o.th1, rows:14, skirt:o.skirt}), mat));
+  if (o.sleeve) for (const i of [0, 1]){
+    const long = o.sleeve === 'long', to = !long ? .29 : o.cuff ? .56 : .6;
+    wdSleeve(k, i, o.sleeveMat || mat, to, (typeof o.off === 'number' ? o.off : .032) + .004);
+    if (o.cuff) k.put(N.elbows[i], wdMesh(new THREE.TorusGeometry(.115, .034, 8, 22), o.cuff, 0, NW_ARM.l1 - .56, 0, Math.PI / 2));
+  }
+  if (o.legs) N.legs.forEach(l => k.put(l, new THREE.Mesh(wdLeg((o.legLen || .26) + .08), o.legs)));
 }
-const wdBand = (k, y0, y1, off, mat, th0, th1) => k.put(k.N.body, new THREE.Mesh(wdWrap({y0, y1, off, th0, th1, rows:2, cols:44}), mat));
+/* a sleeve is a second, slightly wider arm skin (nwArmMesh), so it bends with the arm; to = how far down it reaches, off = the gap */
+function wdSleeve(k, i, mat, to, off){ const N = k.N; return k.put(N.body, nwArmMesh(N.body, N.arms[i], N.elbows[i], i ? -1 : 1, mat, {to, off, seg:20})); }
+/* a trouser leg down to -len: the outline of the leg, a little wider, with a turned-in hem */
+function wdLeg(len){
+  const pts = []; pts.push(new THREE.Vector2(nwLegR(-len) + .004, -len + .004)); for (let i = 0; i <= 10; i++){ const y = -len + (len + .08) * i / 10; pts.push(new THREE.Vector2(nwLegR(y) + .022, y)); }
+  const g = new THREE.LatheGeometry(pts, 20); return g;
+}
+/* something worn round the neck: a cord that lies on the body, low in front, high over the shoulders */
+const wdNeckY = (front, back) => th => { const c = Math.cos(th); return back + (front - back) * Math.pow(Math.max(0, c), 1.5); };
+function wdCord(mat, r, front, back, off){ const y = wdNeckY(front, back), pts = []; for (let i = 0; i < 28; i++){ const th = i / 28 * Math.PI * 2; pts.push(wdAt(th, y(th), off)); } return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 56, r, 6, true), mat); }
+const wdBand = (k, y0, y1, off, mat, th0, th1) => k.put(k.N.body, new THREE.Mesh(wdWrap({y0, y1, off, th0, th1, rows:2, cols:44, skirt:y0 < .3}), mat));
+/* the seat of the trousers: closes under the belly */
+function wdSeat(k, y1, off, mat){ const pts = [[0, .5 - off], [.2, .517 - off], [.31, .545 - off * .7]]; for (let i = 0; i <= 4; i++){ const y = .58 + (y1 - .58) * i / 4; pts.push([nwR(y) / nwW + off, y]); }
+  const g = new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[0] * nwW, q[1])), 44), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, ...nwShape(p.getX(i), p.getY(i), p.getZ(i), Math.hypot(p.getX(i), p.getZ(i)))); g.computeVertexNormals(); return k.put(k.N.body, new THREE.Mesh(g, mat)); }
 function wdTie(k, col){
   const m = wdMat(col, {roughness:.55});
   k.put(k.N.body, new THREE.Mesh(wdWrap({y0:.98, y1:1.4, off:.05, th0:-.11, th1:.11, rows:8, cols:3}), m));
@@ -123,19 +139,19 @@ function wdEyeAnchor(k, i, z){
 }
 function wdCape(k, col, fur){
   const m = wdMat(col, {roughness:.8});
-  k.put(k.N.body, new THREE.Mesh(wdWrap({y0:.18, y1:1.46, th0:Math.PI - 1.15, th1:Math.PI + 1.15, off:(y, th, t) => .05 + .3 * Math.pow(1 - t, 1.3), rows:12, cols:20}), m));
+  k.put(k.N.body, new THREE.Mesh(wdWrap({y0:.18, y1:1.46, th0:Math.PI - 1.15, th1:Math.PI + 1.15, off:(y, th, t) => .05 + .16 * Math.pow(1 - t, 1.3), rows:12, cols:20, skirt:true}), m));
   if (fur){ const f = wdMat(fur, {roughness:1}); k.put(k.N.body, new THREE.Mesh(wdWrap({y0:1.36, y1:1.52, off:(y, th, t) => .07 + .05 * Math.sin(t * Math.PI), rows:4, cols:40}), f)); }
   else for (const s of [-1, 1]){ const p = wdAt(s * 1.25, 1.44, .05); k.put(k.N.body, wdMesh(new THREE.SphereGeometry(.04, 10, 8), wdGold(), p.x, p.y, p.z)); }
 }
 
 const WD_ITEMS = [
   /* skins: body colour and material, belly patch, hands and feet (from the reference sheet 031–036) */
-  {id:'classic', slot:'skin', name:'原味奶黄', desc:'最初的样子', price:0, tier:'n', skin:'#f2c64a', belly:'#eee0ba', hand:'#55532c', foot:'#3b3920'},
+  {id:'classic', slot:'skin', name:'原味奶黄', desc:'最初的样子', price:0, tier:'n', skin:'#f5a426', belly:'#eec48f', hand:'#3d2f1a', foot:'#4a3a20'},
   {id:'orange', slot:'skin', name:'橙色型', desc:'像一颗大橙子', price:30, tier:'n', skin:'#f0842a', belly:'#f3dcc2', hand:'#4f4136', foot:'#4a3b2e'},
   {id:'pink', slot:'skin', name:'粉色型', desc:'草莓牛奶味', price:30, tier:'n', skin:'#f29ac0', belly:'#f8dde3', hand:'#e284ad', foot:'#d57aa0'},
   {id:'white', slot:'skin', name:'白色型', desc:'刚洗完澡', price:40, tier:'n', skin:'#f3f2ee', belly:'#e3e0d8', hand:'#d4d2cc', foot:'#cfccc4'},
   {id:'blue', slot:'skin', name:'蓝色型', desc:'冷静的蓝奶娃', price:60, tier:'n', skin:'#3f8fe6', belly:'#b6dcf7', hand:'#2a5a9c', foot:'#24508c'},
-  {id:'rainbow', slot:'skin', name:'虹彩型', desc:'从头到脚一道彩虹', price:1200, tier:'r', tex:'rainbow', belly:'#f4ead8', hand:'#5b4fd2', foot:'#4b3fb8'},
+  {id:'rainbow', slot:'skin', name:'虹彩型', desc:'从头到脚一道彩虹', price:1200, tier:'r', tex:'rainbow', fade:0, belly:'#f4ead8', hand:'#5b4fd2', foot:'#4b3fb8'},
   {id:'galaxy', slot:'skin', name:'星空型', desc:'身上有星星，晚上会发光', price:2800, tier:'l', tex:'galaxy', glow:'galaxyGlow', belly:'#2a2f6e', hand:'#24263a', foot:'#1e2032', iris:'#9fe0ff'},
   {id:'gold', slot:'skin', name:'鎏金型', desc:'纯金打造，全校最贵', price:5000, tier:'l', skin:'#f3c24e', metal:.4, rough:.3, belly:'#f3dc9a', hand:'#6b4f1d', foot:'#5a4218'},
 
@@ -148,12 +164,12 @@ const WD_ITEMS = [
   /* outfits */
   {id:'shirt', slot:'outfit', name:'衬衫领带', desc:'上班族奶娃：白衬衫、蓝领带、黑西裤', price:80, tier:'n', build(k){
     wdSuit(k, {mat:wdMat('#f4f3ef'), y0:.66, sleeve:'short', legs:wdMat('#2c2d31'), legLen:.24});
-    wdBand(k, .44, .67, .042, wdMat('#2c2d31')); wdBand(k, .64, .7, .05, wdMat('#151515', {roughness:.4})); wdTie(k, '#2e4f8f');
+    wdSeat(k, .67, .042, wdMat('#2c2d31')); wdBand(k, .64, .7, .05, wdMat('#151515', {roughness:.4})); wdTie(k, '#2e4f8f');
   }},
   {id:'police', slot:'outfit', name:'警察制服', desc:'浅蓝警服、深蓝领带、警徽和肩章。被保安追的时候穿上它', price:180, tier:'n', build(k){
     const navy = wdMat('#1c2338'), silver = M('#d9dee4', {roughness:.3, metalness:.6}), blk = wdMat('#111214', {roughness:.4});
     wdSuit(k, {mat:wdMat('#a9c8ea'), y0:.66, sleeve:'short', legs:navy, legLen:.24});
-    wdBand(k, .44, .67, .042, navy); wdBand(k, .63, .71, .052, blk); wdTie(k, '#1b2440');
+    wdSeat(k, .67, .042, navy); wdBand(k, .63, .71, .052, blk); wdTie(k, '#1b2440');
     const bk = wdAt(0, .67, .062); k.put(k.N.body, wdMesh(new THREE.BoxGeometry(.1, .065, .02), silver, bk.x, bk.y, bk.z));
     const hol = wdAt(-1.35, .62, .08); k.put(k.N.body, wdMesh(roundBox(.1, .18, .14, .03), blk, hol.x, hol.y, hol.z, 0, -1.35, 0));
     /* shield badge on the left chest, name tag on the right, pocket flaps */
@@ -162,9 +178,9 @@ const WD_ITEMS = [
     const nt = wdAt(-.46, 1.25, .045); k.put(k.N.body, wdMesh(new THREE.BoxGeometry(.1, .025, .01), silver, nt.x, nt.y, nt.z, 0, -.46, 0));
     for (const th of [-.42, .42]){ const p = wdAt(th, 1.17, .042); k.put(k.N.body, wdMesh(new THREE.BoxGeometry(.13, .035, .012), wdMat('#94b6dc'), p.x, p.y, p.z, -.15, th, 0)); }
     /* navy epaulettes with a silver button, a round patch on the outside of each sleeve */
-    k.N.arms.forEach((a, i) => { k.put(a, wdMesh(new THREE.BoxGeometry(.12, .02, .15), navy, 0, .1, 0)); k.put(a, wdMesh(new THREE.SphereGeometry(.014, 6, 4), silver, 0, .115, .05));
-      const sx = i ? -1 : 1; k.put(a, wdMesh(new THREE.CylinderGeometry(.045, .045, .01, 14), navy, sx * .1, -.07, 0, 0, 0, Math.PI / 2));
-      k.put(a, wdMesh(new THREE.TorusGeometry(.045, .006, 4, 16), M('#d9ab45', {roughness:.4, metalness:.5}), sx * .106, -.07, 0, 0, Math.PI / 2, 0)); });
+    k.N.arms.forEach((a, i) => { const sx = i ? -1 : 1, e = wdAt(sx * 1.5, 1.47, .05); k.put(k.N.body, wdMesh(roundBox(.13, .024, .1, .01), navy, e.x, e.y, e.z, 0, 0, -sx * .95)); k.put(k.N.body, wdMesh(new THREE.SphereGeometry(.014, 6, 4), silver, e.x - sx * .025, e.y + .055, e.z));
+      k.put(a, wdMesh(new THREE.CylinderGeometry(.045, .045, .01, 14), navy, sx * .179, -.17, 0, 0, 0, Math.PI / 2));
+      k.put(a, wdMesh(new THREE.TorusGeometry(.045, .006, 4, 16), M('#d9ab45', {roughness:.4, metalness:.5}), sx * .185, -.17, 0, 0, Math.PI / 2, 0)); });
   }},
   {id:'redvest', slot:'outfit', name:'红马甲', desc:'双髻红衫那套的马甲，敞着怀露出肚皮', price:90, tier:'n', build(k){
     const red = wdMat('#c8302a', {roughness:.6}), gold = wdGold();
@@ -173,32 +189,32 @@ const WD_ITEMS = [
   }},
   {id:'santa', slot:'outfit', name:'圣诞衣装', desc:'红衣白毛边、黑腰带，配圣诞帽更像', price:200, tier:'n', foot:'#1e1d1c', build(k){
     const red = wdMat('#c4262b', {roughness:.85}), fur = wdMat('#f6f3ee', {roughness:1});
-    wdSuit(k, {mat:red, y0:.5, sleeve:'long', cuff:fur, legs:red, legLen:.3});
-    wdBand(k, .44, .56, .06, fur); wdBand(k, 1.4, 1.5, .06, fur);
-    k.put(k.N.body, new THREE.Mesh(wdWrap({y0:.5, y1:1.44, off:.05, th0:-.14, th1:.14, rows:10, cols:3}), fur));
+    wdSuit(k, {mat:red, y0:.58, sleeve:'long', cuff:fur, legs:red, legLen:.3});
+    wdSeat(k, .62, .03, red); wdBand(k, .56, .64, .06, fur); wdBand(k, 1.4, 1.5, .06, fur);
+    k.put(k.N.body, new THREE.Mesh(wdWrap({y0:.6, y1:1.44, off:.05, th0:-.14, th1:.14, rows:10, cols:3}), fur));
     wdBand(k, .8, .88, .055, wdMat('#151515', {roughness:.45}));
     const b = wdAt(0, .84, .07); k.put(k.N.body, wdMesh(new THREE.BoxGeometry(.13, .1, .02), wdGold(), b.x, b.y, b.z));
   }},
   {id:'detective', slot:'outfit', name:'侦探风衣', desc:'黑色长风衣，配礼帽和墨镜', price:350, tier:'r', build(k){
     const coat = wdMat('#24252a', {roughness:.7});
-    wdSuit(k, {mat:coat, y0:.3, off:(y) => .036 + .1 * Math.max(0, (.8 - y) / .5), sleeve:'long', legs:coat, legLen:.2});
+    wdSuit(k, {mat:coat, y0:.3, skirt:true, off:(y) => .036 + .06 * Math.max(0, (.8 - y) / .5), sleeve:'long', legs:coat, legLen:.2});
     k.put(k.N.body, new THREE.Mesh(wdWrap({y0:1.36, y1:1.56, off:(y, th, t) => .045 + .05 * t, rows:3, cols:40}), coat));
     wdBand(k, .82, .9, .075, wdMat('#121214', {roughness:.5}));
     for (const [th, y] of [[-.22, 1.2], [.22, 1.2], [-.22, 1.04], [.22, 1.04]]){ const p = wdAt(th, y, .06); k.put(k.N.body, wdMesh(new THREE.SphereGeometry(.022, 8, 6), wdMat('#0b0b0c'), p.x, p.y, p.z)); }
   }},
   {id:'hero', slot:'outfit', name:'蓝衣英雄', desc:'紧身蓝衣、金腰带、红手套红靴子，配红披风', price:900, tier:'r', hand:'#c22f2a', foot:'#c22f2a', build(k){
     const blue = wdMat('#2c55c2', {roughness:.45});
-    wdSuit(k, {mat:blue, y0:.44, y1:1.5, off:.026, sleeve:'long', legs:blue, legLen:.32});
-    wdBand(k, .62, .71, .045, wdGold());
+    wdSuit(k, {mat:blue, y0:.6, y1:1.5, off:.026, sleeve:'long', legs:blue, legLen:.32});
+    wdSeat(k, .66, .028, blue); wdBand(k, .62, .71, .045, wdGold());
     const b = wdAt(0, .665, .06); k.put(k.N.body, wdMesh(new THREE.BoxGeometry(.15, .12, .025), wdGold(), b.x, b.y, b.z));
-    k.N.arms.forEach(a => { const ep = wdMesh(new THREE.SphereGeometry(.11, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), wdGold(), 0, .03, 0); ep.scale.set(1.1, .45, 1.1); k.put(a, ep); });
+    for (const sx of [1, -1]){ const e = wdAt(sx * 1.5, 1.43, .02), ep = wdMesh(new THREE.SphereGeometry(.12, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), wdGold(), e.x, e.y, e.z, 0, 0, -sx * .85); ep.scale.set(1, .5, 1.1); k.put(k.N.body, ep); }
   }},
   {id:'emperor', slot:'outfit', name:'帝王袍', desc:'黑金龙袍，配冕冠和玉玺', price:4000, tier:'l', build(k){
-    const robe = wdMat('#ffffff', {map:WD_TEX.robe(), roughness:.55, metalness:.15});
-    k.put(k.N.body, new THREE.Mesh(wdWrap({y0:.16, y1:1.48, off:(y) => .04 + .24 * Math.pow(Math.max(0, (.85 - y) / .69), 1.4), rows:16}), robe));
-    const gold = wdGold(); wdBand(k, 1.38, 1.5, .06, gold); wdBand(k, .16, .21, .27, gold);
-    k.put(k.N.body, new THREE.Mesh(wdWrap({y0:.18, y1:1.44, off:.07, th0:-.1, th1:.1, rows:10, cols:2}), gold));
-    k.N.arms.forEach((a, i) => { k.put(a, new THREE.Mesh(nwCapsule(.11, .1, .27, 14), robe)); const s = wdMesh(new THREE.CylinderGeometry(.1, .2, .3, 16, 1, true), robe, 0, -.13, 0); k.put(k.N.elbows[i], s); });
+    const hem = y => .04 + .1 * Math.pow(Math.max(0, (.85 - y) / .69), 1.4), robe = wdMat('#ffffff', {map:WD_TEX.robe(), roughness:.55, metalness:.15});
+    k.put(k.N.body, new THREE.Mesh(wdWrap({y0:.16, y1:1.48, off:hem, rows:16, skirt:true}), robe));
+    const gold = wdGold(); wdBand(k, 1.38, 1.5, .06, gold); wdBand(k, .16, .21, .155, gold);
+    k.put(k.N.body, new THREE.Mesh(wdWrap({y0:.18, y1:1.44, off:y => hem(y) + .025, th0:-.1, th1:.1, rows:14, cols:2, skirt:true}), gold));
+    for (const i of [0, 1]) wdSleeve(k, i, robe, .58, s => .045 + .13 * nwSmooth((s - .28) / .3));   /* wide sleeves */
   }},
 
   /* head */
@@ -295,8 +311,7 @@ const WD_ITEMS = [
   }},
   /* the 迎新工作牌 from the story (js/89-quest.js gives it after the opening); quest:true = not sold, only shows once you have it */
   {id:'badge', slot:'neck', name:'迎新工作牌', desc:'开学那天学姐给的，蓝色挂绳，牌子上写着 XMUM 新生', price:0, tier:'n', quest:true, sw:'#2f6fd0', build(k){
-    const strap = wdMat('#2f6fd0', {roughness:.6}), y = 1.44, r = nwR(y) + .03, g = new THREE.Group(); g.position.set(0, y - .02, nwLean(y) + .01); g.rotation.x = Math.PI / 2 - .3;
-    g.add(new THREE.Mesh(new THREE.TorusGeometry(r, .014, 5, 28), strap)); k.put(k.N.body, g);
+    const strap = wdMat('#2f6fd0', {roughness:.6}), cord = wdCord(strap, .013, 1.32, 1.5, .05); k.put(k.N.body, cord);
     const p = wdAt(0, 1.2, .07), card = new THREE.Group(); card.position.copy(p); card.rotation.x = -.12;
     card.add(wdMesh(new THREE.BoxGeometry(.15, .19, .012), wdMat('#ffffff', {roughness:.5})), wdMesh(new THREE.BoxGeometry(.15, .05, .014), strap, 0, .07, 0),
       wdMesh(new THREE.BoxGeometry(.09, .016, .014), wdMat('#2c2d31'), 0, -.01, 0), wdMesh(new THREE.BoxGeometry(.07, .012, .014), wdMat('#9aa3ad'), 0, -.045, 0));
@@ -304,12 +319,10 @@ const WD_ITEMS = [
     k.put(k.N.body, card);
   }},
   {id:'chain', slot:'neck', name:'金链子', desc:'又粗又亮，海盗船长同款', price:500, tier:'r', build(k){
-    const y = 1.43, r = nwR(y) + .04, gold = wdGold(), g = new THREE.Group(); g.position.set(0, y - .02, nwLean(y) + .02); g.rotation.x = Math.PI / 2 - .25;
-    g.add(new THREE.Mesh(new THREE.TorusGeometry(r, .022, 6, 32), gold));
-    const link = new THREE.TorusGeometry(.03, .011, 5, 10);
-    for (let i = 0; i < 18; i++){ const a = i / 18 * Math.PI * 2; g.add(wdMesh(link, gold, Math.cos(a) * r, Math.sin(a) * r, 0, 0, Math.PI / 2, a)); }
-    k.put(k.N.body, g);
-    const md = wdAt(0, 1.3, .06); k.put(k.N.body, wdMesh(new THREE.CylinderGeometry(.05, .05, .015, 16), gold, md.x, md.y, md.z, Math.PI / 2 - .2));
+    const gold = wdGold(), y = wdNeckY(1.33, 1.5), links = [], link = new THREE.TorusGeometry(.03, .011, 5, 10), up = new THREE.Vector3(0, 0, 1), d = new THREE.Vector3(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+    for (let i = 0; i < 26; i++){ const a = i / 26 * Math.PI * 2, p = wdAt(a, y(a), .058); d.copy(wdAt(a + .05, y(a + .05), .058)).sub(p).normalize(); links.push(link.clone().rotateY(Math.PI / 2).rotateZ(i % 2 ? .5 : -.5).applyMatrix4(new THREE.Matrix4().compose(p, q.setFromUnitVectors(up, d), one))); }
+    k.put(k.N.body, wdCord(gold, .016, 1.33, 1.5, .055)); k.put(k.N.body, new THREE.Mesh(geoMerge(links), gold));
+    const md = wdAt(0, 1.27, .065); k.put(k.N.body, wdMesh(new THREE.CylinderGeometry(.05, .05, .015, 16), gold, md.x, md.y, md.z, Math.PI / 2 - .2));
   }},
 
   /* back */
@@ -317,7 +330,7 @@ const WD_ITEMS = [
     const p = wdAt(Math.PI, 1.06, .11), m = wdMat('#3d7fd0', {roughness:.7});
     const b = wdMesh(roundBox(.36, .42, .16, .06), m, p.x, p.y, p.z); k.put(k.N.body, b);
     k.put(k.N.body, wdMesh(roundBox(.24, .14, .06, .03), wdMat('#2f66ad'), p.x, p.y - .1, p.z - .09));
-    for (const s of [-1, 1]) k.put(k.N.body, new THREE.Mesh(wdWrap({y0:.98, y1:1.48, off:.02, th0:s * 1.0 - .05, th1:s * 1.0 + .05, rows:6, cols:1}), wdMat('#2f66ad')));
+    for (const s of [-1, 1]) k.put(k.N.body, new THREE.Mesh(wdWrap({y0:.98, y1:1.48, off:.042, th0:s * .86 - .05, th1:s * .86 + .05, rows:6, cols:1}), wdMat('#2f66ad')));
   }},
   {id:'cape', slot:'back', name:'红披风', desc:'蓝衣英雄的披风，跑起来更快（心理作用）', price:400, tier:'r', build(k){ wdCape(k, '#c62d2a'); }},
   {id:'furcape', slot:'back', name:'毛领披风', desc:'海盗船长的黑红披风，带红毛领', price:700, tier:'r', build(k){ wdCape(k, '#2a1716', '#b8322a'); }},
@@ -360,7 +373,7 @@ function wdDispose(o){
 function nwReshape(N, shape){
   const f = makeNaiwa(shape);
   N.root.remove(N.body); wdDispose(N.body); N.root.add(f.body);
-  for (const k of ['body', 'belly', 'eyes', 'mouth', 'arms', 'elbows', 'legs', 'mats', 'skins', 'slots', 'shape']) N[k] = f[k];
+  for (const k of ['body', 'belly', 'eyes', 'mouth', 'arms', 'elbows', 'legs', 'feet', 'wrists', 'scale0', 'tone', 'mats', 'skins', 'slots', 'shape']) N[k] = f[k];
 }
 /* put a whole look on a 奶娃 from makeNaiwa (the player, a shop preview, an online ghost). o.shadow === false skips shadows. */
 function nwDress(N, look, o){
@@ -374,12 +387,14 @@ function nwDress(N, look, o){
   m.skin.metalness = sk.metal || 0; m.skin.roughness = sk.rough || .62; m.skin.needsUpdate = true;
   if (sk.bellyTex){ m.belly.map = WD_TEX[sk.bellyTex](); m.belly.color.set('#ffffff'); } else { m.belly.map = null; m.belly.color.set(sk.belly); }
   m.belly.needsUpdate = true; m.hand.color.set(fit && fit.hand || sk.hand); m.foot.color.set(fit && fit.foot || sk.foot);
-  m.iris.color.set(sk.iris || '#86c873');
+  m.iris.color.set(sk.iris || '#4fa05c'); if (N.tone) N.tone(sk.fade != null ? sk.fade : 1);
   const k = {N, put(parent, obj){ parent.add(obj); N.worn.push([parent, obj]); return obj; }};
   nwWith(N.shape, () => { for (const s of ['outfit', 'head', 'face', 'neck', 'back', 'hand']){ const it = WD.byId[look[s]]; if (it && it.build) it.build(k); } });
   const sh = o.shadow !== false;
   for (const [, obj] of N.worn) obj.traverse(x => { if (x.isMesh) x.castShadow = sh; });
   if (!sh) N.root.traverse(x => { if (x.isMesh) x.castShadow = false; });
+  N.holds = N.worn.some(w => w[0] === N.slots.handR);
+  N.fit = nwHandFit(N.shape) + (fit && fit.id !== 'redvest' ? .07 : 0);   /* how much further out the arms rest */
   N.look = look;
   return N;
 }

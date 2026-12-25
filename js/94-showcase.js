@@ -455,7 +455,7 @@ function scBuild(s, e){
 /* ---------- the 奶娃 on the booths: their own look, a car-show pose ---------- */
 /* arm angles as in js/30-naiwa.js animNaiwa (left arm; the right one mirrors z). near = the arm on the car's side */
 const SC_ARM = {
-  rest:{sx:-.32, sz:.36, ex:-1.22, ez:-.32},
+  rest:NW_REST,
   hip:{sx:.05, sz:.95, ex:-.35, ez:-1.3},          /* elbows out, hands on the hips (clear of even the chubbiest belly) */
   up:{sx:-.1, sz:2.75, ex:-.3, ez:0},
   wave:{sx:-.35, sz:2.45, ex:-1.75, ez:-.2},
