@@ -116,7 +116,7 @@ const FENCE = (() => {
     const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * .55, u.getY(i) * .5); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.computeVertexNormals(); return g; })();
   const railGeo = new THREE.PlaneGeometry(LEN, RH - .3); const bitGeo = new THREE.OctahedronGeometry(1, 0).scale(1, .22, .55);
   const lumps = pool(lumpGeo, hedgeMat.clone(), 42), rails = pool(railGeo, railMat.clone(), 14, 6), bits = pool(bitGeo, M('#ffffff', {flatShading:true, roughness:.9}), 200);
-  bits.im.setColorAt(0, new THREE.Color('#fff'));
+  bits.im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(bits.n * 3).fill(1), 3).setUsage(THREE.DynamicDrawUsage);   /* not setColorAt: r128 sizes the array by .count, which is 0 here */
   const up = new THREE.Vector3(0, 1, 0), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _c = new THREE.Color(), _s = new THREE.Vector3(), _m = new THREE.Matrix4(), R = Math.random;
   /* the first piece drawn would make the browser build its shader right at the crash (a hitch of 0.1 s): so whenever new shaders have turned up elsewhere (start, night lights, another quality level), draw one piece of no size for two frames */
   let warm = 0, progs = -1;
@@ -145,7 +145,7 @@ const FENCE = (() => {
     if (p.down) return; p.down = true; p.t = 0; p.push = 0; api.down++; draw(p, false); if (!near) return;
     const v = Math.min(34, Math.hypot(vx, vz)), l = Math.hypot(vx, vz) || 1, dx = vx / l, dz = vz / l, low = LOW(), k = .35 + v / 34, y = groundAt(p.x, p.z), side = () => (R() - .5) * (2 + v * .28);
     const spot = o => { const u = (R() - .5) * p.L * .8; return [p.x + p.tx * u - p.tz * o, p.z + p.tz * u + p.tx * o]; };
-    for (let i = 0; i < 2; i++){ const [x, z] = spot(0), s = side(); toss(lumps, {x, y:y + .7, z, vx:dx * v * (.45 + R() * .5) - dz * s, vz:dz * v * (.45 + R() * .5) + dx * s, vy:2.2 + R() * 2.4 + v * .16, g:20, spin:(3 + R() * 6) * k, low:.4, s:.72 + R() * .36, life:14 + R() * 8}); }
+    for (let i = 0; i < 2; i++){ const [x, z] = spot(0), s = side(); toss(lumps, {x, y:y + .7, z, vx:dx * v * (.3 + R() * .45) - dz * s, vz:dz * v * (.3 + R() * .45) + dx * s, vy:2.2 + R() * 2.4 + v * .16, g:20, spin:(3 + R() * 6) * k, low:.4, s:.72 + R() * .36, life:14 + R() * 8}); }
     { const s = side(), yaw = Math.atan2(-p.tz, p.tx); toss(rails, {x:p.x + p.tz * .8, y:y + 1.3, z:p.z - p.tx * .8, vx:dx * v * (.5 + R() * .35) - dz * s, vz:dz * v * (.5 + R() * .35) + dx * s, vy:2.6 + R() * 2 + v * .15, g:19, spin:(2 + R() * 4) * k, low:.09, s:1, life:16 + R() * 6, q:new THREE.Quaternion().setFromAxisAngle(up, yaw)}).ax.set(p.tx + (R() - .5) * .5, (R() - .5) * .6, p.tz + (R() - .5) * .5).normalize(); }
     for (let i = low ? 14 : 30; i > 0; i--){ const [x, z] = spot((R() - .5) * 1.2), a = R() * 6.28, e = 1.5 + R() * 4, stone = R() < .16; toss(bits, {bit:true, x, y:y + .3 + R() * 1.1, z, vx:dx * v * (.2 + R() * .55) + Math.cos(a) * e, vz:dz * v * (.2 + R() * .55) + Math.sin(a) * e, vy:3 + R() * 5 + v * .1, g:stone ? 20 : 8, drag:stone ? 0 : 1.1, spin:6 + R() * 10, low:.05, s:stone ? .07 + R() * .09 : .09 + R() * .13, sy:stone ? .3 : 0, life:1.8 + R() * 3, c:stone ? GREYS[R() * 3 | 0] : GREENS[R() * 5 | 0]}); }
     for (let i = low ? 1 : 3; i > 0; i--){ const [x, z] = spot(0); spawnPart('dust', x, y + .5, z, 1.6, {grow:1.8, vx:dx * v * .2 + (R() - .5) * 2, vy:1 + R(), vz:dz * v * .2 + (R() - .5) * 2, life:.8 + R() * .5, op:.45, color:'#b5a98a'}); }
