@@ -404,8 +404,8 @@
       sh.vertexShader = v;
       if (lit) sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vGfx; varying vec3 vHome; varying vec3 vHomeN; uniform sampler2D uCrack;')
         .replace('#include <map_fragment>', '#include <map_fragment>' + (wall ? `
-          if (vGfx.x > .5){   /* smashed windows: whatever is dark or bluish on the wall sheet is glass, and turns into a hole with a few bright splinters left */
-            vec3 wt = texture2D(map, vUv).rgb; float wl = dot(wt, vec3(.3, .55, .15)), hole = max(1.0 - smoothstep(.40, .47, wl), step(.05, wt.b - wt.r) * (1.0 - smoothstep(.66, .74, wl))), sp = texture2D(uCrack, (abs(vHomeN.x) > .6 ? vHome.zy : vHome.xy) * .16).g;
+          if (vGfx.x > .5){   /* smashed windows: whatever is dark or bluish on the wall sheet is glass (red brick is dark too, but it is not glass), and turns into a hole with a few bright splinters left */
+            vec3 wt = texture2D(map, vUv).rgb; float wl = dot(wt, vec3(.3, .55, .15)), hole = max(1.0 - smoothstep(.40, .47, wl), step(.05, wt.b - wt.r) * (1.0 - smoothstep(.66, .74, wl))) * (1.0 - smoothstep(.14, .22, wt.r - wt.b)), sp = texture2D(uCrack, (abs(vHomeN.x) > .6 ? vHome.zy : vHome.xy) * .16).g;
             diffuseColor.rgb = mix(diffuseColor.rgb, sp < .035 ? vec3(.62, .72, .76) : vec3(.012, .014, .018), hole * step(sp, .80));
           }` : ''))
         .replace('#include <color_fragment>', `#include <color_fragment>
