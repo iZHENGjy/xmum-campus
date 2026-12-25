@@ -59,7 +59,8 @@ window.XQD = (() => {
     guide:['keys', 'map', 'hello'], report:'停下车，听小满学姐说两句', diaryStart:'c1_start', diaryEnd:'c1_end', endMsg:'xm_ch1done',
     recap:'（补记）那时候刚来，小满学姐把一辆旧 Myvi 交给我，坐在副驾教我送外卖。',
     intro:[
-      ['xiaoman', '欢迎来到 XMUM！我是小满，来接你的学姐。'],
+      /* after the giant dream (js/89-giant-intro.js) she heard him talk in his sleep on the bus */
+      ['xiaoman', () => G(() => XQuest.state.flags.giantDream, false) ? '欢迎来到 XMUM！我是小满。你在大巴上又睡着了，还说梦话「A3……坐下去……」' : '欢迎来到 XMUM！我是小满，来接你的学姐。'],
       ['xiaoman', '喏，一辆 Myvi，毕业的学长留下的。旧是旧了点，跑得动，归你了。'],
       ['xiaoman', '上车吧，我带你去挣第一笔钱！']
     ],

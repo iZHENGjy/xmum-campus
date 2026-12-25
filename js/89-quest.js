@@ -517,11 +517,15 @@
     msg('mom_arrive');
     setTimeout(() => { const c = chOf(1); if (c && S.ch === 1 && S.ph === 'meet' && !talking) talk('xiaoman'); }, 700);
   }
-  function playIntro(force){
+  /* o.woke: the giant dream (js/89-giant-intro.js) just ended, so the cabin shot is where he wakes up */
+  function playIntro(force, o){
     if (!force){ S.intro = true; S.intro2 = true; save(); }
-    if (window.XCine && XCine.play){ placeAtGate(); if (XCine.play('intro', {quick:!force, onDone:force ? null : afterIntro})) return; }
+    if (window.XCine && XCine.play){ placeAtGate(); if (XCine.play('intro', {quick:!force, woke:!!(o && o.woke), onDone:force ? null : afterIntro})) return; }
     if (!force) afterIntro();
   }
+  /* a brand-new player's first minute is a dream first: 20 s as a giant in front of A3 (js/89-giant-intro.js). take() says it has
+     the opening now (it calls playIntro(false, {woke:true}) when the dream is over); false = play the film as before */
+  const giantTake = () => g(() => !!(window.XGiantIntro && XGiantIntro.take()), false);
   /* 仓库主人：「每个人下次第一次进游戏都安排那个飞机动画」. Returning players (and testers who already have a quest state) see the
      opening once more, the first time they come into 奶娃 mode after this release: after the cloud sync (so two devices don't each
      decide on their own, and a veteran's welcome card waits for it), only right after coming in (never in the middle of play), never
@@ -530,7 +534,7 @@
   function introAgain(){
     if (S.intro2 || !ready || mode !== 'naiwa' || talking || g(() => XCine.busy, false) || g(() => indoorNow(), false)) return;
     if (performance.now() - enterT > 20000) return;   /* came in a while ago (a slow cloud sync): not in the middle of play */
-    if (S.born === 'new' && !S.intro){ playIntro(false); return; }
+    if (S.born === 'new' && !S.intro){ if (!giantTake()) playIntro(false); return; }
     S.intro2 = true; save();
     const done = () => {
       placeAtGate(); diaryAdd('intro', null, {c:0});
@@ -544,6 +548,7 @@
   function introNew(){
     if (S.born !== 'new' || S.intro || mode !== 'naiwa' || talking) return;
     if (g(() => indoorNow(), false) || g(() => XWard.on, false) || g(() => XCine.busy, false)) return;
+    if (giantTake()) return;
     playIntro(false);
   }
   /* the opening is about to play: the veteran's welcome card waits for it (js/89-quest-ui.js) */
