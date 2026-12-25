@@ -650,9 +650,13 @@ function updateHole(dt, T){
   const lk = 1 - Math.exp(-dt * 2.5);
   HS.lx += (hole.vx * .45 - HS.lx) * lk; HS.lz += (hole.vz * .45 - HS.lz) * lk;
   const dist = HS.camD, pitch = 1.18, cxp = hole.x + HS.lx, czp = hole.z + HS.lz;
-  camPos.set(cxp + Math.sin(camYaw) * dist * Math.cos(pitch), dist * Math.sin(pitch), czp + Math.cos(camYaw) * dist * Math.cos(pitch));
+  /* the follow is eased, the angle is not: a drag turns the picture at once (easing the finished position made it trail and cut the corner) */
+  camPos.set(cxp, dist * Math.sin(pitch), czp);
   if (camShake > .01){ camPos.x += (rnd() - .5) * camShake; camPos.z += (rnd() - .5) * camShake; camPos.y += (rnd() - .5) * camShake * .5; camShake *= Math.exp(-dt * 6); }
-  camera.position.lerp(camPos, 1 - Math.exp(-dt * 8)); camLook.set(cxp, 0, czp); camera.lookAt(camLook);
+  const ek = 1 - Math.exp(-dt * 8), E = HS.eye || (HS.eye = {on:false, x:0, y:0, z:0, d:0}), ed = dist * Math.cos(pitch), es = Math.sin(camYaw), ec = Math.cos(camYaw);
+  if (!E.on || camera.position.distanceToSquared(E.at) > 1e-6){ E.on = true; E.at = E.at || new THREE.Vector3(); E.d = ed; E.x = camera.position.x - es * ed; E.y = camera.position.y; E.z = camera.position.z - ec * ed; }   /* start from wherever the camera is */
+  E.x += (camPos.x - E.x) * ek; E.y += (camPos.y - E.y) * ek; E.z += (camPos.z - E.z) * ek; E.d += (ed - E.d) * ek;
+  camera.position.set(E.x + es * E.d, E.y, E.z + ec * E.d); E.at.copy(camera.position); camLook.set(cxp, 0, czp); camera.lookAt(camLook);
   fitShadow(Math.round(hole.x / 20) * 20, Math.round(hole.z / 20) * 20, Math.min(400, 140 + hole.r * 4));
   const tt = Math.ceil(HS.t);
   $('#htime').textContent = Math.floor(tt / 60) + ':' + String(tt % 60).padStart(2, '0');
