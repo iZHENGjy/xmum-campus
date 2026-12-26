@@ -59,16 +59,16 @@ window.XQD = (() => {
     guide:['keys', 'map', 'hello'], report:'停下车，听小满学姐说两句', diaryStart:'c1_start', diaryEnd:'c1_end', endMsg:'xm_ch1done',
     recap:'（补记）那时候刚来，小满学姐把一辆旧 Myvi 交给我，坐在副驾教我送外卖。',
     intro:[
-      /* after the giant dream (js/89-giant-intro.js) she heard him talk in his sleep on the bus */
-      ['xiaoman', () => G(() => XQuest.state.flags.giantDream, false) ? '欢迎来到 XMUM！我是小满。你在大巴上又睡着了，还说梦话「A3……坐下去……」' : '欢迎来到 XMUM！我是小满，来接你的学姐。'],
-      ['xiaoman', '喏，一辆 Myvi，毕业的学长留下的。旧是旧了点，跑得动，归你了。'],
-      ['xiaoman', '上车吧，我带你去挣第一笔钱！']
+      /* after the giant dream (js/89-giant-intro.js) the teacher on the bus told her he talked in his sleep. 阿豆 brings the dream back in chapter 8 */
+      ['xiaoman', () => G(() => XQuest.state.flags.giantDream, false) ? '欢迎来到 XMUM！我是小满。带队老师说你一路都在讲梦话，什么「A3……坐下去」？放心，A3 还好好的。' : '欢迎来到 XMUM！我是小满，来接你的学姐。'],
+      ['xiaoman', '钱包还是空的？喏，毕业的学长留下的 Myvi，旧是旧了点，跑得动，归你了。'],
+      ['xiaoman', '上车，我坐副驾。你拿它送外卖，先挣第一笔钱！']
     ],
     startReward:{car:'myvi'},
     outro:[
       ['xiaoman', '第一单就送到了？可以啊，比我当年强多了。'],
       ['xiaoman', '学校里那些发光的圈都能玩：比赛、潜入、游戏厅。想去哪儿就开过去。'],
-      ['xiaoman', 'D6 食堂的老周正缺人跑单，你去找他。我回南门了，有事来找我！']
+      ['xiaoman', '还想多挣点，就去 D6 食堂找站长老周，他正缺人跑单。我得回南门接别的新生了，有事来找我！']
     ],
     reward:{rm:200, note:'第一笔工资'},
     steps:[
@@ -112,7 +112,7 @@ window.XQD = (() => {
   D.diary.c1_swing = '在音乐岛旁边荡秋千，荡到最高的时候好像能飞起来。';
   D.diary.c1_cat = '学校里有一只橘猫，喂了它两块小鱼干，拍了张照发给妈妈。妈妈说它比我可爱。';
   D.diary.c1_cat_keep = '学校里有一只橘猫，喂了它两块小鱼干。照片没发，自己留着看。';
-  D.diary.c1_end = '第一笔工资到手，RM 200。小满说，以后学校就交给我自己逛了。';
+  D.diary.c1_end = '第一笔工资到手，RM 200。小满回南门接别的新生了，走之前让我去 D6 找一个叫老周的站长，说他缺人。';
   D.diary.homesick = '{when}有一架黄色的飞机从头顶飞过去……我想家了。';
   D.diary.intro = '飞机落地的时候，窗外全是一排一排的油棕树。';
 
@@ -120,20 +120,22 @@ window.XQD = (() => {
   D.msgs.mom_cat = {from:'mom', text:'好可爱！！是学校里的猫吗？你也要按时吃饭，别光喂猫。'};
   D.msgs.mom_rain = {from:'mom', text:'刚看了天气，雪邦下雨了吗？记得带伞。'};
   D.msgs.mom_video = {from:'mom', text:'视频吗？你爸也在。'};
-  D.msgs.mom_car = {from:'mom', text:'开车慢点！！'};
+  D.msgs.mom_car = {from:'mom', text:'刚才忘了说，学姐送你的那辆车，开慢点！！'};
   D.msgs.mom_late = {from:'mom', text:'这么晚还不睡？'};
   D.msgs.xm_ch1done = {from:'xiaoman', text:'车开稳一点哦。老周在 D6 等你，他嘴硬心软。'};
 
   D.events.push(
     {id:'ev_late1', when:Q => Q.flag('lateDeliv'), diary:'c1_late'},
-    {id:'ev_drive', minCh:2, when:Q => Q.driving() && Q.unlocked('drive'), msg:'mom_car'},
+    /* chapter 3: she hears about the car in the video call that ends chapter 2 */
+    {id:'ev_drive', minCh:3, when:Q => Q.driving() && Q.unlocked('drive'), msg:'mom_car'},
     {id:'ev_night', when:() => { const h = new Date().getHours(); return h >= 1 && h < 5 && performance.now() > 600000; }, msg:'mom_late'}   /* 凌晨还玩了 10 分钟以上 */
   );
 
   D.homesick = {
     first:'……我想家了。',
-    more:['不知道家里现在几点了。', '好想吃妈妈做的饭。', '下次放假，坐那班飞机回去。'],
-    night:'家那边，现在也是晚上吗？'
+    /* the first of these is the one people get (at most two moments in all); the 大一 ending answers it: tomorrow he flies home on that plane */
+    more:['等放长假，就坐这班飞机回去。', '好想吃妈妈做的饭。', '家里这会儿，应该也在吃饭吧。'],
+    night:'家里这会儿，应该已经关灯了。'
   };
 
   /* ================= 第 2–7 章、支线、其余日记和消息（内容分工：只改这一段） ================= */
@@ -209,10 +211,9 @@ window.XQD = (() => {
     report:'回 D6 食堂找老周', diaryStart:'c2_start', diaryEnd:'c2_end', endMsg:'lz_end',
     recap:'（补记）有了车以后在 D6 跟着老周跑单，被保安追过，也第一次改了车。',
     intro:[
-      ['laozhou', '你就是小满说的那个新生？有车了？'],
-      ['laozhou', '有车了那就别给我磨蹭。先跑个早八冲刺练练手，再给我送三单。'],
-      ['laozhou', '开着车被保安追，先拐几个弯把他甩出视线，再冲进 Bell 那间喷漆车间，门一关，谁也认不出你。被他看着开进去可不行。'],
-      ['laozhou', '车想跑快点，去车行里的改装车间改一改。去吧，单子不等人。']
+      ['laozhou', '你就是小满说的那个新生？有车了？有车就别给我磨蹭。'],
+      ['laozhou', '先跑一趟早八冲刺，让我看看你手脚快不快。再把单子凑满三单，小满带你跑的那单也算。'],
+      ['laozhou', '后面还有什么活，我发你手机上。去吧，单子不等人。']
     ],
     outro:[
       ['laozhou', '三单都送到了？行吧，比我想的快一点点。这包改装零件拿着，别得意。'],
@@ -224,9 +225,10 @@ window.XQD = (() => {
       ['me', '吃了。妈，我今天自己送外卖挣到钱了。'],
       ['mom', '挣什么钱，你给我好好吃饭。……那边热不热？同学好不好相处？'],
       ['me', '热。都挺好的，学姐送了我一辆车，站长老骂我，其实人很好。'],
-      ['mom', '那就好。你生日快到了，头一回不在家里过……想吃什么，妈给你寄。'],
+      ['mom', '那就好。再过一阵就是你生日了，头一回不在家里过……想吃什么，妈给你寄。'],
       ['me', '不用寄，这边什么都有。……放假我就回去。'],
-      ['laozhou', '打完了？眼睛怎么红了，风大是吧。对了，你室友卷卷在 A3 台阶上转圈，好像快哭了，去看看她。']
+      ['laozhou', '打完了？眼睛怎么红了，风大是吧。'],
+      ['laozhou', '对了，刚才有个戴眼镜的来找你，说是你室友卷卷。这会儿在 A3 台阶上转圈，快哭了，去看看她。']
     ],
     reward:{rm:300, parts:{rim:4, lacq:4, turbo:2}, note:'一包改装道具：轮毂坯件、赛车漆料、涡轮'},
     steps:[
@@ -305,22 +307,23 @@ window.XQD = (() => {
     report:'回 A3 大台阶找卷卷', diaryStart:'c3_start', diaryEnd:'c3_end', startMsg:'mom_exam', endMsg:'jj_end',
     recap:'（补记）期末周帮室友卷卷交作业、抢卷子，还溜进宿舍拿东西，心惊胆战。',
     intro:[
-      ['juanjuan', '你可算来了！完了完了，DDL 今晚十二点，我作业还没交上去……'],
-      ['juanjuan', '还有更惨的：我的期末卷被老师锁在 A3 的办公室里，明天就要用！'],
+      ['juanjuan', '你可算来了！完了完了，期末了，作业 DDL 刚过，老师还在办公室批卷，现在塞进去还来得及……'],
+      ['juanjuan', '还有更惨的：我的期末复习卷落在教室讲台抽屉里了，楼里全是保安。没它我背什么啊！'],
       ['juanjuan', '你身手好，帮我一把？A3 门口那两个圈就是：蓝圈交作业，红圈抢卷子。'],
-      ['juanjuan', '事成了请你去 B1 游戏厅放松一下。宿舍那边还有好东西，就是别被宿管阿姨看见。']
+      ['juanjuan', '事成了我请你去 B1 游戏厅，真的！']
     ],
     outro:[
-      ['juanjuan', '作业交了，卷子拿到了，我还活着……你是我的救命恩人！'],
+      ['juanjuan', '考完了考完了！作业交了，卷子背了，金牌的运气也蹭到了，我还活着……你是我的救命恩人！'],
       ['juanjuan', '对了，你学生证掉在图书馆，我捡到了。……咦，你生日快到了啊？没事没事，我随便看看。'],
       ['juanjuan', '这张改装配方是我在图书馆一本旧杂志里夹着的，宽体套件，我用不上，送你。'],
-      ['juanjuan', '期末考完了，你也出校门走走吧。阿明说他在 Bell 的嘛嘛档等你，就在南门外面。']
+      ['juanjuan', '接下来放几个礼拜假，机票那么贵，你也不回家吧？别闷在宿舍。'],
+      ['juanjuan', '我们班的阿明是本地人，说要带你出去逛逛。他就在南门外 Bell 的嘛嘛档。']
     ],
     reward:{rm:400, parts:{bp_wide:1}, note:'一张宽体套件配方（第 5 章用得上）'},
     steps:[
       {id:'c3_hw1', text:'赶 DDL 交作业', rm:40, at:G(() => [HW_START.x, HW_START.z], campusAt([91, 128.1])), r:0,
         done:Q => Q.ach('hw1'),
-        hint:{pc:'走进 A3 门口的蓝圈按 <kbd>F</kbd> 接「交作业」，在倒计时内送到指定教室', touch:'走进 A3 门口的蓝圈点「接」，在倒计时内送到指定教室', flash:'#act-f'},
+        hint:{pc:'走进 A3 门口的蓝圈按 <kbd>F</kbd> 接「交作业」，趁老师低头，把作业塞进办公室的作业筐', touch:'走进 A3 门口的蓝圈点「接」，趁老师低头，把作业塞进办公室的作业筐', flash:'#act-f'},
         tip:'教学楼里有保安巡逻，被看见了就跑，水枪能把他们淋得停一下。', guide:'earn',
         nudge:'交作业的蓝圈在 A3 正门西边，F 接委托。'},
       {id:'c3_exam', text:'抢救期末卷', rm:60, at:G(() => [EX_START.x, EX_START.z], campusAt([105, 128.1])), r:0,
@@ -333,40 +336,37 @@ window.XQD = (() => {
         hint:{pc:'B1 学生活动中心门口的粉圈按 <kbd>F</kbd> 进游戏厅，挑投篮或食堂端盘子', touch:'B1 学生活动中心门口的粉圈点一下进游戏厅，挑投篮或端盘子', flash:'#act-f'},
         tip:'游戏厅在 B1 学生活动中心，投篮和端盘子拿金牌还掉改装零件。', guide:'earn',
         nudge:'B1 游戏厅在校园东边的学生活动中心门口，粉色的圈。'},
-      {id:'c3_dorm1', text:'从宿舍带着东西撤离', rm:60, at:G(() => [DM_DOORS[4].x, DM_DOORS[4].z], [-3, -126.8]), r:0,
+      {id:'c3_dorm1', text:'溜进 LY 宿舍楼，带点东西出来', rm:60, at:G(() => [DM_DOORS[4].x, DM_DOORS[4].z], [-3, -126.8]), r:0,
         done:Q => Q.ach('dorm1'),
         hint:{pc:'走到 LY 宿舍门口的紫圈按 <kbd>F</kbd> 进去，搜点东西再从门口撤出来', touch:'走到 LY 宿舍门口的紫圈点一下进去，搜点东西再撤出来', flash:'#act-f'},
-        tip:'宿管阿姨在走廊里巡，躲在门后等她走过去再出来。', guide:'earn',
+        tip:'卷卷被收走的零食就在楼里。宿管阿姨在走廊里巡，躲在门后等她走过去再出来。', guide:'earn',
         nudge:'LY 宿舍门口都有紫圈，哪栋都行；指南针指的是 LY2。'},
-      {id:'c3_gold', at:() => nearChallenge(), r:0, text:'任意挑战拿一块金牌', rm:60,
+      {id:'c3_gold', at:() => nearChallenge(), r:0, text:'随便哪个挑战，拿一块金牌', rm:60,
         done:Q => Q.ach('gold'),
         hint:{pc:'挑战赛、潜入委托、蜜雪冰橙打工……任何一样拿到金牌都算', touch:'挑战赛、潜入委托、蜜雪冰橙打工……任何一样拿到金牌都算'},
         tip:'早八冲刺和蜜雪冰橙打工都比较容易拿金牌，多试几次。', guide:'earn',
         nudge:'蜜雪冰橙打工的金牌最好拿：按顺序加料，别手忙脚乱。'}
     ]});
-  D.diary.c3_start = '卷卷抓着我的手说「救命」。期末周的室友比保安还可怕。';
-  D.diary.c3_hw1 = '帮卷卷把作业送到了，离 DDL 还剩几十秒，我的心跳比秒针还快。';
-  D.diary.c3_exam = '从办公室抽屉里摸出期末卷的时候，走廊里有脚步声。我一辈子没跑这么快过。';
+  D.diary.c3_start = '一转眼就到期末周了。卷卷抓着我的手说「救命」。期末周的室友比保安还可怕。';
+  D.diary.c3_hw1 = '趁老师低头，把卷卷的作业塞进了作业筐。她抬头的时候我已经蹲到门外了，心跳得比秒针还快。';
+  D.diary.c3_exam = '摸到卷卷那份复习卷的时候，走廊里有脚步声。我一辈子没跑这么快过。';
   D.diary.c3_arcade = '在 B1 游戏厅玩了一局，期末周最快乐的十分钟。';
-  D.diary.c3_dorm1 = '溜进宿舍拿东西，差点被宿管阿姨看见，躲在门后大气都不敢出。';
+  D.diary.c3_dorm1 = '溜进宿舍楼给卷卷找零食，差点被宿管阿姨看见，躲在门后大气都不敢出。';
   D.diary.c3_gold = '拿了一块金牌！发给卷卷看，她回了一串感叹号。';
-  D.diary.c3_end = '期末周总算过去了。卷卷说要请我吃饭，我记下了。';
+  D.diary.c3_end = '期末周总算过去了。假期只有几个礼拜，机票又贵，我跟妈妈说暑假再回。她说好，过了一会儿又发来一条：那边吃得惯吗。';
 
   /* ================= 第 4 章 校外生活 ================= */
   D.chapters.push({n:4, id:'c4', title:'校外生活', npc:'aming', place:'Bell 嘛嘛档', guide:['earn'],
     report:'回 Bell 嘛嘛档找阿明', diaryStart:'c4_start', diaryEnd:'c4_end', startMsg:'am_start', endMsg:'am_end',
     recap:'（补记）阿明带我认识了雪邦：嘛嘛档、得来速、KIP、夜市，还抓过偷外卖的小偷。',
     intro:[
-      ['aming', '你就是卷卷说的那个室友 ah？来这么久还没出过校门？不行 lah。'],
+      ['aming', '你就是卷卷说的那个室友 ah？来了一学期，出了南门就只会去 Bell 打工？不行 lah。'],
       ['aming', '雪邦好吃的好玩的多的是。先坐下来喝杯拉茶，Roti Canai 也要试。'],
-      ['aming', '然后我带你去夜市。听说榴莲哥那边有人在卖假的猫山王，你去帮我看看 lah。'],
-      ['aming', '还有麦当当的得来速、KIP 的超市，都去一遍。路上小心偷外卖的。'],
+      ['aming', '喝完就出发：麦当当得来速、KIP 超市、后巷的夜市，趁放假全部跑一遍 lah。'],
       ['aming', '对了，卷卷说你生日快到了？……没什么，随便问问 lah。']
     ],
     outro:[
-      ['aming', '得来速、夜市、KIP 都去过了？跑得不错嘛！'],
-      ['aming', '我表哥 Ben 在汽车游乐园开改装铺，只认圈速不认车价。'],
-      ['aming', '他在一园入口等你，出校园往西开就到。别给我丢脸 lah。']
+      ['aming', '得来速、夜市、KIP 都去过了？跑得不错嘛！']   /* replaced below: the birthday */
     ],
     reward:{rm:500, note:'阿明介绍你去见他表哥 Ben 师傅'},
     steps:[
@@ -381,13 +381,13 @@ window.XQD = (() => {
         hint:{pc:'开车到 KIP 那边的麦当当，开进得来速的黄圈点餐，再到绿圈窗口取餐送出去', touch:'开车到 KIP 那边的麦当当，开进得来速的黄圈点餐，再到绿圈窗口取餐送出去'},
         tip:'得来速的单子在麦当当窗口取，开车经过窗口就拿到。', guide:'earn',
         nudge:'麦当当在 KIP 那片的西南边，开车从得来速车道进去。'},
-      {id:'c4_kip', text:'KIP 超市大乱斗玩一局', rm:40, at:G(() => [KM.door.x, KM.door.z], [-640, 929.6]), r:0,
+      {id:'c4_kip', text:'在 KIP 超市大乱斗玩一局', rm:40, at:G(() => [KM.door.x, KM.door.z], [-640, 929.6]), r:0,
         done:() => played('kipmart'),
         hint:{pc:'走到 KIP 购物中心门口按 <kbd>F</kbd> 开始', touch:'走到 KIP 购物中心门口点一下开始', flash:'#act-f'},
         tip:'推着购物车抢特价，撞翻别人的车也行。', guide:'earn',
         nudge:'KIP 购物中心在学校西南边，商场门口按 F 就开始。'},
       /* the green ring is 4.4 m in front of the stall (js/89-pasar-malam.js: z + 4.4 * f), point there, not at the stall */
-      {id:'c4_durian', text:'猫山王挑战走一遍', rm:50, at:G(() => { const s = XPasar.SPOT.durian; return [s[0], s[1] + 4.4 * s[2]]; }, [499.8, 555.9]), r:0,
+      {id:'c4_durian', text:'去夜市榴莲摊，挑一颗真的猫山王', rm:50, at:G(() => { const s = XPasar.SPOT.durian; return [s[0], s[1] + 4.4 * s[2]]; }, [499.8, 555.9]), r:0,
         /* 夜市 17:00 开到第二天 07:00（js/17-clock.js 的 phase 不是 day 就开）：白天这一步排到后面，写明几点开 */
         wait:() => {
           if (!G(() => XClock.phase() === 'day', false)) return '';
@@ -411,14 +411,14 @@ window.XQD = (() => {
         tip:'地图上每个格子旗都算，卡丁车场那个也算；指南针指最近的一个。', guide:'earn',
         nudge:'校园环线的格子旗在南门里面不远，开车进去就开始。'}
     ]});
-  D.diary.c4_start = '阿明说我来这么久还没出过校门，「不行 lah」。他说得对。';
+  D.diary.c4_start = '放假了。阿明说我来了一学期只会去 Bell 打工，「不行 lah」。他说得对。';
   D.diary.c4_mamak = '第一次在嘛嘛档喝拉茶，甜得我一激灵，可是停不下来。';
   D.diary.c4_dt = '在麦当当得来速取了一单，窗口的姐姐还跟我说了声「terima kasih」。';
   D.diary.c4_kip = 'KIP 超市大乱斗，推着购物车横冲直撞，好久没笑得这么大声了。';
   D.diary.c4_durian = '在夜市挑了一颗猫山王，榴莲哥说我眼光不错，我也不知道他是不是在客气。';
   D.diary.c4_thief = '有人抢我的外卖！我追了三条街把它拿了回来。';
   D.diary.c4_race = '第一次跑竞速，过终点线的时候手都在抖。';
-  D.diary.c4_end = '原来学校外面这么热闹。阿明说要带我去见他表哥。';
+  D.diary.c4_end = '原来学校外面这么热闹。阿明把我跑竞速的视频发给了他表哥，表哥只回了两个字：叫来。';
 
   /* ================= 第 5 章 车手（开始时解锁汽车游乐园的比赛） ================= */
   D.chapters.push({n:5, id:'c5', title:'车手', npc:'ben', place:'汽车游乐园一园', unlock:'park', guide:['tune', 'parts'],
@@ -433,7 +433,8 @@ window.XQD = (() => {
     outro:[
       ['ben', '圈速还行。人机赛也赢了，影线也跑赢了，有点车手的样子了。'],
       ['ben', '这块航空钛锭是我压箱底的，再加一张鹅颈尾翼配方。宽体加尾翼，你的车就不一样了。'],
-      ['ben', '车改好了，人也该有个窝。Uncle Lim 在南门外的排屋卖房子，你去看看。']
+      ['ben', '车有样子了，人也该有个窝。阿明说你们一群人挤在寝室里吃火锅？'],
+      ['ben', 'Uncle Lim 是我老客户，在南门外卖排屋。去看看，就说我介绍的。']
     ],
     reward:{rm:600, parts:{ti:1, bp_swan:1}, note:'一件航空钛锭 + 鹅颈尾翼配方'},
     steps:[
@@ -474,7 +475,7 @@ window.XQD = (() => {
   D.diary.c5_midtune = '装了第一件稀有改装，Ben 师傅瞄了一眼，说「嗯」。这是他最高的评价吧。';
   D.diary.c5_bigjump = '从大跳台飞出去的那几秒，什么都听不见，只看见天。';
   D.diary.c5_parklap = '8 字赛道的交叉口，每次都觉得要撞上，每次都擦过去了。';
-  D.diary.c5_seplap = window.XKart ? '在卡丁车场跑完一整圈，屁股离地面就一拳，弯道甩得我直叫，可是想再跑一圈。' : '跑完一整圈雪邦赛道，手心全是汗，可是想再跑一圈。';
+  D.diary.c5_seplap = window.XKart ? '上次我还坐在看台上，这次轮到我下场。屁股离地面就一拳，弯道甩得我直叫，可是想再跑一圈。' : '上次我还坐在看台上，这次轮到我下场。跑完一整圈，手心全是汗，可是想再跑一圈。';
   D.diary.c5_racewin = '赢了一场比赛！冲线的时候我在车里喊出了声。';
   D.diary.c5_ghostwin = '跑赢了影线，不知道那个影子的主人是谁，谢谢你带我跑。';
   D.diary.c5_end = 'Ben 师傅给了我一块航空钛锭，说车改好了，人也该有个窝。';
@@ -489,12 +490,12 @@ window.XQD = (() => {
       ['lim', '老板，你好你好！Ben 介绍来的？'],
       ['lim', '住宿舍有什么意思？Taman Warisan Megah，走路两分钟到南门，这个价钱很好 already。'],
       ['lim', '挂着「出售」牌子的那几户，先进去看看，不买也没关系。'],
-      ['lim', '总资产到了五千再来，我给你留着。真的，这个价钱很好 already。']
+      ['lim', '看中了慢慢攒。总资产到五千，我就当你是认真的，给你留一套。最便宜的 4 号，七千四。真的，这个价钱很好 already。']
     ],
     outro:[
       ['lim', '房子买了，家具摆了，车也停进车棚了。老板，以后就是邻居啦。'],
       ['lim', '这是我的一点心意，本来想送你一件大公仔，搬不动，折成钱给你，自己去装修里挑。'],
-      ['lim', '对了，小满在找你，好像是迎新的事。她说在 Salak Tinggi 的火车站等你。']
+      ['lim', '对了，刚才有个戴工作牌的学姐来敲门，说她叫小满，迎新有事找你。她先去 Salak Tinggi 火车站了。']
     ],
     reward:{rm:920, note:'RM 500 + 一件家具的钱（RM 420，自己去装修里挑）'},
     steps:[
@@ -510,7 +511,7 @@ window.XQD = (() => {
         nudge:'挣钱最快的是跨区外卖和挑战赛金牌，晚上的夜宵单价也高。'},
       {id:'c6_house1', at:saleDoor, r:0, text:'买下第一套房', rm:0,
         done:Q => Q.ach('house1'),
-        hint:{pc:'看房时按 <kbd>F</kbd>「买下」', touch:'看房时点「买下」', flash:'#act-f'},
+        hint:{pc:'挂「出售」牌子的门口都能买，看房时按 <kbd>F</kbd>「买下」。最便宜的是 4 号，RM 7,400', touch:'挂「出售」牌子的门口都能买，看房时点「买下」。最便宜的是 4 号，RM 7,400', flash:'#act-f'},
         tip:'最便宜的是 4 号，RM 7,400；8 号正对校门。', guide:'house'},
       {id:'c6_deco3', at:() => myHouseDoor(), r:0, text:'摆上 3 件家具', rm:100, isNew:true,
         done:() => decoMost() >= 3, count:() => [Math.min(3, decoMost()), 3],
@@ -528,11 +529,11 @@ window.XQD = (() => {
     ]});
   D.diary.c6_start = 'Uncle Lim 戴着墨镜说「这个价钱很好 already」，说了三遍。';
   D.diary.c6_tour = '去看了一套排屋，站在空空的客厅里，想象沙发放哪儿。';
-  D.diary.c6_worth = '数了数，我的总资产到五千了。刚来的时候钱包里才几十块。';
+  D.diary.c6_worth = '数了数，我的总资产到五千了。刚来的时候钱包里一块钱都没有。';
   D.diary.c6_house1 = '我买房了。拿到钥匙的时候，手比第一次送外卖还抖。';
   D.diary.c6_deco3 = '摆了三件家具，屋子一下就有了人住的样子。';
   D.diary.c6_carport = '把车停进自家车棚，熄火，坐了一会儿才下车。';
-  D.diary.c6_sofa = '坐在自己的沙发上，外面在下雨，屋里很安静。这是我的家。';
+  D.diary.c6_sofa = '坐在自己的沙发上发呆，屋里很安静。这是我的家。';
   D.diary.c6_end = '今天开始，我在这边也有家了。';
 
   /* ================= 第 7 章 出远门（开始时开通小火车） ================= */
@@ -541,15 +542,15 @@ window.XQD = (() => {
     recap:'（补记）坐 ERL 去 KLIA 接了下一届新生。',
     intro:[
       ['xiaoman', '来啦！还记得你报到那天吗？钱包里空空的，开着那辆旧 Myvi 送外卖。'],
-      ['xiaoman', '明天又有一批新生到 KLIA，迎新的人手不够……'],
+      ['xiaoman', '新学期了，今天又有一批新生到 KLIA。带队老师走不开，那面小旗没人举……'],
       /* the train is open from the start now: if you already rode it, she knows */
       ['xiaoman', () => G(() => (prog.life.erlRides | 0) > 0, false) ? '这次换你去接。小火车你自己已经坐过了？那这次带着任务去，坐一站就到机场。' : '这次换你去接。小火车坐一站就到机场。'],
-      ['xiaoman', '到了先去问讯台帮帮忙，饿了すき家的牛丼不错。接到新生，坐车回来找我。']
+      ['xiaoman', '航班下午才到。你先去问讯台帮帮忙，饿了すき家的牛丼不错。接到新生，坐车回来找我。']
     ],
     outro:[
       ['xiaoman', '接到了？他是不是一路东张西望，跟你当年一模一样？'],
-      ['xiaoman', '一个学期了。下学期的新生一到，你就是学长学姐啦。'],
-      ['xiaoman', '走吧，我们一起送他回南门。']
+      ['xiaoman', '一个学期了。从今天起，你也是学长学姐啦。'],
+      ['xiaoman', '校巴在站外等着，你陪他坐回去。我先回南门等你们。']
     ],
     reward:{rm:800, title:'学长 / 学姐', note:'称号「学长 / 学姐」'},
     steps:[
@@ -558,7 +559,7 @@ window.XQD = (() => {
         hint:{pc:'进站走到站台，车门边按 <kbd>F</kbd> 开门上车', touch:'进站走到站台，车门边点「开门」上车', flash:'#act-f'},
         tip:'Salak Tinggi 坐 KLIA Transit 一站，大约 7 分钟。', guide:'earn',
         nudge:'站门口有紫色的圈，走进去再上二楼站台。'},
-      {id:'c7_klia', at:() => toKlia(), r:0, text:'问讯台的送机单拿一块奖牌', rm:60,
+      {id:'c7_klia', at:() => toKlia(), r:0, text:'在 KLIA 问讯台接一单跑腿，拿块奖牌', rm:60,
         done:Q => Q.best('klia'),
         hint:{pc:'KLIA 大厅中间的问讯台按 <kbd>F</kbd> 接一单，按住 <kbd>Shift</kbd> 跑', touch:'KLIA 大厅中间的问讯台点一下接单，摇杆推到底跑', flash:'#act-f'},
         tip:'旅客拖着行李车，撞到会扣时间，绕着走。', guide:'earn',
@@ -596,27 +597,67 @@ window.XQD = (() => {
     mom_bust:{from:'mom', text:'学校怎么打电话来了？？'},
     mom_exam:{from:'mom', text:'考试加油，别熬太晚。'},
     mom_house:{from:'mom', text:'你哪来的钱买房？？'},
-    mom_end:{from:'mom', text:'半年了，长大了。放假回来妈给你做好吃的。'},
+    mom_end:{from:'mom', text:'半年了，长大了。暑假回来，妈给你做好吃的。'},
     lz_hi:{from:'laozhou', text:'小满说你有车了？D6 外卖点，过来，别让我等。'},
-    lz_mid:{from:'laozhou', text:'三单了？还行，没我当年快。'},
+    lz_mid:{from:'laozhou', text:'还行，没我当年快。去 Bell 的蜜雪冰橙帮忙，那边缺人。'},
+    lz_wg:{from:'laozhou', text:'跑单迟早碰上保安。去车行给水枪升一级，RM 60 就够。'},
+    lz_spray:{from:'laozhou', text:'下一课，甩保安：绕到他看不见，冲进 Bell 喷漆车间。'},
+    lz_tune:{from:'laozhou', text:'甩掉了？车太慢。去改装车间装个零件，挑便宜的。'},
     lz_end:{from:'laozhou', text:'单子还多，有空就回来跑。别跟别人说我夸过你。'},
-    jj_hi:{from:'juanjuan', text:'室友救命！！！A3 大台阶，快来！！'},
-    jj_mid:{from:'juanjuan', text:'卷子拿到了？？？我哭了真的'},
+    jj_hi:{from:'juanjuan', text:'室友救命！！！期末我要完了！！A3 大台阶，快来！！'},
+    jj_mid:{from:'juanjuan', text:'卷子拿到了？？？我哭了。明早八点图书馆，背不完谁都不许走！'},
+    jj_arc:{from:'juanjuan', text:'背不动了……说好请你去 B1 游戏厅的，走，打一局投篮！'},
+    jj_dorm:{from:'juanjuan', text:'查寝把我的零食收走了！！在 LY 宿舍楼里，帮我摸回来！！'},
+    jj_gold:{from:'juanjuan', text:'听说考前拿块金牌，逢考必过。你快去拿一块，我蹭蹭！'},
     jj_end:{from:'juanjuan', text:'考完了！！这学期欠你一顿饭，不，三顿。'},
     am_hi:{from:'aming', text:'卷卷说你考完了？出来 lah，Bell 嘛嘛档，我请你喝拉茶。'},
-    am_start:{from:'aming', text:'夜市在 Bell 后巷那边，晚上才热闹 lah，白天去只有几个摊。'},
-    am_end:{from:'aming', text:'我表哥说你会来，他人很凶，其实还好 lah。'},
+    am_start:{from:'aming', text:'夜市在 Bell 后巷，下午五点才开，去早了没东西吃 lah。'},
+    am_dt:{from:'aming', text:'我朋友在 KIP 的麦当当，得来速缺人送单，去帮一单 lah。'},
+    am_kip:{from:'aming', text:'KIP 超市今天大特价，里面抢疯了，去凑个热闹 lah。'},
+    am_durian:{from:'aming', text:'榴莲哥那堆猫山王混了假的，去帮他挑颗真的 lah。'},
+    am_thief:{from:'aming', text:'我点的炸鸡被人偷了！！送校外单时看到那小偷，帮我抓 lah。'},
+    am_race:{from:'aming', text:'小偷都跑不过你？去格子旗跑一场，我拍给我表哥看 lah。'},
+    am_talk:{from:'aming', text:'忙完没？回嘛嘛档一趟，有事找你 lah。'},
+    am_end:{from:'aming', text:'我表哥看着凶，其实人很好 lah。别跟他聊车价就行。'},
     ben_hi:{from:'ben', text:'阿明说的那个就是你？一园入口，开你最快的车来。'},
-    ben_start:{from:'ben', text:'园子里的比赛开了。先改车，再跑圈。'},
+    ben_start:{from:'ben', text:'比赛快开始了，看台见。车先别动，看完再改。'},
+    ben_tune:{from:'ben', text:'要练，先别开原厂车来丢人。去改装车间装一件标「稀有」的。'},
+    ben_fly:{from:'ben', text:'改好了？来一园，大跳台飞一次。先练胆子。'},
+    ben_lap8:{from:'ben', text:'胆子有了，练走线。8 字赛道跑一圈，交叉口别眨眼。'},
+    ben_kart:{from:'ben', text:'上次你坐看台，这次你下场。回二园，跑一圈。'},
+    ben_win:{from:'ben', text:'自己跑顺了不算，旁边有车还敢踩才算。去格子旗赢一场。'},
+    ben_ghost:{from:'ben', text:'最后一关，影线 1v1。跑赢了回一园找我。'},
     ben_end:{from:'ben', text:'钛锭别乱用。双涡轮配上它，才知道什么叫推背。'},
     lim_hi:{from:'lim', text:'老板你好，我是 Uncle Lim，Ben 介绍的。排屋有空房，这个价钱很好 already。'},
     lim_start:{from:'lim', text:'看房随时来，钥匙在我这里。'},
+    lim_save:{from:'lim', text:'喜欢就慢慢攒，老板。总资产到五千，我给你留一套。'},
+    lim_ok:{from:'lim', text:'五千了？老板是认真的！4 号七千四，钱够了来拿钥匙。'},
+    jj_move:{from:'juanjuan', text:'你要搬走？？……等着，我和阿明在 LY 楼下，帮你搬。'},
+    mom_sofa:{from:'mom', text:'送外卖攒的？……你爸说客厅太空。沙发别买白的。'},
+    lim_car:{from:'lim', text:'老板，车别停路边，开进自家车棚，日晒雨淋都不怕。'},
+    am_sofa:{from:'aming', text:'收拾完没？坐下歇会儿 lah，改天去你家开火锅。'},
     lim_end:{from:'lim', text:'恭喜老板！以后有朋友要买房，记得介绍给我。'},
-    xm_ch7hi:{from:'xiaoman', text:'有空吗？来 Salak Tinggi 火车站门口找我，有件事想拜托你。'},
-    xm_ch7:{from:'xiaoman', text:'新生的航班下午到，不急，先吃点东西再去。'}
+    xm_ch7hi:{from:'xiaoman', text:'搬家也不说！我在 Salak Tinggi 火车站，有事拜托你。'},
+    xm_ch7:{from:'xiaoman', text:'小旗我塞你包里了，别弄丢！到了先去问讯台报个到。'},
+    xm_eat:{from:'xiaoman', text:'航班还要一会儿。先去すき家吃碗牛丼，别饿着肚子举旗。'},
+    xm_land:{from:'xiaoman', text:'落地了！背书包、一直抬头看屋顶的就是他，接上坐小火车回来。'}
   });
 
   const chIs = n => window.XQuest && XQuest.ch === n;
+  /* 上一步和下一步之间的话：某一步轮到做的时候，有人发一条短信，说刚才怎么了、为什么去下一处。{步骤 id:消息 id}，每条只发一次（存档 fired 里记 ev_go_步骤）。
+     看的是「现在轮到这一步」，所以跳着做、老存档从中间接着玩，收到的都是眼前这一步的话。还不能做的步骤（夜市没开门）等能做了再发。
+     第 2 章去蜜雪冰橙、第 3 章去自习用的是原来的 lz_mid / jj_mid（事件 id 不变，收过的不会再收） */
+  const leadTo = id => !!(window.XQuest && XQuest.ph === 'steps' && XQuest.step().id === id && !XQuest.waitWhy(XQuest.step()));
+  D.leads = {
+    c2_wg1:'lz_wg', c2_repaint:'lz_spray', c2_tune1:'lz_tune',
+    c3_arcade:'jj_arc', c3_dorm1:'jj_dorm', c3_gold:'jj_gold',
+    c4_dt:'am_dt', c4_kip:'am_kip', c4_durian:'am_durian', c4_thief:'am_thief', c4_race:'am_race', c4_bdaytalk:'am_talk',
+    c5_midtune:'ben_tune', c5_bigjump:'ben_fly', c5_parklap:'ben_lap8', c5_seplap:'ben_kart', c5_racewin:'ben_win', c5_ghostwin:'ben_ghost',
+    c6_worth:'lim_save', c6_house1:'lim_ok', c6_move:'jj_move', c6_deco3:'mom_sofa', c6_carport:'lim_car', c6_sofa:'am_sofa',
+    c7_sukiya:'xm_eat', c7_back:'xm_land',
+    c8_d6:'xm_d6', c8_swing:'xm_swing', c8_mamak:'am_adou', c8_mcd:'lz_mcd', c8_suki:'xm_suki'
+  };
+  for (const id in D.leads) D.events.push({id:'ev_go_' + id, when:() => leadTo(id), msg:D.leads[id]});
   D.events.push(
     {id:'ev_bust', when:Q => Q.ach('busted'), diary:'ev_bust', msg:'mom_bust'},
     {id:'ev_lake', when:Q => Q.ach('lake'), diary:'ev_lake'},
@@ -629,9 +670,9 @@ window.XQD = (() => {
     {id:'ev_house', when:Q => Q.ach('house1'), msg:'mom_house'},
     /* 下一章的人在你到这一章时先发一条，告诉你去哪儿找他 */
     {id:'ev_lz_hi', when:() => chIs(2), msg:'lz_hi'},
-    {id:'ev_lz_mid', when:() => chIs(2) && XQuest.stepDone('c2_deliv15'), msg:'lz_mid'},
+    {id:'ev_lz_mid', when:() => leadTo('c2_tea'), msg:'lz_mid'},
     {id:'ev_jj_hi', when:() => chIs(3), msg:'jj_hi'},
-    {id:'ev_jj_mid', when:() => chIs(3) && XQuest.stepDone('c3_exam'), msg:'jj_mid'},
+    {id:'ev_jj_mid', when:() => leadTo('c3_study'), msg:'jj_mid'},
     {id:'ev_am_hi', when:() => chIs(4), msg:'am_hi'},
     {id:'ev_ben_hi', when:() => chIs(5), msg:'ben_hi'},
     {id:'ev_lim_hi', when:() => chIs(6), msg:'lim_hi'},
@@ -783,8 +824,8 @@ window.XQD = (() => {
     c4.outro = [
       ['aming', '生日过得开心吧？宿管阿姨吃了三碗，我数着的 lah。'],
       ['aming', '得来速、夜市、KIP 都跑熟了，你现在比我还像本地人。'],
-      ['aming', '我表哥 Ben 在汽车游乐园开改装铺，只认圈速不认车价。'],
-      ['aming', '他在一园入口等你，出校园往西开就到。别给我丢脸 lah。']
+      ['aming', '你跑格子旗那段，我发给我表哥 Ben 了。他在汽车游乐园开改装铺，只认圈速不认车价。'],
+      ['aming', '他就回了两个字：「叫来。」一园入口，出校园往西开就到。别给我丢脸 lah。']
     ];
     /* 仓库主人：「mamak到过生日的剧情衔接有点奇怪，吃完mamak突然就过生日了」. Steps can be done in any order, so for someone who had
        done the others already, the shopping list used to turn up right after the teh tarik. Now: mum mentions the birthday halfway
@@ -794,9 +835,9 @@ window.XQD = (() => {
         /* already shopping or past it (a save from before this step existed): it counts, nobody gets stopped halfway through the list */
         talkTo:'aming', talkFlag:'q_bdaytalk', done:Q => Q.flag('q_bdaytalk') || Q.flag('q_bday') || G(() => Object.keys(XQuest.state.flags).some(k => /^er_bday_/.test(k) && k !== 'er_bday_hb'), false),
         lines:[
-          ['aming', '来来来，坐。卷卷都跟我说了，下礼拜你生日。'],
+          ['aming', '来来来，坐。别装了，卷卷都跟我说了，今天你生日。'],
           ['aming', '在这边过的第一个生日，不能一个人吃泡面 lah。'],
-          ['aming', '宿舍火锅局！我叫人，你负责采购。单子我发你手机上了。'],
+          ['aming', '今晚宿舍火锅局！我叫人，你负责采购，回头大家 AA。单子我发你手机上了。'],
           ['aming', '肉片和丸子是冷冻的，最后再买。买齐了送到 LY 宿舍楼下，大家在楼上等你。']
         ],
         hint:{pc:'回 Bell 嘛嘛档，走到阿明旁边按 <kbd>F</kbd>', touch:'回 Bell 嘛嘛档，走到阿明旁边点「说话」', flash:'#act-f'},
@@ -812,11 +853,11 @@ window.XQD = (() => {
         hint:{pc:'到 LY 宿舍楼下的黄圈，按 <kbd>F</kbd> 送到', touch:'到 LY 宿舍楼下的黄圈，点卡片送到'},
         tip:'大家都在楼上等着了。'}
     ); }
-  D.diary.c4_bdaytalk = '阿明从卷卷那儿知道了我下礼拜生日，非要在宿舍搞火锅局。我嘴上说不用，心里有点高兴。';
+  D.diary.c4_bdaytalk = '今天是我生日，我谁都没说。结果阿明从卷卷那儿知道了，非要在宿舍搞火锅局。我嘴上说不用，心里有点高兴。';
   D.diary.c4_shop = '照着阿明的采购单跑了半个雪邦：KIP、五金店、炸鸡、嘛嘛档，还有蛋糕。';
   D.diary.c4_party = '我的生日。小小的宿舍挤了五个人和一个鸳鸯锅，宿管阿姨来敲门，最后也坐下来吃了一碗。';
   Object.assign(D.msgs, {
-    mom_bday:{from:'mom', text:'下礼拜你生日，一个人在那边记得吃好一点。'},
+    mom_bday:{from:'mom', text:'你生日就在这两天了，一个人在那边，记得吃好一点。'},
     am_bday:{from:'aming', text:'采购单在这：KIP、五金、炸鸡、嘛嘛档、蛋糕、水果。买齐送到 LY 楼下 lah，冷冻的最后买！'},
     mom_bday2:{from:'mom', text:'生日快乐。吃火锅了？别吃太辣。红包收一下。'}
   });
@@ -847,12 +888,12 @@ window.XQD = (() => {
     c5.replayCine = 'f1';
     c5.recap = window.XKart ? '（补记）跟 Ben 师傅在二园看了一场比赛，发誓要当车手；后来天天改车、飞大跳台、跑卡丁车。' : '（补记）跟 Ben 师傅在二园看了一场比赛，发誓要当车手；后来天天改车、飞大跳台、跑雪邦赛道。';
     c5.intro = [
-      ['ben', '阿明说你会开车？先别急着改车。'],
-      ['ben', '这个周末二园有比赛。跟我去主看台看一场，看完你就知道车是拿来干什么的。'],
+      ['ben', '阿明发来的视频我看了。胆子够大，走线一塌糊涂。'],
+      ['ben', '先别急着改车。今天二园有比赛，跟我去看一场，看完你就知道车是拿来干什么的。'],
       ['ben', () => window.XKart ? '二园在 Bell Avenue 东南边，现在改成了卡丁车场，看台就在起点线边上。我先过去，你自己开过来。' : '二园在 Bell Avenue 东南边，主看台在主直道旁边。我先过去，你自己开过来。']
     ];
     c5.outro.splice(2, 0, ['ben', '还有这套雪邦赛道涂装，是我们车队以前的。贴上它，你就是车队的人了。']);
-    c5.outro.push(['ben', '还有——等你能出远门，带你去真正的雪邦。那才是赛道。']);
+    c5.outro.splice(3, 0, ['ben', '哪天带你去真正的雪邦。那才是赛道。']);   /* before the house: a chapter's last line is where to go next */
     c5.reward = Object.assign({}, c5.reward, {decal:'sepang', note:'一件航空钛锭 + 鹅颈尾翼配方 + 雪邦赛道涂装'});
     for (const s of c5.steps) if (!/^特训/.test(s.text)) s.text = '特训：' + s.text;
     c5.steps.unshift({id:'c5_watch', text:window.XKart ? '跟 Ben 师傅去二园卡丁车场看台看一场比赛' : '跟 Ben 师傅去二园主看台看一场比赛', rm:40, isNew:true, at:gsAt, r:6,
@@ -903,15 +944,16 @@ window.XQD = (() => {
     report:'带阿豆回南门找小满学姐', diaryStart:'c8_start', diaryEnd:'c8_end', startMsg:'xm_ch8', endMsg:'mom_y2',
     recap:'（补记）带新生阿豆走了一遍我第一天走过的路。',
     intro:[
-      ['adou', '学、学长好！我叫阿豆，是这学期最后一个报到的……'],
-      ['xiaoman', '这学期的最后一个，我不带了，交给你。'],
-      ['xiaoman', '上学期我陪你走过的路，这学期换你陪他走一遍。还记得吗？先去 A3。'],
-      ['adou', '学长，A3 在哪？我在飞机上就听说 A3 的台阶很宽……']
+      ['adou', '学、学长好！我叫阿豆，航班改了两次，是这学期最后一个报到的……'],
+      ['xiaoman', '上次那批我带了，这个归你。上学期我坐你的副驾，这学期换你带他。先去 A3 认认路。'],
+      /* the giant dream of the opening comes round again; saves without it get the other pair of lines */
+      ['adou', () => G(() => XQuest.state.flags.giantDream, false) ? '学长，A3 在哪？我在飞机上梦见自己坐塌了一栋楼，好像就叫 A3……' : '学长，A3 在哪？我在飞机上就听说 A3 的台阶很宽……'],
+      ['me', () => G(() => XQuest.state.flags.giantDream, false) ? '……放心，它还好好的。走，带你去看。' : '正中间最高的那栋就是。走，带你去看。']
     ],
     outro:[
       ['adou', '学长，学校好大……可是我好像不怕了。'],
-      ['xiaoman', '半年前，我也是站在这儿，看着你一路走远的。'],
-      ['xiaoman', '以后他就交给你啦。期末考完那天，A3 台阶见。'],
+      ['xiaoman', '半年前，我也是站在这儿，把车钥匙塞给你的。'],
+      ['xiaoman', '以后他就交给你啦。转眼又要期末了，考完那天傍晚，A3 台阶见，大家都来。'],
       ['adou', '谢谢学长！我以后也要像你一样！']
     ],
     reward:{rm:600, title:'靠谱学长 / 学姐', note:'称号「靠谱学长 / 学姐」'},
@@ -925,7 +967,7 @@ window.XQD = (() => {
         tip:'老周在那儿。阿豆有点怕他。'},
       {id:'c8_swing', hint:{pc:'去音乐岛西边的秋千，阿豆跟着你', touch:'去音乐岛西边的秋千，阿豆跟着你'}, calmNear:true, text:'带阿豆去音乐岛的秋千', rm:40, at:SWING_AT, r:5,
         done:Q => Q.near(...SWING_AT, 8) && Q.withMe('adou'),
-        tip:'就是你第一天荡过的那架秋千。'},
+        tip:'音乐岛西边草坪上的那架，荡高了好像能飞起来。'},
       {id:'c8_mamak', hint:{pc:'出南门去 Bell 嘛嘛档的露天座位，阿豆跟着你', touch:'出南门去 Bell 嘛嘛档的露天座位，阿豆跟着你'}, calmNear:true, text:'带阿豆去嘛嘛档喝一杯拉茶', rm:40, at:[127, 330], r:5,
         done:Q => Q.near(127, 330, 9) && Q.withMe('adou'),
         tip:'他第一次喝拉茶，看他会不会也被甜得一激灵。'}
@@ -954,18 +996,23 @@ window.XQD = (() => {
     D.watch.push((Q, flag) => { if (!Q.flag('q_suki8') && stepIs('c8_suki') && window.XINDOOR === 'sukiya') flag('q_suki8'); });
   }
   D.diary.c8_start = '小满学姐把这学期最后一个新生交给我，他叫阿豆。'; 
-  D.diary.c8_a3 = '阿豆站在 A3 台阶上说「好宽」，跟我第一天说的一模一样。';
+  D.diary.c8_a3 = '阿豆站在 A3 台阶上说「好宽」，跟我刚来的时候一模一样。';
   D.diary.c8_d6 = '带阿豆认了 D6 的外卖点，老周瞪了他一眼，他吓得躲到我身后。';
   D.diary.c8_swing = '阿豆荡秋千荡到最高的时候喊了一声，我好像听见了半年前的自己。';
   D.diary.c8_mamak = '请阿豆喝了第一杯拉茶，他被甜得一激灵。我笑出了声。';
-  D.diary.c8_end = '阿豆认得路了。我的大一，也快到头了。';
+  D.diary.c8_end = '阿豆认得路了，不用我带了。又要期末了，我的大一也快到头了。';
   /* 大一收尾（js/89-yearend.js）：第 8 章之后去 A3 台阶，大家都在；放完过场写这一句（记在第 8 章那一页） */
-  D.diary.y1_end = '期末考完那天，大家都来了 A3 台阶。客机从头顶飞过，这一次，我没有想家。大一，完。';
+  D.diary.y1_end = '期末考完那天，大家都来了 A3 台阶。客机从头顶飞过，明天我就坐它回家。想了一年的家，临走又舍不得这里。大一，完。';
   Object.assign(D.msgs, {
     xm_ch8hi:{from:'xiaoman', text:'回南门一趟？这学期最后一个新生到了，我想交给你带。'},
-    xm_y1:{from:'xiaoman', text:'期末考完啦！傍晚 A3 台阶，大家都在，就差你。'},
+    xm_y1:{from:'xiaoman', text:'考完了吧？傍晚 A3 台阶，大家都在，就差你。'},
     xm_ch8:{from:'xiaoman', text:'别走太快，他还不认路。'},
-    mom_y2:{from:'mom', text:'听说你当学长了？妈妈很骄傲。'}
+    mom_y2:{from:'mom', text:'当学长了？妈妈很骄傲。暑假机票买好了，想吃什么先说。'},
+    xm_d6:{from:'xiaoman', text:'再带他去 D6 认认外卖点。老周嘴硬，你护着点。'},
+    xm_swing:{from:'xiaoman', text:'被老周吓到了吧？带他去音乐岛荡荡秋千，缓一缓。'},
+    am_adou:{from:'aming', text:'听说你带新生了？带来喝拉茶 lah，第一次喝的表情最好笑。'},
+    lz_mcd:{from:'laozhou', text:'那小子想打工？麦当当后厨缺人，你带他去试一班。'},
+    xm_suki:{from:'xiaoman', text:'阿豆这两天话少了，八成想家。周末带他去 IOI 吃顿热乎的。'}
   });
   D.events.push({id:'ev_xm_ch8hi', when:() => chIs(8), msg:'xm_ch8hi'});
   /* 第 8 章做完（或者早就做完的人）：小满叫你去 A3 台阶，大一收尾 */
@@ -992,6 +1039,9 @@ window.XQD = (() => {
       c2_tune1:tune, c5_midtune:tune
     };
     for (const c of D.chapters) for (const s of c.steps) if (PRESS[s.id]) s.press = PRESS[s.id]; }
+  /* 英文：操作提示里带 <kbd>，日记页把它拼进别的标签以后整句就查不到译文了，这里先整句换好 */
+  if (window.XI18N && XI18N.lang !== 'zh') for (const c of D.chapters) for (const s of c.steps)
+    if (s.hint) for (const k of ['pc', 'touch']) if (typeof s.hint[k] === 'string') s.hint[k] = XI18N.t(s.hint[k]);
   /* CONTENT:END */
 
   return D;

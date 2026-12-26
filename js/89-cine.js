@@ -533,7 +533,7 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
           inSet(S.fly); fov(52);
           tone('sine', 880, 880, .5, .08); tone('sine', 660, 660, .7, .07, .45);
         },
-        cues:woke ? [[.3, () => think('……！', 1300)], [1.8, () => think('原来是做梦……A3 应该还好好的吧？', 3200)], [5.4, () => cap('奶娃航空 XM 2026 · 飞往吉隆坡\nNAIWA AIR · KUL', 3400)]]
+        cues:woke ? [[.3, () => think('……！', 1300)], [1.8, () => think('原来是做梦……睡前不该一直看 A3 的照片。', 3200)], [5.4, () => cap('奶娃航空 XM 2026 · 飞往吉隆坡\nNAIWA AIR · KUL', 3400)]]
           : [[.6, () => cap('奶娃航空 XM 2026 · 飞往吉隆坡\nNAIWA AIR · KUL', 3800)], [5, () => think('第一次一个人出远门……', 3600)]],
         step(t, dt){
           const F = C.set.fly; C.flyX += 55 * dt; F.cabin.gr.position.x = C.flyX;
@@ -626,7 +626,7 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
     /* woke (after the giant dream, 2026-12-25): he has already played 20 s, so the way to 小满 is shorter still, about 11 s: a cabin to wake up in, the wheels
        touching down, the gate. The quick fades in, too: the dips to black were the dark bits people noticed */
     if (woke) return [
-      Object.assign(quick(cabin, 3.6, 0, [[.15, () => think('……！', 800)], [.8, () => think('原来是做梦……A3 应该还好好的吧？', 2700)], [2.2, () => cap('奶娃航空 XM 2026 · 飞往吉隆坡\nNAIWA AIR · KUL', 1300)]]), {fadeIn:.5}),
+      Object.assign(quick(cabin, 3.6, 0, [[.15, () => think('……！', 800)], [.8, () => think('原来是做梦……睡前不该一直看 A3 的照片。', 2700)], [2.2, () => cap('奶娃航空 XM 2026 · 飞往吉隆坡\nNAIWA AIR · KUL', 1300)]]), {fadeIn:.5}),
       Object.assign(quick(land, 2.6, 5.8, [[.2, () => cap('吉隆坡国际机场 KLIA\n当地时间 15:40 · 32°C', 2200)]]), {fadeIn:.25}),
       Object.assign({}, gate, {enter(){ freeSet('fly'); gate.enter(); }, dur:3.8, fadeIn:.45, cues:[[.4, () => cap('XMUM · 南门\n厦门大学马来西亚分校', 2800)]], step:(t, dt) => gate.step(t * gate.dur / 3.8, dt)})
     ];
@@ -643,15 +643,15 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
   function endingShots(){
     const S = skies(), fresh = g(() => (NW.look && NW.look.skin === 'orange') ? 'pink' : 'orange', 'orange');
     return [
-      { /* ① 半年后，同一个到达大厅：举小旗的是你。从你背后看着自动门，门开，他拖着箱子出来，愣住抬头（和你当时一样），你喊他，他小跑过来，镜头转到两个人和玻璃墙 */ dur:14, fadeIn:1, enter(){
+      { /* ① 当天下午的事（对话已经在火车站，这里往回放），同一个到达大厅：举小旗的是你。从你背后看着自动门，门开，他拖着箱子出来，愣住抬头（和你当时一样），你喊他，他小跑过来，镜头转到两个人和玻璃墙 */ dur:14, fadeIn:1, enter(){
           const H = need('hall', XHall.build); mine(H.gr); inSet(S.arrive || (S.arrive = XHall.sky(preset, P3.day))); hideActors(); C.H = H; H.k = 0; const at = H.at;
           const P = C.A.me || (C.A.me = actor(g(() => NW.look, null))); scene.add(P.N.root); place(P, ...((q => [q[0], 0, q[1]])(at(3.7, -7.6))), Math.PI + .25); giveFlagOnce(P); P.face = Math.PI + .25; P.sit = false; P.live = true; P.up = P.yaw = P.pull = 0;
           const F = C.A.fresh || (C.A.fresh = actor({skin:fresh, back:'bag'})); const [fx, fz] = at(-1.2, -25.5); place(F, fx, 0, fz, 0); F.live = true; F.pull = 1; F.face = null; F.up = F.yaw = 0; F.v = 0;
           if (!F.bag){ const b = F.bag = mine(new THREE.Mesh(XHall.caseGeo(), new THREE.MeshStandardMaterial({color:XHall.CASES[3], vertexColors:true, roughness:.45}))); b.castShadow = SHADOW(); scene.add(b); } F.bag.userData.x = null;
           const go = at(-1.2, -15); walkTo(F, go[0], go[1], 3.2); show('me', 'fresh');
         },
-        cues:[[.6, () => cap('半年后 · KLIA 到达大厅\nArrivals Hall', 3200)], [4, () => { C.A.fresh.up = 1; C.A.fresh.yaw = -.4; }], [5, () => { C.A.fresh.yaw = .4; }],
-          [6, () => { const P = C.A.me; P.talk = 3.4; P.wave = 1; sub('XMUM 的新同学到这边集合！大巴在外面等。', '我', 4400); C.A.fresh.up = C.A.fresh.yaw = 0; }],
+        cues:[[.6, () => cap('那天下午 · KLIA 到达大厅\nArrivals Hall', 3200)], [4, () => { C.A.fresh.up = 1; C.A.fresh.yaw = -.4; }], [5, () => { C.A.fresh.yaw = .4; }],
+          [6, () => { const P = C.A.me; P.talk = 3.4; P.wave = 1; sub('XMUM 的新同学到这边集合！跟我去坐小火车。', '我', 4400); C.A.fresh.up = C.A.fresh.yaw = 0; }],
           [6.9, () => { const F = C.A.fresh, q = C.H.at(.9, -10.7); walkTo(F, q[0], q[1], 4); F.face = .75; }], [8.6, () => { C.A.me.face = -2.2; C.A.me.wave = 0; }], [10.4, () => { C.A.fresh.laughT = C.A.fresh.tt; }]],
         step(t, dt){
           const H = C.H; if (!H) return; H.update(dt); H.k += ((t > 1.1 && t < 9 ? 1 : 0) - H.k) * Math.min(1, dt * 2.6); H.doors(H.k);
@@ -733,8 +733,8 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
       { /* ① 大一的最后一天：大家站在 A3 台阶前，你走过来 */ dur:13, fadeIn:1.1, enter(){ hideActors(); fov(52); cast(true); },
         cues:[[.4, () => cap('大一的最后一天 · 期末考完了\nA3 大台阶', 3400)],
           [3.6, () => { const A = C.A.am; if (A){ A.laughT = A.tt; A.wave = 1; } say('am', '来了来了！考完了，今晚谁都别想走 lah！', 3400); }],
-          [7.2, () => say('jj', '这学期欠你三顿饭，今天先还一顿。', 3000)],
-          [10.2, () => say('lz', '暑假也来跑单，别让我等。', 2600)]],
+          [7.2, () => say('jj', '上学期欠你三顿饭，今天先还一顿。', 3000)],
+          [10.2, () => say('lz', '回家多吃点。吃完早点回来跑单。', 2600)]],
         step(t, dt){
           const P = C.A.me; if (C.A.am) C.A.am.wave = Math.max(0, C.A.am.wave - dt * .4);
           if (P && !P.to) P.face = Math.PI;
@@ -742,9 +742,9 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
           camTo(V(AX + 9 - 6 * k, y + 5.2 - 1.4 * k, AZ + 21 - 6 * k), V(AX, y + 1.8, AZ - 1.5 + 1.5 * k), t < .05 ? 1 : camK(dt, 2));
         } },
       { /* ② 小满：一年前；Ben：暑假来车队；阿豆：明年还带我吗 */ dur:11, cut:true, enter(){ cast(false); fov(46); },
-        cues:[[.3, () => { const X = C.A.xm; if (X) X.face = Math.atan2(C.A.me.x - X.x, C.A.me.z - X.z); say('xm', '一年前你站在南门，钱包里就几十块。', 3400); }],
+        cues:[[.3, () => { const X = C.A.xm; if (X) X.face = Math.atan2(C.A.me.x - X.x, C.A.me.z - X.z); say('xm', '一年前你站在南门，钱包还是空的。', 3400); }],
           [3.8, () => { C.A.me.smile = 1; think('现在……好像什么都有了。', 2600); }],
-          [6.4, () => say('bn', '暑假来车队帮忙。真正的雪邦，等你去跑。', 2600)],
+          [6.4, () => say('bn', '下学期来车队帮忙。真正的雪邦，等你去跑。', 2600)],
           [9.0, () => say('ad', '学长，明年你还带我吗？', 2000)]],
         step(t, dt){
           const X = C.A.xm, P = C.A.me, y = gy(AX, AZ);
@@ -756,7 +756,7 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
           cast(false); fov(56); const P = C.A.me; P.smile = 0; P.face = Math.PI;
           planeOver(AX, AZ + 45, 5, Math.PI * .5);   /* south of the plaza: open sky (the A3 colonnade fills the sky to the north) */
         },
-        cues:[[.8, () => g(() => noise(4.5, .05, 220))], [3.2, () => think('这一次，我不想家了。', 3200)],
+        cues:[[.8, () => g(() => noise(4.5, .05, 220))], [2.8, () => think('明天就坐这班飞机回家了。……怎么有点舍不得。', 3800)],
           [7.0, () => { titleEl.innerHTML = '大一 · 完<small style="display:block;font-size:.42em;letter-spacing:.3em;margin-top:.5em;font-weight:700">大二见</small>'; titleEl.classList.add('on'); }]],
         step(t, dt){
           const P = C.A.me, A = AIR(), y = gy(AX, AZ);
@@ -942,7 +942,7 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
           guests.forEach(([k, id], i) => { const A = C.A[k] || (C.A[k] = actor(lookOf(id))); scene.add(A.N.root); place(A, RX + 2.7, 0, RZ + RD + 2 + i * .1, Math.PI); A.sit = false; A.face = null; A.wait = 1.2 + i * 3.1; A.goSeat = i + 1; });
           R.door.rotation.y = -1.6; R.cake.visible = false;
         },
-        cues:[[1.6, () => say('am', '寿星公！炸鸡到了 lah！', 2800)], [4.6, () => say('jj', '生日快乐！我背了一晚上的书，就等这一口！', 3000)],
+        cues:[[1.6, () => say('am', '寿星公！炸鸡到了 lah！', 2800)], [4.6, () => say('jj', '生日快乐！我饿了一整天，就等这一口！', 3000)],
           [7.8, () => say('lz', '……路过。顺便。', 2600)], [8.6, () => laughAll(['am', 'jj', 'me'])],
           [10.9, () => say('xm', '我来晚啦！这么小的寝室，你们居然塞得下这么多人？', 3400)], [14.4, () => think('原来一个人在外面，也可以这么热闹。', 2800)]],
         step(t, dt){
@@ -955,7 +955,7 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
         } },
       { /* ③ 绕着桌子转一圈，锅冒着热气，一人一句 */ dur:15, cut:true, enter(){ fov(52); cast(); },
         cues:[[.8, () => say('lz', '肉片下锅，数到十就捞，别煮老了。', 3000)], [4.2, () => say('jj', '辣锅那边是谁的筷子？我的丸子呢！', 3000)], [5.4, () => laughAll(['am', 'xm'])],
-          [7.6, () => say('am', '炸鸡配拉茶，马来西亚最强组合 lah。', 3000)], [10.8, () => say('xm', '刚来的时候你还问我 A3 在哪，现在都会请大家吃火锅了。', 3600)]],
+          [7.6, () => say('am', '炸鸡配拉茶，马来西亚最强组合 lah。', 3000)], [10.8, () => say('xm', '第一单还是我坐副驾陪你送的，现在都能在宿舍摆一桌了。', 3600)]],
         step(t, dt){
           roomStep(C.set.room, dt);
           const a = .9 + t / 15 * 2.1, r = 4.1;
