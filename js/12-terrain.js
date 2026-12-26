@@ -5,10 +5,7 @@
 /* ---------- map bounds: the campus hedge ring stays a wall, open only where the road leaves the main gate ---------- */
 Object.assign(MAP, {x0:-1080, x1:1150, z0:-572, z1:1260});
 const CAMPUS_R = {x0:CG.x0, x1:CG.x1, z0:CG.z0, z1:CG.z1};   /* the campus height grid (js/08-campus.js); inside it terrainY() is campusY() */
-/* the hedge along the real boundary (CAMPUS_EDGE, js/10-world.js), in 50 m buckets */
-const EDGE_GRID = new Map();
-CAMPUS_EDGE.forEach(e => { for (let i = Math.floor((Math.min(e[0][0], e[1][0]) - 4) / 50); i <= (Math.max(e[0][0], e[1][0]) + 4) / 50; i++) for (let j = Math.floor((Math.min(e[0][1], e[1][1]) - 4) / 50); j <= (Math.max(e[0][1], e[1][1]) + 4) / 50; j++){ const k = i * 1000 + j; if (!EDGE_GRID.has(k)) EDGE_GRID.set(k, []); EDGE_GRID.get(k).push(e); } });
-MAP.wall = (x, z, r) => { const l = EDGE_GRID.get(Math.floor(x / 50) * 1000 + Math.floor(z / 50)); return !!l && l.some(e => segDist(x, z, e[0], e[1]) < 1.4 + Math.min(r, 2.5)); };
+MAP.wall = () => false;   /* js/13-fence.js puts the fence round the campus here */
 
 /* ---------- the plan outside the hedge, traced from OpenStreetMap (real x ≈ game x − 270, real z ≈ game z − 335) ---------- */
 /* Jalan Sunsuria runs east–west right outside the south hedge as two one-way carriageways with a planted median.

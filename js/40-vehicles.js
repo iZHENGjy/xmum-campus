@@ -434,6 +434,7 @@ function updateCar(c, dt, inp){
     if (c.slip > 3.5 && !c.wet){ for (const sx of [-1, 1]) skidAt(c.x - fx * T.wb / 2 + rx * sx * (T.W / 2 - .1), c.z - fz * T.wb / 2 + rz * sx * (T.W / 2 - .1), c.h, c.y); }
   } else c.slip = 0;
   c.crashCd -= dt;
+  FENCE.ram(c, dt, inp);   /* the campus fence gives way (js/13-fence.js) */
   if (carBlocked(c, c.x, c.z, c.h)){
     outer: for (const rr of [.3, .6, 1, 1.6, 2.4, 3.5]) for (let a = 0; a < 8; a++){
       const x = c.x + Math.cos(a * .785) * rr, z = c.z + Math.sin(a * .785) * rr;

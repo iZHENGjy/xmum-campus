@@ -9,7 +9,7 @@
   const AHEAD = 28, NEAR = 75;
   let path = null, key = '', at = 0;
   const clear = (ax, az, bx, bz, r) => { const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 2.5);
-    for (let i = 1; i < n; i++){ const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n; if (hitsBuilding(x, z, r) || lakes.some(L => inPoly(x, z, L))) return false; } return true; };
+    for (let i = 1; i < n; i++){ const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n; if (hitsBuilding(x, z, r) || lakes.some(L => inPoly(x, z, L)) || FENCE.at(x, z, r, true)) return false; } return true; };
   /* the shortest way a car fits through, on a 4 m grid: roads cost 1, grass 1.9, so it keeps to the road unless that is a long way round.
      Cells are looked at only when the search gets there, and remembered (a tree or a wall does not move). */
   const C = 4, X0 = MAP.x0, Z0 = MAP.z0, W = Math.ceil((MAP.x1 - X0) / C), H = Math.ceil((MAP.z1 - Z0) / C);
@@ -29,7 +29,7 @@
   function cost(i){   /* 0 = not looked at yet, 255 = blocked, else tenths */
     if (cell[i]) return cell[i];
     const x = cx(i), z = cz(i);
-    if (wall[i] === 2 || wet[i] || GR.hit(x, z, 2) || outOfMap(x, z, 2)) return cell[i] = 255;
+    if (wall[i] === 2 || wet[i] || GR.hit(x, z, 2) || outOfMap(x, z, 2) || FENCE.at(x, z, 2, true)) return cell[i] = 255;   /* the fence counts as whole here: routes keep to the gates */
     const tight = wall[i] || GR.hit(x, z, 4.5);   /* an arcade or a gap barely wider than the car: only when there is no other way */
     if (onRoad[i]) return cell[i] = tight ? 16 : 10;
     return cell[i] = tight ? 90 : 19;

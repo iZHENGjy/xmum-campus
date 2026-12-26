@@ -402,10 +402,10 @@ const GXO = 105, GX = 128;
    of a long granite pool with a row of jets (pz0..pz1, half-width hw); a lane each side of it (centre GX ± lane, width lw: IN on the west, OUT on the east),
    each with a boom; beyond the lanes the two porches (centre GX ± porch): the guard booth under the east one, the way in on foot through the west one. */
 const GATE_FRONT = {gz:255.6, sz:258.3, pz0:259.15, pz1:261.9, hw:5.9, lane:11.2, lw:7, porch:21.6};
-/* the south boundary (z = 263.5): wrought-iron railing on a granite plinth either side of the gate, the hedge everywhere else, and gaps in the hedge
+/* the south boundary (z = 263.5): wrought-iron railing on a granite plinth east of the gate (the one on the west ran out into the middle of Jalan Sunsuria: js/13-fence.js comes up to the gate there), the hedge everywhere else, and gaps in the hedge
    where you can drive straight out onto Jalan Sunsuria (opposite the KIP turn-off and the Bell Avenue driveway, and a few more). js/42-gate.js draws
    the railing and the gaps and opens the gaps in MAP.wall. */
-const SOUTH_RAIL = [[GXO - 58, GXO - 28.4], [GXO + 28.4, GXO + 32]], SOUTH_OPEN = [];
+const SOUTH_RAIL = [[GXO + 28.4, GXO + 32]], SOUTH_OPEN = [];
 /* the iron fence that used to run 50 m inside the hedge (it cut across the road at both ends and was in the way everywhere): gone. Its colliders stay
    while the trees and props are scattered, so they land exactly where they did, and js/42-gate.js takes them out afterwards. The same goes for the
    colliders of the name stone and its fountain where they used to stand, in a little plaza west of the gate. */
@@ -513,11 +513,12 @@ const LAWN_ARC = {};   /* the smoothed curve of the promenade, shared with js/42
   Object.assign(LAWN_ARC, {pts, off, ok});
 })();
 
-/* the hedge follows the real boundary (© OpenStreetMap contributors), open where a road crosses it and where the railing and the gate stand: pieces [a, b], also the wall of the map (js/12-terrain.js) */
+/* the hedge follows the real boundary (© OpenStreetMap contributors), open where a road crosses it and where the railing and the gate stand: pieces [a, b].
+   Only the planting still reads these (it keeps its distance from them, so every tree stays where it was). What stands there and stops you is js/13-fence.js */
 const CAMPUS_EDGE = (() => {
   const E = CG.edge, out = [], open = (x, z) => ROADS_W.some(r => (r.kind === 'main' || r.kind === 'road') && r.p.some((p, i) => i && segDist(x, z, r.p[i - 1], p) < r.w / 2 + 2.6)) || (() => { const p = CF.GATE.from(x, z); return p[0] > GXO - 59 && p[0] < GXO + 33 && p[1] > 236 && p[1] < 290; })() || lakes.some(L => inPoly(x, z, L));
   for (let i = 0; i < E.length; i++){ const a = E[i], b = E[(i + 1) % E.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(l / 2)), at = k => [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]; let s = -1;
-    for (let k = 0; k <= n; k++){ const o = k === n || open(...at(k + .5)); if (!o && s < 0) s = k; if (o && s >= 0){ if (k - s > 1) out.push([at(s), at(k)]); s = -1; } } }
+    for (let k = 0; k <= n; k++){ const o = k === n || open(...at(k + .5)); if (!o && s < 0) s = k; if (o && s >= 0){ if (k - s > 1)out.push([at(s), at(k)]); s = -1; } } }
   return out;
 })();
 
@@ -533,21 +534,7 @@ const CAMPUS_EDGE = (() => {
     for (const ox of [-128, 0, 128]) for (const oy of [-128, 0, 128]){ g.beginPath(); g.ellipse(x + ox, y + oy, s, s * .7, a, 0, 7); g.fill(); }   /* wrapped, so it tiles */
   }
   const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = ANISO;
-  /* along the real boundary (CAMPUS_EDGE, below), 4 m at a time on the ground; both stay upright on a slope */
-  const kerb = [], TILE = 2.4, HH = 1.15, pos = [], uv = [], col = [], face = (a, b, c, d, u, k0, k1, top) => { const V = [[a, u[0], k0], [b, u[1], k0], [c, u[2], k1], [a, u[0], k0], [c, u[2], k1], [d, u[3], k1]];
-    for (const [p, t, k] of V){ pos.push(...p); uv.push(t[0] / TILE, t[1] / TILE); col.push(k * (top ? 1.08 : 1), k, k * (top ? .85 : 1)); } };
-  let run = 0;
-  for (const [a, b] of CAMPUS_EDGE){ const L = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / L, tz = (b[1] - a[1]) / L, n = Math.max(1, Math.round(L / 4)), Pt = (s, o, h) => { const x = a[0] + tx * s - tz * o, z = a[1] + tz * s + tx * o; return [x, groundRaw(x, z) + h, z]; };
-    for (let k = 0; k < n; k++){ const s0 = L * k / n, s1 = L * (k + 1) / n, u0 = run + s0, u1 = run + s1;
-      face(Pt(s0, 1.3, -.3), Pt(s1, 1.3, -.3), Pt(s1, 1.3, HH), Pt(s0, 1.3, HH), [[u0, 0], [u1, 0], [u1, HH], [u0, HH]], .6, 1.1);
-      face(Pt(s1, -1.3, -.3), Pt(s0, -1.3, -.3), Pt(s0, -1.3, HH), Pt(s1, -1.3, HH), [[u1, 0], [u0, 0], [u0, HH], [u1, HH]], .6, 1.1);
-      face(Pt(s0, 1.3, HH), Pt(s1, 1.3, HH), Pt(s1, -1.3, HH), Pt(s0, -1.3, HH), [[u0, 0], [u1, 0], [u1, 2.6], [u0, 2.6]], 1.35, 1.35, true);
-      for (const o of [-1.55, 1.55]) kerb.push(quadGeo(Pt(s0, o + .25, .12), Pt(s1, o + .25, .12), Pt(s1, o - .25, .12), Pt(s0, o - .25, .12), '#d9d3c5')); }
-    for (const [s, d] of [[0, -1], [L, 1]]){ const p = [Pt(s, 1.3 * d, -.3), Pt(s, -1.3 * d, -.3), Pt(s, -1.3 * d, HH), Pt(s, 1.3 * d, HH)]; face(...p, [[0, 0], [2.6, 0], [2.6, HH], [0, HH]], .6, 1.1); }
-    run += L; }
-  const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); hg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); hg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); hg.computeVertexNormals();
-  const hm = new THREE.Mesh(hg, M('#ffffff', {map:tex, vertexColors:true, roughness:.95, side:THREE.DoubleSide})); hm.receiveShadow = true; scene.add(hm);
-  const km = new THREE.Mesh(geoMerge(kerb), M('#ffffff', {vertexColors:true, roughness:.9})); km.receiveShadow = true; scene.add(km); AZ.meshes.push(hm, km);
+  GR.hedgeTex = tex;   /* for js/13-fence.js */
 })();
 
 /* ---------- vegetation ---------- */

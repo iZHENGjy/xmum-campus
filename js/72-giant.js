@@ -994,7 +994,7 @@
   const solids = [], solidTop = [], inCol = (c, x, z, r) => { const dx = x - c.cx, dz = z - c.cz; if (c.t) return dx * dx + dz * dz < (c.r + r) * (c.r + r); return Math.abs(dx * c.c - dz * c.s) < c.hx + r && Math.abs(dx * c.s + dz * c.c) < c.hz + r; };
   { for (const b of blds) if (b.sp.fam !== 'small') for (const c of b.ST.cols) if ((c.t ? c.r : Math.min(c.hx, c.hz)) >= 1.3){ solids.push({c, b}); solidTop.push(b.F.y + b.TOP); }
     for (const s of structures) if (/陈嘉庚/.test(nameOf(s))) for (const c of s.cols){ solids.push({c, b:null}); solidTop.push(s.groups[0].userData.base.y + 9); } }
-  const stopped = (x, z) => { if (outOfMap(x, z, 4)) return true; for (const q of solids) if (!(q.b && q.b.ready) && inCol(q.c, x, z, 5.6)) return true; return false; };
+  const stopped = (x, z) => { FENCE.giant = true; const out = outOfMap(x, z, 4); FENCE.giant = false; if (out) return true;   /* the campus fence (js/13-fence.js) does not stop him, he treads it down */ for (const q of solids) if (!(q.b && q.b.ready) && inCol(q.c, x, z, 5.6)) return true; return false; };
   const footprint = (b, x, z, r) => { const u = inXb(b, x, z), v = inZb(b, x, z); return Math.abs(u) < b.HX + r && Math.abs(v) < b.HZ + r; };
   const distTo = (b, x, z) => Math.hypot(Math.max(0, Math.abs(inXb(b, x, z)) - b.HX), Math.max(0, Math.abs(inZb(b, x, z)) - b.HZ));
   /* how high a building stands at a point of the world (its pieces if it has any missing), above the ground it stands on */
@@ -1060,7 +1060,7 @@
   const floorAt = (x, z) => groundAt(x, z) + heapAt(x, z) * .55;
   function footfall(run){
     G.stepN++; const s = G.stepN % 2 ? 1 : -1, fx = Math.sin(nw.h), fz = Math.cos(nw.h), x = nw.x + fx * 4.5 + fz * s * 3, z = nw.z + fz * 4.5 - fx * s * 3, g = groundAt(x, z);
-    snd.step(run ? 1 : .8); shake(run ? .46 : .36); G.svx -= .9; dustRing(x, z, pick(4, 6, 9), run ? 17 : 13, 2.2, 7.5, 1.7, .5); topple(x, z, 6.5, 40, 0); stampCars(x, z, 5.5); propsHit(x, z, 7);
+    snd.step(run ? 1 : .8); shake(run ? .46 : .36); G.svx -= .9; dustRing(x, z, pick(4, 6, 9), run ? 17 : 13, 2.2, 7.5, 1.7, .5); topple(x, z, 6.5, 40, 0); FENCE.stamp(x, z, 3.6, 7); stampCars(x, z, 5.5); propsHit(x, z, 7);
     _m.compose(_p.set(x, g + .1, z), _q.setFromAxisAngle(UP, nw.h + Math.PI), _s.set(9, 1, 11.5)); if (heapAt(x, z) < .5){ footIM.setMatrixAt(footI++ % 26, _m); footIM.instanceMatrix.needsUpdate = true; footIM.visible = true; }
     if (lakes.some(L => inPoly(x, z, L))){ sfx.splash(); for (let k = 0; k < 12; k++) spawnPart('dust', x + rr(-4, 4), 1, z + rr(-4, 4), 3.5, {vx:rr(-9, 9), vy:rr(9, 19), vz:rr(-9, 9), g:20, life:1.3, op:.9, color:'#d5eef8'}); }
     /* kicking at the building he stands against */
@@ -1117,7 +1117,7 @@
     snd.boom(1.15); shake(2); slowmo(.4, .2); const g = floorAt(x, z);
     dustRing(x, z, pick(14, 24, 40), 40, 4.5, 17, 3, .72); ring(x, g + 1.2, z, null, 6, 74, 1.05, .4); ring(x, g + 2.5, z, null, 4, 46, .8, .25);
     crater.position.set(x, groundAt(x, z) + .16, z); crater.scale.setScalar(46); crater.visible = !inside; crater.material.opacity = .7;
-    topple(x, z, 50, 62, 21); throwCars(x, z, 44, 15); scare(190); propsHit(x, z, 26);
+    topple(x, z, 50, 62, 21); FENCE.stamp(x, z, 13, 15); throwCars(x, z, 44, 15); scare(190); propsHit(x, z, 26);
     for (const b of G.nb){
       const d = distTo(b, x, z); if (d > 38 || !alive(b)) continue; const dir = away(b);
       on(b, () => { const u = lx(), v = lz(), over = d < 5, p = {x:clamp(u, -HX, HX), y:9, z:clamp(v, -HZ, HZ)}; wake(); if (over && B.sp.fam !== 'tip'){ const q = B.sp.fam === 'roof' && !(sim.roofT && clk - sim.roofT > 2) ? .7 : 1; smash({x:u, y:7, z:v}, 12 * q, 11, 0, 0); smash({x:u, y:20, z:v}, 9.5 * q, 7, 0, 0); } hit(b, p, over ? 1 : lerp(.62, .25, d / 38), 'sit', dir); if (over && sim.stage < 3) crackOpenMore(p); });
@@ -1333,6 +1333,7 @@
       let dh = Math.atan2(dx, dz) - nw.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); nw.h += dh * Math.min(1, h * 6.5);
       const v = (run ? 42 : 27) * (1 + Math.min(.2, G.fury * .025)) * l * (touch ? (G.stuckT > 0 ? 0 : .35) : 1) * h, st = stopped(nw.x, nw.z);
       for (const a of [0, .45, -.45, .9, -.9, 1.35, -1.35]){ const c2 = Math.cos(a), s2 = Math.sin(a), nx = nw.x + (dx * c2 + dz * s2) * v * c2, nz2 = nw.z + (dz * c2 - dx * s2) * v * c2; if (st || !stopped(nx, nz2)){ nw.x = nx; nw.z = nz2; break; } }   /* slides along a slanted wall */
+      FENCE.stamp(nw.x, nw.z, 2.6, 7);   /* his stride is longer than the fence is wide: a leg dragged through it counts too */
       nw.x = clamp(nw.x, MAP.x0 + 5, MAP.x1 - 5); nw.z = clamp(nw.z, MAP.z0 + 5, MAP.z1 - 5);
       const w0 = nw.walkT; nw.walkT += h * (run ? Math.PI / .42 : Math.PI / .54); nw.spd = 5; G.mv = run ? 1.6 : 1; if (Math.floor((nw.walkT + 1.2) / Math.PI) !== Math.floor((w0 + 1.2) / Math.PI)) footfall(run);
       if (G.stepN % 3 === 0) scare(120);
