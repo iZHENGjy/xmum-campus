@@ -12,7 +12,7 @@
 'use strict';
 const FENCE = (() => {
   const RAM = 3, WIDE = 12, PUSH = .3, BACK = 40, AWAY = 70, STEP = 2, GAP = 1.75, LEN = 2.6, HALF = 1.15, HH = 1.15, RH = 2.25;
-  const api = {panels:[], ends:[], down:0, over:false, giant:false}, P = api.panels, rr = mkRng(90713);
+  const api = {panels:[], ends:[], blocks:[], down:0, over:false, giant:false}, P = api.panels, rr = mkRng(90713);
 
   /* ---------- the line ---------- */
   /* how far the fence keeps from the edge of a road running beside it: outside the row of trees (they stand 3.4 m off a campus road, 4.4 m off a main one) */
@@ -28,7 +28,10 @@ const FENCE = (() => {
       for (let k = 0; k < m + (i === W.length - 1 ? 1 : 0); k++) S.push({x:a[0] + (b[0] - a[0]) * k / m, z:a[1] + (b[1] - a[1]) * k / m, n:N, f:0, lo:-1e9, hi:1e9, tl:-1e9, th:1e9, r:[]}); }
     /* round the corners the normal turns gradually, so a line set off to one side has no step in it */
     const raw = S.map(s => s.n); S.forEach((s, i) => { let x = 0, z = 0; for (let k = -4; k <= 4; k++){ const q = raw[Math.max(0, Math.min(S.length - 1, i + k))]; x += q[0]; z += q[1]; } const l = Math.hypot(x, z); s.n = [x / l, z / l]; });
-    const near = (r, x, z) => { let d = 1e9; for (let i = 1; i < r.p.length; i++) d = Math.min(d, segDist(x, z, r.p[i - 1], r.p[i])); return d; };
+    /* how far a point is from the middle of a road, right up to 24 m (1e9 beyond): each road keeps its pieces by 24 m squares, or this takes a second on a slow phone */
+    const Z = 24, near = (r, x, z) => {
+      if (!r.g){ r.g = new Map(); for (let i = 1; i < r.p.length; i++){ const a = r.p[i - 1], b = r.p[i]; for (let u = Math.floor((Math.min(a[0], b[0]) - Z) / Z); u <= (Math.max(a[0], b[0]) + Z) / Z; u++) for (let v = Math.floor((Math.min(a[1], b[1]) - Z) / Z); v <= (Math.max(a[1], b[1]) + Z) / Z; v++){ const k = u * 1e4 + v; if (!r.g.has(k)) r.g.set(k, []); r.g.get(k).push(i); } } }
+      const l = r.g.get(Math.floor(x / Z) * 1e4 + Math.floor(z / Z)); let d = 1e9; if (l) for (const i of l) d = Math.min(d, segDist(x, z, r.p[i - 1], r.p[i])); return d; };
     /* where a road's middle meets the line across the boundary at s: metres outward, the closest one */
     const meets = (r, s) => { let best = null; for (let i = 1; i < r.p.length; i++){ const [a, b] = [r.p[i - 1], r.p[i]], u = q => (q[0] - s.x) * -s.n[1] + (q[1] - s.z) * s.n[0], ua = u(a), ub = u(b); if ((ua > 0) === (ub > 0)) continue;
       const t = ua / (ua - ub), o = (a[0] + (b[0] - a[0]) * t - s.x) * s.n[0] + (a[1] + (b[1] - a[1]) * t - s.z) * s.n[1]; if (best == null || Math.abs(o) < Math.abs(best)) best = o; } return best; };
@@ -39,12 +42,12 @@ const FENCE = (() => {
       const cr = []; for (let i = 1; i < S.length; i++) if (o[i] != null && o[i - 1] != null && (o[i] > 0) !== (o[i - 1] > 0)){ const far = d => { for (let k = 1; k < 30; k++){ const v = o[i + (d > 0 ? k : -k - 1)]; if (v == null) return true; if (Math.abs(v) > r.w / 2 + 2) return true; if ((v > 0) !== (o[d > 0 ? i : i - 1] > 0)) return false; } return false; }; if (far(1) && far(-1)) cr.push(i); }
       /* one that goes straight across is parallel to the lines meets() looks along, so it is found by its segments */
       const [xa, xb, za, zb] = bx; for (let i = 1; i < S.length; i++){ const a = S[i - 1], b = S[i]; if (a.x < xa || a.x > xb || a.z < za || a.z > zb) continue; const ex = b.x - a.x, ez = b.z - a.z, side = q => (q[0] - a.x) * a.n[0] + (q[1] - a.z) * a.n[1];
-        for (let j = 1; j < r.p.length; j++){ const p = r.p[j - 1], q = r.p[j], dx = q[0] - p[0], dz = q[1] - p[1], D = ex * dz - ez * dx, l = Math.hypot(dx, dz); if (Math.abs(D) < .6 * l * Math.hypot(ex, ez)) continue;
+        for (let j = 1; j < r.p.length; j++){ const p = r.p[j - 1], q = r.p[j]; if ((p[0] < a.x - 4 && q[0] < a.x - 4) || (p[0] > a.x + 4 && q[0] > a.x + 4) || (p[1] < a.z - 4 && q[1] < a.z - 4) || (p[1] > a.z + 4 && q[1] > a.z + 4)) continue; const dx = q[0] - p[0], dz = q[1] - p[1], D = ex * dz - ez * dx, l = Math.hypot(dx, dz); if (Math.abs(D) < .6 * l * Math.hypot(ex, ez)) continue;
           const t = ((p[0] - a.x) * dz - (p[1] - a.z) * dx) / D, u = ((p[0] - a.x) * ez - (p[1] - a.z) * ex) / D; if (t < 0 || t >= 1 || u < 0 || u >= 1) continue; const e = side(r.p[0]), f = side(r.p[r.p.length - 1]); if (e * f < 0 && Math.min(Math.abs(e), Math.abs(f)) > .8 && Math.max(Math.abs(e), Math.abs(f)) > r.w) cr.push(i); } }
       S.forEach((s, i) => { if (o[i] == null || Math.abs(o[i]) > 14) return;
         const dc = Math.min(1e9, ...cr.map(k => Math.abs(k - i) * STEP)); if (dc < 9) return;   /* the last metres to a crossing are free: the line runs straight at the road */
         const want = r.w / 2 + CLEAR[r.kind] * Math.min(1, dc / 24, i / 16), out = o[i] <= 0; let f = o[i];
-        for (let k = 0; k < 60 && near(r, s.x + s.n[0] * f, s.z + s.n[1] * f) < want; k++) f += out ? .25 : -.25;
+        for (let k = 0; k < 60;){ const d = near(r, s.x + s.n[0] * f, s.z + s.n[1] * f); if (d >= want) break; const n = Math.min(60 - k, Math.max(1, Math.floor((want - d) * 4 - 1e-6))); k += n; f += (out ? .25 : -.25) * n; }   /* the next .25 m it can be far enough */
         if (out) s.lo = Math.max(s.lo, f); else s.hi = Math.min(s.hi, f); });
       for (const k of cr) for (let i = Math.max(0, k - 12); i < Math.min(S.length, k + 12); i++) S[i].r.push(r);
     }
@@ -54,7 +57,8 @@ const FENCE = (() => {
     const relax = n => { for (let q = 0; q < n; q++){ let p = S[0].f; for (let i = 1; i < S.length - 1; i++){ const s = S[i], c = s.f; s.g = (p + 2 * c + S[i + 1].f) / 4; p = c; } for (let i = 1; i < S.length - 1; i++){ S[i].f = S[i].g; S[i].f = lim(S[i]); } } };
     relax(160);
     /* trees and lamps stay where they are, the fence goes round them: a row of them all on the same side */
-    const O = []; for (const set of knockSets) if (set.kind !== 'park') for (const o of set.spots){ if (o.hidden) continue; let k = -1, u = 1.3; S.forEach((s, i) => { const dx = o.x - s.x, dz = o.z - s.z; if (Math.abs(dx) > 15 || Math.abs(dz) > 15) return; const v = Math.abs(dz * s.n[0] - dx * s.n[1]); if (v < u){ u = v; k = i; } }); if (k > 0) O.push({x:o.x, z:o.z, i:k, f:(o.x - S[k].x) * S[k].n[0] + (o.z - S[k].z) * S[k].n[1]}); }
+    const byCell = new Map(); S.forEach((s, i) => { for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++){ const k = (Math.floor(s.x / 15) + u) * 1e4 + Math.floor(s.z / 15) + v; if (!byCell.has(k)) byCell.set(k, []); byCell.get(k).push(i); } });
+    const O = []; for (const set of knockSets) if (set.kind !== 'park') for (const o of set.spots){ if (o.hidden) continue; let k = -1, u = 1.3; for (const i of byCell.get(Math.floor(o.x / 15) * 1e4 + Math.floor(o.z / 15)) || []){ const s = S[i], dx = o.x - s.x, dz = o.z - s.z; if (Math.abs(dx) > 15 || Math.abs(dz) > 15) continue; const v = Math.abs(dz * s.n[0] - dx * s.n[1]); if (v < u){ u = v; k = i; } } if (k > 0) O.push({x:o.x, z:o.z, i:k, f:(o.x - S[k].x) * S[k].n[0] + (o.z - S[k].z) * S[k].n[1]}); }
     O.sort((a, b) => a.i - b.i);
     for (let t = 0; t < 6; t++){
       const hit = O.filter(o => !o.side && Math.abs(S[o.i].f - o.f) < GAP); if (!hit.length) break;
@@ -88,7 +92,7 @@ const FENCE = (() => {
         const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; m._xpNoSplit = true; m.userData.xpDyn = true;   /* js/98-perf.js: draw this one itself, no copies, its indices change */
         scene.add(m); AZ.meshes.push(m); return m; };
       const M3 = [mesh(H, hedgeMat), mesh(S, stoneMat), mesh(R, railMat)]; M3[2].renderOrder = 6; for (const m of M3) m.geometry.index.full = m.geometry.index.array.slice();
-      const soil = mesh(G, soilMat), block = {soil, n:0}; soil.visible = false; for (const p of list){ p.m = M3; p.block = block; } list = []; };
+      const soil = mesh(G, soilMat), block = {soil, n:0, m:M3}; soil.visible = false; api.blocks.push(block); for (const p of list){ p.m = M3; p.block = block; } list = []; };
     /* a stone post at either end of a run, part of the stone mesh */
     const post = (x, z, d) => { const y = groundRaw(x, z), g = geoMerge([[1.25, .5, 1.25, .1, '#a9a294'], [1.0, 2.3, 1.0, 1.3, '#cdc6b8'], [1.22, .16, 1.22, 2.5, '#b9b2a4'], [.9, .22, .9, 2.68, '#cdc6b8']].map(([w, h, e, cy, c]) => geoTint(new THREE.BoxGeometry(w, h, e).translate(0, cy, 0), c))).rotateY(Math.atan2(-d[1], d[0])).translate(x, y, z);
       const v = S.p.length / 3, n = g.attributes.position.count, add = (to, from) => { for (let i = 0; i < from.length; i++) to.push(from[i]); }; add(S.p, g.attributes.position.array); add(S.c, g.attributes.color.array); for (let i = 0; i < (g.index ? g.index.count : n); i++) S.i.push(v + (g.index ? g.index.array[i] : i)); return {x, y, z}; };
@@ -208,7 +212,9 @@ const FENCE = (() => {
   /* ---------- every frame ---------- */
   let chk = 0; const fr = new THREE.Frustum(), sp = new THREE.Sphere(new THREE.Vector3(), 3);
   /* street trees and lamps that stand right on the line step aside, away from the road (once, after js/13-outskirts.js has set them on the ground) */
-  let moved = false;
+  let moved = false, see = 1;
+  /* far off only the hedge is drawn: the railing and the stone are a few pixels there, and all round the campus they are most of the draws */
+  function far(){ see = 0; const R = LOW() ? 200 : 300, c = camera.position; for (const b of api.blocks){ const q = b.m[0].geometry.boundingSphere, on = Math.hypot(q.center.x - c.x, q.center.y - c.y, q.center.z - c.z) - q.radius < R; if (b.m[1].visible !== on) b.m[1].visible = b.m[2].visible = on; } }
   function clear(){
     moved = true; const gap = 1.95;
     for (const set of knockSets) set.spots.forEach((o, i) => { if (o.hidden) return; const l = cell(o.x, o.z); if (!l) return; let q = null, d = 1e9; for (const p of l){ const dx = o.x - p.a[0], dz = o.z - p.a[1], u = dx * p.tx + dz * p.tz, w = dz * p.tx - dx * p.tz; if (u > -.4 && u < p.L + .4 && Math.abs(w) < Math.abs(d)){ d = w; q = p; } }
@@ -217,6 +223,7 @@ const FENCE = (() => {
   function tick(dt){
     if (!moved && typeof OUT !== 'undefined' && OUT.ready && !AZ.flat) clear();
     if (mode !== 'naiwa'){ if (api.down) api.reset(); }
+    if ((see += dt) > .3 && !AZ.flat) far();
     if (warm > 0) warm--; else if (moved && renderer.info.programs.length !== progs){ progs = renderer.info.programs.length; warm = 2; }
     tickPool(lumps, dt, AX); tickPool(rails, dt, AXR); tickPool(bits, dt, AX);
     /* other players' cars: they broke through on their own screen, so it falls here too */
