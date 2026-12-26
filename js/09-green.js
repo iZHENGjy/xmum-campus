@@ -26,7 +26,7 @@ const GREEN = {
 };
 function greenA(){
   const rr = mkRng(60211), {H, E, NOTCH:N, CORR:C, PATHS} = AZ, hedge = [], bush = [], bloom = [], tree = [], palm = [], deco = [], UPV = [0, 1, 0];
-  /* kept open: the stairs down the east slope, the garage drive, the covered walk, the brick paths, every road, the run-ups and landings near here */
+  /* kept open: the stairs down the east slope, the garage drive, the strip behind A3, the brick paths, every road, the run-ups and landings near here */
   const F6 = AZ.FLIGHTS[5], free2 = (x, z, r) => { const [a, b] = CF.A.to(x, z); return !hitsBuilding(a, b, r) && !onRoad(a, b, r + 1.2) && !lakes.some(L => inPoly(a, b, L)); };
   const ok = (x, z, r) => free2(x, z, r) && !(x > 300 && Math.abs(z - F6.z) < 9.5) && !(x > N.x0 - 4 && x < N.x1 + 14 && z > N.z0 - 4 && z < N.z1 + 4)
     && !(Math.abs(x - C.x) < C.w / 2 + 2.4 && z < C.z0 + 2 && z > C.z1 - 3) && !PATHS.some(p => p.some((a, i) => i && segDist(x, z, p[i - 1], a) < r + 2.6)) && !AZ_PAVS.some(p => Math.hypot(x - p[0], z - p[1]) < 7);
@@ -53,7 +53,7 @@ function greenA(){
   drift(13, [270, 44, 340, 74], slope(.3, H - .1), .7);          /* behind A5 */
   drift(20, [152, 36, 262, 68], slope(.3, H - .1), .55);         /* behind A4 */
   drift(20, [-70, 58, 54, 112], slope(.3, H - .1), .55);         /* behind A1 and A2 */
-  drift(4, [112, 20, 150, 42], slope(.3, H - .1), .3); drift(4, [60, 20, 98, 42], slope(.3, H - .1), .3);   /* either side of the covered walk */
+  drift(4, [112, 20, 150, 42], slope(.3, H - .1), .3); drift(4, [60, 20, 98, 42], slope(.3, H - .1), .3);   /* either side of the strip behind A3 */
   drift(7, [292, 76, 322, 160], (x, z) => AZ.raw(x, z) > H - .1, .5);   /* the lawn between A5 and the slope */
   /* ---- the retaining wall at the west end: granite piers and a darker foot, a hedge along it, creeper hanging over the parapet ---- */
   const tri = (a, b, c, col, n) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], d = (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2], g = new THREE.BufferGeometry();
@@ -75,6 +75,13 @@ function greenA(){
   }
   if (deco.length){ const m = new THREE.Mesh(geoMerge(deco.map(g => g.index ? g.toNonIndexed() : g)), decoMat); m.castShadow = m.receiveShadow = true; scene.add(m); AZ.meshes.push(m); }
   if (vines.length){ const m = new THREE.Mesh(geoMerge(vines.map((g, i) => geoTint(g, ['#4f8238', '#5f9443', '#477632'][i % 3]))), M('#ffffff', {vertexColors:true, flatShading:true, roughness:.9})); m.castShadow = true; m.receiveShadow = true; scene.add(m); AZ.meshes.push(m); }
+  /* off the court, the walk and the covered walks behind A3 (filtered here, so the rest of the planting stays exactly where it was), then the date palms either side of the court */
+  for (const L of [hedge, bush, bloom, tree, palm]) for (let i = L.length - 1; i >= 0; i--) if (AZ.back(L[i].x, L[i].z, L === tree || L === palm ? 2 : .9)) L.splice(i, 1);
+  for (const [x, z, s, r] of [[86, 35.5, 1, .4], [79, 37.2, .92, 2.1], [71.5, 36, 1.04, 4], [124, 35.5, .96, 1.2], [131, 37.2, 1.05, 3.3], [138.5, 36, .93, 5.2]]) if (free2(x, z, 1)) palm.push({x, z, r, s, keep:true});
+  /* the beds behind A1 and A2: a clipped row along the wall, flowering shrubs behind it */
+  for (const b of AZ.backs()) for (const w of b.sides || []){ const L = Math.abs(w.xb - w.xa), s = Math.sign(w.xb - w.xa), r2 = mkRng(4400 + (b.x | 0) + s);
+    for (let t = 1.7; t < L - 1.2; t += 2.2){ const [x, z] = b.to(w.xa + s * t, w.d + 1.2); hedge.push({x, z, r:b.wr, s:.9, keep:true}); }
+    for (let t = 2; t < L - 1.4; t += 2.7){ const [x, z] = b.to(w.xa + s * (t + r2() * .8), w.d + 2.9 + r2() * .8); (r2() < .45 ? bloom : bush).push({x, z, r:r2() * 6.28, s:.8 + r2() * .3, keep:true}); } }
   GREEN.add({hedge, bush, bloom, tree, palm}, rr);
   GREEN.n = {hedge:hedge.length, bush:bush.length, bloom:bloom.length, tree:tree.length, palm:palm.length};
 }

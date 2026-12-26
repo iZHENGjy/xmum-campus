@@ -889,7 +889,9 @@ function building(o){
     if (end){ tbox(deco, cd, .35, cw, w / 2 + cd / 2, yc, 0, TRIM); tbox(deco, .2, .5, cw, w / 2 + cd - .1, yc - .25, 0, TRIM2); tbox(deco, .5, 3.3, cw + 1.2, w / 2 + .25, y0 + 1.65, 0, BALC2); }
     else { tbox(deco, cw, .35, cd, 0, yc, d / 2 + cd / 2, TRIM); tbox(deco, cw, .5, .2, 0, yc - .25, d / 2 + cd - .1, TRIM2); tbox(deco, cw + 1.2, 3.3, .5, 0, y0 + 1.65, d / 2 + .25, BALC2); }
   }
-  if (o.extra) o.extra(deco);   /* extra trim from the caller, in this building's own coordinates (crossB: the masts of the aviation lights) */
+  /* extra parts from the caller, in this building's own coordinates (crossB: the masts of the aviation lights; A3: its back). solid(): a wall or column that only collides once the
+     scenery is placed (LATE_COLS), so nothing that was scattered moves */
+  if (o.extra) o.extra(deco, {wq, g, parts, solid:(lx, lz, hx, hz) => { const u = x + lx * Math.cos(rot) + lz * Math.sin(rot), v = z - lx * Math.sin(rot) + lz * Math.cos(rot), c = hz ? addBox(u, v, hx, hz, rot) : addCircle(u, v, hx); c.dead = true; LATE_COLS.push([c, undefined, st]); }});
   const mk = (geo, mat, shadow) => { const m = new THREE.Mesh(geo, mat); m.castShadow = shadow !== false; m.receiveShadow = true; g.add(m); parts.push(m); return m; };
   /* white gable walls and their dark round vents go into the trim mesh */
   roofs.wall.forEach(g2 => deco.push(geoTint(g2, '#f4f0e8'))); roofs.vent.forEach(g2 => deco.push(geoTint(g2, '#5a5550')));

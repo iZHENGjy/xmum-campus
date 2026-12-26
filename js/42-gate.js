@@ -34,6 +34,7 @@ inFrame(CF.A, function(){
 /* the A zone: podium, stairs, walls, garage, the covered walk, the lakeside pavilions; the blocks are lifted onto it (js/09-azone.js) */
 azBuild();
 b1Late();   /* the west steps of B1 (js/09-b1.js) */
+blockBacksLate();   /* the terraces and stairs behind A1, A2, A4 and A5 (js/09-ablocks.js) */
 /* wrought-iron railing as real bars (a texture of bars shimmered and turned to moiré a few metres away): square uprights every 16 cm, each with a gilded
    spear tip, a rail top and bottom, and a band of rings under the top rail. Runs along x at depth z; y0 = top of the plinth, h = height of the bars. */
 const ironBarGeo = geoTint(new THREE.CylinderGeometry(.028, .028, 1, 3, 1, true).translate(0, .5, 0).toNonIndexed(), '#17191c');   /* three-sided: 6 triangles a bar */

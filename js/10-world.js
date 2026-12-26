@@ -239,7 +239,7 @@ const a3Info = {name:'A3 百姓大楼', tag:'主楼', floors:9,
   desc:'九层的百姓大楼，是"一主四从"主楼群正中间的主楼，正对正门。图书馆就在这里，2023 年 5 月试开放，可藏书 100 多万册，座位 2000 多个。上面几层是招生、财务等办公室。'};
 const a3s = newStruct(a3Info);
 /* A3 as it stands: a two-storey arcaded base, in front of it six tall round columns on a curved porch above the wide steps, and the main block on top */
-building({arcade:'deep', portico:{w:36, h:13.4, curve:3.4, r:2.1, steps:false}, flat:true, wash:{}, struct:a3s, px:1155, py:575, wp:140, dp:115, floors:2, info:a3Info, label:false, variant:1, plaque:{text:'百姓大楼', w:5.6, y:15.15, z:43.32}});
+building({arcade:'deep', portico:{w:36, h:13.4, curve:3.4, r:2.1, steps:false}, flat:true, wash:{}, struct:a3s, px:1155, py:575, wp:140, dp:115, floors:2, info:a3Info, label:false, variant:1, plaque:{text:'百姓大楼', w:5.6, y:15.15, z:43.32}, extra:a3Back});
 /* the seven-storey body with its tall piers and a terrace on top, then the two upper floors set back under the two tiers of eaves; the roof is open in the middle (a court) */
 building({struct:a3s, px:1155, py:574.5, wp:124, dp:114, floors:7, flat:true, wallMat:a3Mat, relief:false, info:a3Info, label:false, noCollide:true, wash:{}, extra:a3Piers(74.4, 68.4, 8.4, 27.6)});
 const a3t = building({struct:a3s, px:1155, py:574.5, wp:108, dp:98, court:true, floors:9, wallMat:a3Mat, relief:false, info:a3Info, label:'A3 百姓大楼', roofH:9, over:5.4, roofCut:.52, noCollide:true, waist:[8], waistOver:5.6, eaveLight:true, wash:{top:'blue'}});
@@ -251,7 +251,7 @@ const AUDI_GHOST = inFrame(CF.AUDI, () => addBox(-99, 141.6, 24, 20, -18 * D2R))
 const iaec = {name:'国际学术交流中心', tag:'交流', desc:'International Academic Exchange Centre，2024 年启用。五层，有 134 间客房、中餐厅、西餐厅和咖啡吧。'};
 inFrame(CF_HERE, () => iaecBuild(iaec), campusRaw(-212, 114));   /* js/09-iaec.js */
 
-/* The A row has no links between its blocks: the one covered walk (连廊) runs from the back of A3 down to the lake, see js/09-azone.js. The only entries in ROW_LINKS are the walk along the front of the exchange centre (js/09-iaec.js). */
+/* The covered walks (连廊) of the A row cross the two brick paths beside A3: rowWalks() in js/09-ablocks.js, built after the scenery. The only entries in ROW_LINKS are the walk along the front of the exchange centre (js/09-iaec.js). */
 
 /* Phase 2 */
 const p2 = {name:'研究生研究中心（二期）', tag:'二期', desc:'平面图上用红色虚线圈出的二期项目，标注为研究生研究中心（Postgraduate Research Centre）。', spawn:[-480, 60, 0]};
