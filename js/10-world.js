@@ -402,10 +402,10 @@ const GXO = 105, GX = 128;
    of a long granite pool with a row of jets (pz0..pz1, half-width hw); a lane each side of it (centre GX ± lane, width lw: IN on the west, OUT on the east),
    each with a boom; beyond the lanes the two porches (centre GX ± porch): the guard booth under the east one, the way in on foot through the west one. */
 const GATE_FRONT = {gz:255.6, sz:258.3, pz0:259.15, pz1:261.9, hw:5.9, lane:11.2, lw:7, porch:21.6};
-/* the south boundary (z = 263.5): wrought-iron railing on a granite plinth either side of the gate, the hedge everywhere else, and gaps in the hedge
+/* the south boundary (z = 263.5): wrought-iron railing on a granite plinth east of the gate (the one on the west ran out into the middle of Jalan Sunsuria: js/13-fence.js comes up to the gate there), the hedge everywhere else, and gaps in the hedge
    where you can drive straight out onto Jalan Sunsuria (opposite the KIP turn-off and the Bell Avenue driveway, and a few more). js/42-gate.js draws
    the railing and the gaps and opens the gaps in MAP.wall. */
-const SOUTH_RAIL = [[GXO - 58, GXO - 28.4], [GXO + 28.4, GXO + 32]], SOUTH_OPEN = [];
+const SOUTH_RAIL = [[GXO + 28.4, GXO + 32]], SOUTH_OPEN = [];
 /* the iron fence that used to run 50 m inside the hedge (it cut across the road at both ends and was in the way everywhere): gone. Its colliders stay
    while the trees and props are scattered, so they land exactly where they did, and js/42-gate.js takes them out afterwards. The same goes for the
    colliders of the name stone and its fountain where they used to stand, in a little plaza west of the gate. */

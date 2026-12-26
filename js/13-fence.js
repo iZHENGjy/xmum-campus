@@ -1,6 +1,6 @@
 /* XMUM 校园漫游 · 校界围栏：绿篱、矮石座、黑铁栏杆，连续一圈，开车能撞倒。
  *
- * 一整圈：从南门西边的铁栏杆石柱出发，绕校园一圈，接到南门东边的石柱。大门那一段是 js/42-gate.js 自己的铁栏杆。
+ * 一整圈：从南门西头的石柱出发，绕校园一圈，接到南门东边的铁栏杆（js/42-gate.js）。
  *
  * 线怎么走：沿真实边界（CG.edge）每 2 米取一点。旁边有路并排走，就把围栏推到路、车位和行道树外面，不断开；只有路的中线真的穿过边界，才开口，口子两头各一根石墩。
  * 撞倒：围栏切成约 2.6 米一格，每格是网格里的一段索引，撞倒就把这段索引清零（顶点不动，所以不用重传），再放出碎块、栏杆片和叶子。
@@ -21,11 +21,11 @@ const FENCE = (() => {
   for (let i = 0; i < drive.length; i++) for (let j = 0; j < drive.length; j++){ const a = drive[i], b = drive[j]; if (i === j || !a || !b || a.kind !== b.kind || a.w !== b.w || a.p.length < 2 || b.p.length < 2) continue;
     for (const q of [b.p, b.p.slice().reverse()]){ const e = a.p[a.p.length - 1], d = a.p[a.p.length - 2]; if (Math.hypot(e[0] - q[0][0], e[1] - q[0][1]) > .5 || (e[0] - d[0]) * (q[1][0] - q[0][0]) + (e[1] - d[1]) * (q[1][1] - q[0][1]) < .85 * Math.hypot(e[0] - d[0], e[1] - d[1]) * Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1])) continue; a.p = a.p.concat(q.slice(1)); b.p = []; j = -1; break; } }
   function line(){
-    /* from the last pier of the gate's railing on the west (js/42-gate.js), round the campus, to the one on the east */
-    const g = x => CF.GATE.to(x, 263.5), E = CG.edge, k0 = 14, W = [g(SOUTH_RAIL[0][0] - .45)], S = [];
-    for (let k = 0; k < E.length - 7; k++) W.push(E[(k0 + k) % E.length]); W.push(g(SOUTH_RAIL[1][1] + .45));
+    /* from the pillar at the west end of the south gate (js/13-outskirts.js), round the campus, to the railing on the east of it (js/42-gate.js) */
+    const E = CG.edge, k0 = 14, W = [[GX - GATE_FRONT.porch - 6.7, 263.3]], S = [];
+    for (let k = 0; k < E.length - 7; k++) W.push(E[(k0 + k) % E.length]); W.push(CF.GATE.to(SOUTH_RAIL[0][1] + .45, 263.5));
     for (let i = 1; i < W.length; i++){ const a = W[i - 1], b = W[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.round(L / STEP)), N = [(b[1] - a[1]) / L, -(b[0] - a[0]) / L];   /* N points out of the campus */
-      for (let k = 0; k < m + (i === W.length - 1 ? 1 : 0); k++) S.push({x:a[0] + (b[0] - a[0]) * k / m, z:a[1] + (b[1] - a[1]) * k / m, n:N, f:0, lo:-1e9, hi:1e9, r:null}); }
+      for (let k = 0; k < m + (i === W.length - 1 ? 1 : 0); k++) S.push({x:a[0] + (b[0] - a[0]) * k / m, z:a[1] + (b[1] - a[1]) * k / m, n:N, f:0, lo:-1e9, hi:1e9, tl:-1e9, th:1e9, r:[]}); }
     /* round the corners the normal turns gradually, so a line set off to one side has no step in it */
     const raw = S.map(s => s.n); S.forEach((s, i) => { let x = 0, z = 0; for (let k = -4; k <= 4; k++){ const q = raw[Math.max(0, Math.min(S.length - 1, i + k))]; x += q[0]; z += q[1]; } const l = Math.hypot(x, z); s.n = [x / l, z / l]; });
     const near = (r, x, z) => { let d = 1e9; for (let i = 1; i < r.p.length; i++) d = Math.min(d, segDist(x, z, r.p[i - 1], r.p[i])); return d; };
@@ -43,32 +43,32 @@ const FENCE = (() => {
           const t = ((p[0] - a.x) * dz - (p[1] - a.z) * dx) / D, u = ((p[0] - a.x) * ez - (p[1] - a.z) * ex) / D; if (t < 0 || t >= 1 || u < 0 || u >= 1) continue; const e = side(r.p[0]), f = side(r.p[r.p.length - 1]); if (e * f < 0 && Math.min(Math.abs(e), Math.abs(f)) > .8 && Math.max(Math.abs(e), Math.abs(f)) > r.w) cr.push(i); } }
       S.forEach((s, i) => { if (o[i] == null || Math.abs(o[i]) > 14) return;
         const dc = Math.min(1e9, ...cr.map(k => Math.abs(k - i) * STEP)); if (dc < 9) return;   /* the last metres to a crossing are free: the line runs straight at the road */
-        const want = r.w / 2 + CLEAR[r.kind] * Math.min(1, dc / 24), out = o[i] <= 0; let f = o[i];
+        const want = r.w / 2 + CLEAR[r.kind] * Math.min(1, dc / 24, i / 16), out = o[i] <= 0; let f = o[i];
         for (let k = 0; k < 60 && near(r, s.x + s.n[0] * f, s.z + s.n[1] * f) < want; k++) f += out ? .25 : -.25;
         if (out) s.lo = Math.max(s.lo, f); else s.hi = Math.min(s.hi, f); });
-      for (const k of cr) for (let i = Math.max(0, k - 12); i < Math.min(S.length, k + 12); i++) S[i].r = r;
+      for (const k of cr) for (let i = Math.max(0, k - 12); i < Math.min(S.length, k + 12); i++) S[i].r.push(r);
     }
     /* parking bays stay where they are: the fence goes round behind them */
     for (const s of S){ let f = Math.max(0, s.lo); if (GR.at(s.x + s.n[0] * f, s.z + s.n[1] * f, 1.6, 'bay')){ while (f < 14 && GR.at(s.x + s.n[0] * f, s.z + s.n[1] * f, 1.6, 'bay')) f += .25; s.lo = f; } }
-    const lim = s => s.lo > s.hi ? (s.lo + s.hi) / 2 : Math.max(s.lo, Math.min(s.hi, s.f));
+    const tree = (s, f) => Math.max(s.tl, Math.min(s.th, f)), lim = s => tree(s, s.lo > s.hi ? (s.lo + s.hi) / 2 : Math.max(s.lo, Math.min(s.hi, s.f)));   /* tl, th: round a trunk; that comes before the wish to stand well back from a road */
     const relax = n => { for (let q = 0; q < n; q++){ let p = S[0].f; for (let i = 1; i < S.length - 1; i++){ const s = S[i], c = s.f; s.g = (p + 2 * c + S[i + 1].f) / 4; p = c; } for (let i = 1; i < S.length - 1; i++){ S[i].f = S[i].g; S[i].f = lim(S[i]); } } };
     relax(160);
     /* trees and lamps stay where they are, the fence goes round them: a row of them all on the same side */
-    const O = []; for (const set of knockSets) if (set.kind !== 'park') for (const o of set.spots){ if (o.hidden) continue; let k = -1, u = 1.3; S.forEach((s, i) => { const dx = o.x - s.x, dz = o.z - s.z; if (Math.abs(dx) > 15 || Math.abs(dz) > 15) return; const v = Math.abs(dz * s.n[0] - dx * s.n[1]); if (v < u){ u = v; k = i; } }); if (k > 0) O.push({i:k, f:(o.x - S[k].x) * S[k].n[0] + (o.z - S[k].z) * S[k].n[1]}); }
+    const O = []; for (const set of knockSets) if (set.kind !== 'park') for (const o of set.spots){ if (o.hidden) continue; let k = -1, u = 1.3; S.forEach((s, i) => { const dx = o.x - s.x, dz = o.z - s.z; if (Math.abs(dx) > 15 || Math.abs(dz) > 15) return; const v = Math.abs(dz * s.n[0] - dx * s.n[1]); if (v < u){ u = v; k = i; } }); if (k > 0) O.push({x:o.x, z:o.z, i:k, f:(o.x - S[k].x) * S[k].n[0] + (o.z - S[k].z) * S[k].n[1]}); }
     O.sort((a, b) => a.i - b.i);
     for (let t = 0; t < 6; t++){
       const hit = O.filter(o => !o.side && Math.abs(S[o.i].f - o.f) < GAP); if (!hit.length) break;
       for (let a = 0, b; a < hit.length; a = b){ b = a + 1; while (b < hit.length && hit[b].i - hit[b - 1].i < 16) b++; const G = hit.slice(a, b), cost = d => G.reduce((c, o) => { const w = o.f + d * GAP, s = S[o.i]; return c + Math.abs(w - s.f) + (d > 0 ? w > s.hi : w < s.lo) * 20; }, 0), d = cost(1) <= cost(-1) ? 1 : -1;
-        for (const o of G){ o.side = d; for (let k = Math.max(1, o.i - 1); k <= Math.min(S.length - 2, o.i + 1); k++) if (d > 0) S[k].lo = Math.max(S[k].lo, o.f + GAP); else S[k].hi = Math.min(S[k].hi, o.f - GAP); } }
+        G.forEach((o, q) => { o.side = d; const n = G[q + 1], e = n ? n.i : o.i + 1; for (let k = q ? o.i : Math.max(1, o.i - 1); k <= Math.min(S.length - 2, e); k++){ const w = d * GAP + (n && k > o.i ? o.f + (n.f - o.f) * (k - o.i) / (n.i - o.i) : o.f); if (d > 0) S[k].tl = Math.max(S[k].tl, w); else S[k].th = Math.min(S[k].th, w); } }); }   /* straight from one trunk to the next, not in and out */
       relax(120); }
     /* two rounds of plain smoothing take the last corners off */
-    for (let q = 0; q < 6; q++){ const g = S.map((s, i) => i && i < S.length - 1 ? (S[i - 1].f + 2 * s.f + S[i + 1].f) / 4 : 0); S.forEach((s, i) => { s.f = g[i]; }); }
+    for (let q = 0; q < 6; q++){ const g = S.map((s, i) => i && i < S.length - 1 ? (S[i - 1].f + 2 * s.f + S[i + 1].f) / 4 : 0); S.forEach((s, i) => { s.f = i && i < S.length - 1 ? tree(s, g[i]) : g[i]; }); }
     /* the open stretches cut it into runs; each run becomes points LEN apart */
     const runs = []; let run = [];
-    const flush = () => { if (run.length > 16) runs.push(run); run = []; };   /* not the bit between the two carriageways of the east gate */
+    const post = q => O.some(o => Math.hypot(o.x - q[0], o.z - q[1]) < 2.4), flush = () => { for (let k = 0; k < 8 && run.length > 16 && runs.length && post(run[0]); k++) run.shift(); for (let k = 0; k < 8 && run.length > 16 && post(run[run.length - 1]); k++) run.pop(); if (run.length > 16) runs.push(run); run = []; };   /* not the bit between the two carriageways of the east gate */
     /* finer than the samples, so a run stops right at the kerb */
     for (let i = 0; i < S.length; i++){ const a = S[i], b = S[Math.min(S.length - 1, i + 1)]; for (let k = 0; k < (i < S.length - 1 ? 4 : 1); k++){ const t = k / 4, x = (a.x + a.n[0] * a.f) * (1 - t) + (b.x + b.n[0] * b.f) * t, z = (a.z + a.n[1] * a.f) * (1 - t) + (b.z + b.n[1] * b.f) * t;
-      if (a.r && near(a.r, x, z) < a.r.w / 2 + 2.3) flush(); else run.push([x, z]); } }
+      if (a.r.some(r => near(r, x, z) < r.w / 2 + 2.3)) flush(); else run.push([x, z]); } }
     flush();
     return runs.map(q => { const cum = [0]; for (let i = 1; i < q.length; i++) cum.push(cum[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1])); const L = cum[cum.length - 1], n = Math.max(1, Math.round(L / LEN)), out = []; let j = 1;
       for (let k = 0; k <= n; k++){ const s = L * k / n; while (j < q.length - 1 && cum[j] < s) j++; const t = Math.max(0, Math.min(1, (s - cum[j - 1]) / (cum[j] - cum[j - 1] || 1))); out.push([q[j - 1][0] + (q[j][0] - q[j - 1][0]) * t, q[j - 1][1] + (q[j][1] - q[j - 1][1]) * t]); } return out; });
