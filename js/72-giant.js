@@ -1333,6 +1333,7 @@
       let dh = Math.atan2(dx, dz) - nw.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); nw.h += dh * Math.min(1, h * 6.5);
       const v = (run ? 42 : 27) * (1 + Math.min(.2, G.fury * .025)) * l * (touch ? (G.stuckT > 0 ? 0 : .35) : 1) * h, st = stopped(nw.x, nw.z);
       for (const a of [0, .45, -.45, .9, -.9, 1.35, -1.35]){ const c2 = Math.cos(a), s2 = Math.sin(a), nx = nw.x + (dx * c2 + dz * s2) * v * c2, nz2 = nw.z + (dz * c2 - dx * s2) * v * c2; if (st || !stopped(nx, nz2)){ nw.x = nx; nw.z = nz2; break; } }   /* slides along a slanted wall */
+      FENCE.stamp(nw.x, nw.z, 2.6, 7);   /* his stride is longer than the fence is wide: a leg dragged through it counts too */
       nw.x = clamp(nw.x, MAP.x0 + 5, MAP.x1 - 5); nw.z = clamp(nw.z, MAP.z0 + 5, MAP.z1 - 5);
       const w0 = nw.walkT; nw.walkT += h * (run ? Math.PI / .42 : Math.PI / .54); nw.spd = 5; G.mv = run ? 1.6 : 1; if (Math.floor((nw.walkT + 1.2) / Math.PI) !== Math.floor((w0 + 1.2) / Math.PI)) footfall(run);
       if (G.stepN % 3 === 0) scare(120);
