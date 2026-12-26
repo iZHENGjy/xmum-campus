@@ -364,7 +364,8 @@
 
   /* ---------- talking: the dialog box itself is in js/89-quest-ui.js (XQuest.ui.say) ---------- */
   let talking = null;
-  const lineText = l => typeof l[1] === 'function' ? g(l[1], '') : l[1];
+  /* translated here, whole: the dialog box types the line out letter by letter, and half a Chinese sentence is not in the dictionary */
+  const lineText = l => { const t = typeof l[1] === 'function' ? g(l[1], '') : l[1]; return g(() => XI18N.t(t), t); };
   function say(lines, npc, done){
     const ui = XQuest.ui; if (!ui || !ui.say){ if (done) done(); return; }
     talking = {npc, who:npc};

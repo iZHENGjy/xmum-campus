@@ -61,10 +61,10 @@
     if (r === undefined && (depth | 0) < 3){
       for (const p of pats){ const m = p.re.exec(s); if (m){ r = fill(p.out, p.order, m); break; } }
       if (r === undefined){
-        for (const sep of ['\n', ' · ', '　', '：', '，', '。']){
+        for (const sep of ['\n', ' · ', '　', '：', '，', '。', '、']){
           if (s.indexOf(sep) < 0) continue;
           const parts = s.split(sep), outp = parts.map(p => tr(p, (depth | 0) + 1));
-          if (outp.some((p, i) => p !== parts[i])){ r = outp.join(sep === '：' ? ': ' : sep === '，' ? ', ' : sep === '。' ? '. ' : sep === '　' ? ' ' : sep); break; }
+          if (outp.some((p, i) => p !== parts[i])){ r = outp.join(sep === '：' ? ': ' : sep === '，' || sep === '、' ? ', ' : sep === '。' ? '. ' : sep === '　' ? ' ' : sep); break; }
         }
       }
     }

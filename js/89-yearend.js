@@ -74,10 +74,12 @@
     const tile = (css.getPropertyValue('--tile') || '#c4522c').trim() || '#c4522c';
     const font = (w, px) => { c.font = `${w} ${px}px ${FONT}`; };
     const rr = (x, y, w, h, r) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); };
-    /* wrap Chinese text by character (and English by width), at most n lines */
+    /* the canvas hook only knows whole sentences: translate before measuring and cutting (js/i18n.js) */
+    const T = s => g(() => XI18N.t(s), s); T.en = g(() => XI18N.lang !== 'zh', false);
+    /* wrap Chinese text by character, English by word, at most n lines */
     const wrap = (t, x, y, maxW, lh, n) => {
-      const out = []; let line = '';
-      for (const ch of t){ if (c.measureText(line + ch).width > maxW && line){ out.push(line); line = ch; if (out.length === n) break; } else line += ch; }
+      const out = []; let line = ''; t = T(t);
+      for (const ch of T.en ? t.match(/\S+\s*/g) || [] : t){ if (c.measureText(line + ch).width > maxW && line){ out.push(line); line = ch; if (out.length === n) break; } else line += ch; }
       if (out.length < n && line) out.push(line);
       if (out.length === n && t.length > out.join('').length) out[n - 1] = out[n - 1].slice(0, -1) + '…';
       out.forEach((l, i) => c.fillText(l, x, y + i * lh)); return out.length * lh;
@@ -90,7 +92,7 @@
     c.fillStyle = '#9a8f80'; font(700, 30); c.fillText('XMUM 校园漫游', 80, 104);
     c.fillStyle = '#1f2a33'; font(900, 108); c.fillText('我的大一', 76, 222);
     c.fillStyle = '#5b6670'; font(600, 34);
-    c.fillText([s.name, `开学第 ${s.day} 天`, s.title ? '「' + s.title + '」' : ''].filter(Boolean).join(' · '), 80, 280);
+    c.fillText([s.name, `开学第 ${s.day} 天`, s.title ? '「' + T(s.title) + '」' : ''].filter(Boolean).join(' · '), 80, 280);
     /* four tiles */
     const tiles = [['送出外卖', s.deliv.toLocaleString() + ' 单'], ['攒下的家底', 'RM ' + s.worth.toLocaleString()],
       ['我的车', s.cars.length ? s.cars.length + ' 辆' : '还没有'], ['主线', `${s.chs} / ${s.of} 章`]];
@@ -105,7 +107,7 @@
     /* places: at most two rows of chips */
     c.fillStyle = '#9a8f80'; font(700, 28); c.fillText('去过的地方', 80, y + 20); y += 40;
     font(700, 30); let x = 80, rows = 1;
-    for (const p of (s.places.length ? s.places : ['学校']).concat(s.cat ? ['喂过小橘 🐱'] : [])){
+    for (const p of (s.places.length ? s.places : ['学校']).concat(s.cat ? ['喂过小橘 🐱'] : []).map(T)){
       const w = c.measureText(p).width + 40; if (x + w > W - 80){ if (rows === 2) break; x = 80; y += 60; rows++; }
       c.fillStyle = '#fff1dc'; rr(x, y, w, 48, 24); c.fill(); c.fillStyle = '#8a5a1c'; c.fillText(p, x + 20, y + 34); x += w + 12;
     }
