@@ -1,26 +1,31 @@
 /* XMUM 校园漫游 · 校界围栏：绿篱、矮石座、黑铁栏杆，连续一圈，开车能撞倒。
  *
- * 样品阶段：只管 FENCE_SPAN（js/10-world.js）这一段，别的地方还是原来的绿篱；要铺满全校时把 FENCE_SPAN 改成整圈。
+ * 一整圈：从南门西边的铁栏杆石柱出发，绕校园一圈，接到南门东边的石柱。大门那一段是 js/42-gate.js 自己的铁栏杆。
  *
- * 线怎么走：沿真实边界（CG.edge）每 2 米取一点。旁边有路并排走，就把围栏推到路和行道树外面，不断开；只有路的中线真的穿过边界，才开口，口子两头各一根石墩。
+ * 线怎么走：沿真实边界（CG.edge）每 2 米取一点。旁边有路并排走，就把围栏推到路、车位和行道树外面，不断开；只有路的中线真的穿过边界，才开口，口子两头各一根石墩。
  * 撞倒：围栏切成约 2.6 米一格，每格是网格里的一段索引，撞倒就把这段索引清零（顶点不动，所以不用重传），再放出碎块、栏杆片和叶子。
  *   车速 ≥ RAM 直接冲过去，只掉一点速度，不算撞车；更慢时顶住 PUSH 秒就倒；过了 WIDE 连旁边两格一起倒。只在本机算，不联网、不给钱、不加警戒。
  *   别人的车（联机）从完整的围栏上开过去，本机也会倒。
  * 长回来：倒下满 BACK 秒、玩家离开 AWAY 米、不在镜头里、上面没有车，才悄悄补上。
- * 接口：FENCE.at(x, z, r, whole) 这里有没有围栏挡着（whole：把倒掉的也算上，给寻路用）；FENCE.ram(车, dt, 输入) 由 updateCar 调；FENCE.reset() 全部立起来。 */
+ * 接口：FENCE.at(x, z, r, whole) 这里有没有围栏挡着（whole：把倒掉的也算上，给寻路用）；FENCE.ram(车, dt, 输入) 由 updateCar 调；FENCE.reset() 全部立起来；
+ *       FENCE.stamp(x, z, 半径, 力度) 巨型奶娃踩倒（js/72-giant.js），他看路时先把 FENCE.giant 置真，围栏就不挡他。 */
 'use strict';
 const FENCE = (() => {
-  const RAM = 3, WIDE = 12, PUSH = .3, BACK = 40, AWAY = 70, STEP = 2, LEN = 2.6, HALF = 1.15, HH = 1.15, RH = 2.25;
-  const api = {panels:[], ends:[], down:0, over:false}, P = api.panels, rr = mkRng(90713);
+  const RAM = 3, WIDE = 12, PUSH = .3, BACK = 40, AWAY = 70, STEP = 2, GAP = 1.75, LEN = 2.6, HALF = 1.15, HH = 1.15, RH = 2.25;
+  const api = {panels:[], ends:[], down:0, over:false, giant:false}, P = api.panels, rr = mkRng(90713);
 
   /* ---------- the line ---------- */
   /* how far the fence keeps from the edge of a road running beside it: outside the row of trees (they stand 3.4 m off a campus road, 4.4 m off a main one) */
-  const CLEAR = {road:4.9, main:5.9}, drive = ROADS_W.filter(r => (r.kind === 'road' || r.kind === 'main') && !r.hide);
+  const CLEAR = {road:4.9, main:5.9}, drive = ROADS_W.filter(r => (r.kind === 'road' || r.kind === 'main') && !r.hide).map(r => ({kind:r.kind, w:r.w, p:r.p}));
+  /* roads mapped in pieces, end to end (the two carriageways of the east gate break right on the boundary), are one road here, or no piece would be seen to cross */
+  for (let i = 0; i < drive.length; i++) for (let j = 0; j < drive.length; j++){ const a = drive[i], b = drive[j]; if (i === j || !a || !b || a.kind !== b.kind || a.w !== b.w || a.p.length < 2 || b.p.length < 2) continue;
+    for (const q of [b.p, b.p.slice().reverse()]){ const e = a.p[a.p.length - 1], d = a.p[a.p.length - 2]; if (Math.hypot(e[0] - q[0][0], e[1] - q[0][1]) > .5 || (e[0] - d[0]) * (q[1][0] - q[0][0]) + (e[1] - d[1]) * (q[1][1] - q[0][1]) < .85 * Math.hypot(e[0] - d[0], e[1] - d[1]) * Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1])) continue; a.p = a.p.concat(q.slice(1)); b.p = []; j = -1; break; } }
   function line(){
-    const E = CG.edge, n = E.length, [i0, i1] = FENCE_SPAN, S = [];
-    const nor = i => { const a = E[i % n], b = E[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; };   /* pointing out of the campus */
-    for (let i = i0; i < i1; i++){ const a = E[i % n], b = E[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.round(L / STEP)), N = nor(i);
-      for (let k = 0; k < m + (i === i1 - 1 ? 1 : 0); k++) S.push({x:a[0] + (b[0] - a[0]) * k / m, z:a[1] + (b[1] - a[1]) * k / m, n:N, f:0, lo:-1e9, hi:1e9, r:null}); }
+    /* from the last pier of the gate's railing on the west (js/42-gate.js), round the campus, to the one on the east */
+    const g = x => CF.GATE.to(x, 263.5), E = CG.edge, k0 = 14, W = [g(SOUTH_RAIL[0][0] - .45)], S = [];
+    for (let k = 0; k < E.length - 7; k++) W.push(E[(k0 + k) % E.length]); W.push(g(SOUTH_RAIL[1][1] + .45));
+    for (let i = 1; i < W.length; i++){ const a = W[i - 1], b = W[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.round(L / STEP)), N = [(b[1] - a[1]) / L, -(b[0] - a[0]) / L];   /* N points out of the campus */
+      for (let k = 0; k < m + (i === W.length - 1 ? 1 : 0); k++) S.push({x:a[0] + (b[0] - a[0]) * k / m, z:a[1] + (b[1] - a[1]) * k / m, n:N, f:0, lo:-1e9, hi:1e9, r:null}); }
     /* round the corners the normal turns gradually, so a line set off to one side has no step in it */
     const raw = S.map(s => s.n); S.forEach((s, i) => { let x = 0, z = 0; for (let k = -4; k <= 4; k++){ const q = raw[Math.max(0, Math.min(S.length - 1, i + k))]; x += q[0]; z += q[1]; } const l = Math.hypot(x, z); s.n = [x / l, z / l]; });
     const near = (r, x, z) => { let d = 1e9; for (let i = 1; i < r.p.length; i++) d = Math.min(d, segDist(x, z, r.p[i - 1], r.p[i])); return d; };
@@ -28,9 +33,14 @@ const FENCE = (() => {
     const meets = (r, s) => { let best = null; for (let i = 1; i < r.p.length; i++){ const [a, b] = [r.p[i - 1], r.p[i]], u = q => (q[0] - s.x) * -s.n[1] + (q[1] - s.z) * s.n[0], ua = u(a), ub = u(b); if ((ua > 0) === (ub > 0)) continue;
       const t = ua / (ua - ub), o = (a[0] + (b[0] - a[0]) * t - s.x) * s.n[0] + (a[1] + (b[1] - a[1]) * t - s.z) * s.n[1]; if (best == null || Math.abs(o) < Math.abs(best)) best = o; } return best; };
     for (const r of drive){
-      const o = S.map(s => near(r, s.x, s.z) < 20 ? meets(r, s) : null); if (!o.some(v => v != null)) continue;
+      const X = r.p.map(q => q[0]), Z = r.p.map(q => q[1]), bx = [Math.min(...X) - 22, Math.max(...X) + 22, Math.min(...Z) - 22, Math.max(...Z) + 22];
+      const o = S.map(s => s.x > bx[0] && s.x < bx[1] && s.z > bx[2] && s.z < bx[3] && near(r, s.x, s.z) < 20 ? meets(r, s) : null);
       /* a crossing: the road's middle passes from one side of the boundary to the other (both sides reached properly, not just touching it) */
       const cr = []; for (let i = 1; i < S.length; i++) if (o[i] != null && o[i - 1] != null && (o[i] > 0) !== (o[i - 1] > 0)){ const far = d => { for (let k = 1; k < 30; k++){ const v = o[i + (d > 0 ? k : -k - 1)]; if (v == null) return true; if (Math.abs(v) > r.w / 2 + 2) return true; if ((v > 0) !== (o[d > 0 ? i : i - 1] > 0)) return false; } return false; }; if (far(1) && far(-1)) cr.push(i); }
+      /* one that goes straight across is parallel to the lines meets() looks along, so it is found by its segments */
+      const [xa, xb, za, zb] = bx; for (let i = 1; i < S.length; i++){ const a = S[i - 1], b = S[i]; if (a.x < xa || a.x > xb || a.z < za || a.z > zb) continue; const ex = b.x - a.x, ez = b.z - a.z, side = q => (q[0] - a.x) * a.n[0] + (q[1] - a.z) * a.n[1];
+        for (let j = 1; j < r.p.length; j++){ const p = r.p[j - 1], q = r.p[j], dx = q[0] - p[0], dz = q[1] - p[1], D = ex * dz - ez * dx, l = Math.hypot(dx, dz); if (Math.abs(D) < .6 * l * Math.hypot(ex, ez)) continue;
+          const t = ((p[0] - a.x) * dz - (p[1] - a.z) * dx) / D, u = ((p[0] - a.x) * ez - (p[1] - a.z) * ex) / D; if (t < 0 || t >= 1 || u < 0 || u >= 1) continue; const e = side(r.p[0]), f = side(r.p[r.p.length - 1]); if (e * f < 0 && Math.min(Math.abs(e), Math.abs(f)) > .8 && Math.max(Math.abs(e), Math.abs(f)) > r.w) cr.push(i); } }
       S.forEach((s, i) => { if (o[i] == null || Math.abs(o[i]) > 14) return;
         const dc = Math.min(1e9, ...cr.map(k => Math.abs(k - i) * STEP)); if (dc < 9) return;   /* the last metres to a crossing are free: the line runs straight at the road */
         const want = r.w / 2 + CLEAR[r.kind] * Math.min(1, dc / 24), out = o[i] <= 0; let f = o[i];
@@ -38,13 +48,24 @@ const FENCE = (() => {
         if (out) s.lo = Math.max(s.lo, f); else s.hi = Math.min(s.hi, f); });
       for (const k of cr) for (let i = Math.max(0, k - 12); i < Math.min(S.length, k + 12); i++) S[i].r = r;
     }
+    /* parking bays stay where they are: the fence goes round behind them */
+    for (const s of S){ let f = Math.max(0, s.lo); if (GR.at(s.x + s.n[0] * f, s.z + s.n[1] * f, 1.6, 'bay')){ while (f < 14 && GR.at(s.x + s.n[0] * f, s.z + s.n[1] * f, 1.6, 'bay')) f += .25; s.lo = f; } }
     const lim = s => s.lo > s.hi ? (s.lo + s.hi) / 2 : Math.max(s.lo, Math.min(s.hi, s.f));
-    for (let q = 0; q < 160; q++){ const g = S.map((s, i) => i && i < S.length - 1 ? (S[i - 1].f + 2 * s.f + S[i + 1].f) / 4 : 0); S.forEach((s, i) => { s.f = g[i]; if (i && i < S.length - 1) s.f = lim(s); }); }
+    const relax = n => { for (let q = 0; q < n; q++){ let p = S[0].f; for (let i = 1; i < S.length - 1; i++){ const s = S[i], c = s.f; s.g = (p + 2 * c + S[i + 1].f) / 4; p = c; } for (let i = 1; i < S.length - 1; i++){ S[i].f = S[i].g; S[i].f = lim(S[i]); } } };
+    relax(160);
+    /* trees and lamps stay where they are, the fence goes round them: a row of them all on the same side */
+    const O = []; for (const set of knockSets) if (set.kind !== 'park') for (const o of set.spots){ if (o.hidden) continue; let k = -1, u = 1.3; S.forEach((s, i) => { const dx = o.x - s.x, dz = o.z - s.z; if (Math.abs(dx) > 15 || Math.abs(dz) > 15) return; const v = Math.abs(dz * s.n[0] - dx * s.n[1]); if (v < u){ u = v; k = i; } }); if (k > 0) O.push({i:k, f:(o.x - S[k].x) * S[k].n[0] + (o.z - S[k].z) * S[k].n[1]}); }
+    O.sort((a, b) => a.i - b.i);
+    for (let t = 0; t < 6; t++){
+      const hit = O.filter(o => !o.side && Math.abs(S[o.i].f - o.f) < GAP); if (!hit.length) break;
+      for (let a = 0, b; a < hit.length; a = b){ b = a + 1; while (b < hit.length && hit[b].i - hit[b - 1].i < 16) b++; const G = hit.slice(a, b), cost = d => G.reduce((c, o) => { const w = o.f + d * GAP, s = S[o.i]; return c + Math.abs(w - s.f) + (d > 0 ? w > s.hi : w < s.lo) * 20; }, 0), d = cost(1) <= cost(-1) ? 1 : -1;
+        for (const o of G){ o.side = d; for (let k = Math.max(1, o.i - 1); k <= Math.min(S.length - 2, o.i + 1); k++) if (d > 0) S[k].lo = Math.max(S[k].lo, o.f + GAP); else S[k].hi = Math.min(S[k].hi, o.f - GAP); } }
+      relax(120); }
     /* two rounds of plain smoothing take the last corners off */
     for (let q = 0; q < 6; q++){ const g = S.map((s, i) => i && i < S.length - 1 ? (S[i - 1].f + 2 * s.f + S[i + 1].f) / 4 : 0); S.forEach((s, i) => { s.f = g[i]; }); }
     /* the open stretches cut it into runs; each run becomes points LEN apart */
     const runs = []; let run = [];
-    const flush = () => { if (run.length > 2) runs.push(run); run = []; };
+    const flush = () => { if (run.length > 16) runs.push(run); run = []; };   /* not the bit between the two carriageways of the east gate */
     /* finer than the samples, so a run stops right at the kerb */
     for (let i = 0; i < S.length; i++){ const a = S[i], b = S[Math.min(S.length - 1, i + 1)]; for (let k = 0; k < (i < S.length - 1 ? 4 : 1); k++){ const t = k / 4, x = (a.x + a.n[0] * a.f) * (1 - t) + (b.x + b.n[0] * b.f) * t, z = (a.z + a.n[1] * a.f) * (1 - t) + (b.z + b.n[1] * b.f) * t;
       if (a.r && near(a.r, x, z) < a.r.w / 2 + 2.3) flush(); else run.push([x, z]); } }
@@ -71,6 +92,7 @@ const FENCE = (() => {
     /* a stone post at either end of a run, part of the stone mesh */
     const post = (x, z, d) => { const y = groundRaw(x, z), g = geoMerge([[1.25, .5, 1.25, .1, '#a9a294'], [1.0, 2.3, 1.0, 1.3, '#cdc6b8'], [1.22, .16, 1.22, 2.5, '#b9b2a4'], [.9, .22, .9, 2.68, '#cdc6b8']].map(([w, h, e, cy, c]) => geoTint(new THREE.BoxGeometry(w, h, e).translate(0, cy, 0), c))).rotateY(Math.atan2(-d[1], d[0])).translate(x, y, z);
       const v = S.p.length / 3, n = g.attributes.position.count, add = (to, from) => { for (let i = 0; i < from.length; i++) to.push(from[i]); }; add(S.p, g.attributes.position.array); add(S.c, g.attributes.color.array); for (let i = 0; i < (g.index ? g.index.count : n); i++) S.i.push(v + (g.index ? g.index.array[i] : i)); return {x, y, z}; };
+    const last = runs[runs.length - 1][runs[runs.length - 1].length - 1];   /* the two ends at the south gate stand against its piers and need no post */
     for (const pts of runs){
       const n = pts.length - 1, dir = k => { const a = pts[Math.max(0, k)], b = pts[Math.min(n, k + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
       /* at each joint: the inward direction halfway between its two panels, longer in a bend so the hedge keeps its width */
@@ -92,7 +114,7 @@ const FENCE = (() => {
         bar(-1.02, -.68, .34, STONE); bar(.87, 1.07, .13, STONE2);
         quad(R, at(a, -.85, .3), at(b, -.85, .3), at(b, -.85, RH), at(a, -.85, RH), [0, 0, 1, 0, 1, 1, 0, 1], 1, 1);
         quad(G, at(a, .9, .035), at(b, .9, .035), at(b, -.7, .035), at(a, -.7, .035), null, .9, 1.1, SOIL);   /* bare earth, seen where the fence is down */
-        for (const [on, q, e] of [[k === 0, pts[0], -1], [k === n - 1, pts[n], 1]]) if (on){ const d = dir(e < 0 ? 0 : n - 1), x = q[0] + d[0] * e * .55, z = q[1] + d[1] * e * .55; p.post = post(x, z, d); p.L += 1; if (e < 0) p.a = [p.a[0] - p.tx, p.a[1] - p.tz]; api.ends.push([x, z]); }
+        for (const [on, q, e] of [[k === 0, pts[0], -1], [k === n - 1, pts[n], 1]]) if (on && !(q === runs[0][0] || q === last)){ const d = dir(e < 0 ? 0 : n - 1), x = q[0] + d[0] * e * .55, z = q[1] + d[1] * e * .55; p.post = post(x, z, d); p.L += 1; if (e < 0) p.a = [p.a[0] - p.tx, p.a[1] - p.tz]; api.ends.push([x, z]); }
         p.cut = [[h0, H.i.length - h0], [s0, S.i.length - s0], [r0, R.i.length - r0]]; list.push(p); P.push(p); if (list.length >= CH) flush();
       }
     }
@@ -106,7 +128,7 @@ const FENCE = (() => {
   const hit = (p, x, z, r) => { const dx = x - p.a[0], dz = z - p.a[1], u = dx * p.tx + dz * p.tz; return Math.abs(dz * p.tx - dx * p.tz) < HALF + r && u > -r * .5 - .1 && u < p.L + r * .5 + .1; };
   const cell = (x, z) => cells.get(Math.floor(x / Q) * 1000 + Math.floor(z / Q));
   api.at = (x, z, r, whole) => { const l = cell(x, z); if (!l) return false; r = Math.min(r || 0, 2.5); for (const p of l) if ((whole || !p.down) && hit(p, x, z, r)) return true; return false; };
-  { const wall = MAP.wall; MAP.wall = (x, z, r) => (wall ? wall(x, z, r) : false) || (!api.over && api.at(x, z, r)); }
+  { const wall = MAP.wall; MAP.wall = (x, z, r) => (wall ? wall(x, z, r) : false) || (!api.over && !api.giant && api.at(x, z, r)); }
 
   /* ---------- pieces that fly: three pools, drawn only while something lies about ---------- */
   const LOW = () => typeof XQ !== 'undefined' && XQ.tier === 0;
@@ -154,6 +176,8 @@ const FENCE = (() => {
   const back = p => { p.down = false; p.push = 0; api.down--; draw(p, true); };
   api.reset = () => { for (const p of P) if (p.down) back(p); for (const pl of [lumps, rails, bits]) pl.list.length = 0; api.over = false; };
   api.fell = fell;
+  /* the giant 奶娃 puts a foot down (or lands): what is under it goes flat, flung away from the foot */
+  api.stamp = (x, z, r, v) => { for (const p of P) if (!p.down){ const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d < r + p.L / 2) fell(p, dx / (d || 1) * v, dz / (d || 1) * v, true); } };
   function sound(k){ const a = ac(); if (!a) return; noise(.42, .3 * k, 3200, 'highpass'); noise(.28, .3 * k, 700); tone('sine', 120, 45, .2, .3 * k); for (const [f, d, v] of [[640, .5, .05], [1130, .38, .035], [1710, .3, .02]]) tone('triangle', f * (.96 + R() * .08), f * .94, d, v * k, .02 + R() * .05); }
 
   /* ---------- a car against it: called from updateCar before it looks for walls ---------- */
@@ -188,7 +212,7 @@ const FENCE = (() => {
   function clear(){
     moved = true; const gap = 1.95;
     for (const set of knockSets) set.spots.forEach((o, i) => { if (o.hidden) return; const l = cell(o.x, o.z); if (!l) return; let q = null, d = 1e9; for (const p of l){ const dx = o.x - p.a[0], dz = o.z - p.a[1], u = dx * p.tx + dz * p.tz, w = dz * p.tx - dx * p.tz; if (u > -.4 && u < p.L + .4 && Math.abs(w) < Math.abs(d)){ d = w; q = p; } }
-      if (!q || Math.abs(d) > gap - .15) return; const to = d > .6 ? gap : -gap; o.x += -q.tz * (to - d); o.z += q.tx * (to - d); o.y = o.ty = groundAt(o.x, o.z); setKnock(set, i, !!o.down, 0, 1); });
+      if (!q || Math.abs(d) > 1.4) return; const to = d > .6 ? gap : -gap; o.x += -q.tz * (to - d); o.z += q.tx * (to - d); o.y = o.ty = groundAt(o.x, o.z); setKnock(set, i, !!o.down, 0, 1); });
   }
   function tick(dt){
     if (!moved && typeof OUT !== 'undefined' && OUT.ready && !AZ.flat) clear();
