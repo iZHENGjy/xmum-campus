@@ -7,12 +7,14 @@ const GR = {
   /* campus roads paved with red brick (the rest are asphalt): the LY blocks, the inside of the D zone, D6's ring, and their drop-off loops */
   BRICK:new Set('986021 986022 986023 986024 986025 986026 986027 986028 986029 986030 986031 986032 986033 986034 696691 694676 694674 495478 495479 518698 495481 495482 318564 517396'.split(' ')),
   LOT:new Set('491441 491442 491443 491444 491445 491446 491447 491448 491449 590738'.split(' ')),   /* the aisles of the north-east car park: no kerb, no centre line */
-  boxes:new Map(), cars:[], solid:[], hedge:[], Q:12,   /* solid: rails, walls and kerbs, all drawn as one mesh (grSolid) */
+  thin:[], boxes:new Map(), cars:[], solid:[], hedge:[], Q:12,   /* solid: rails, walls and kerbs, all drawn as one mesh (grSolid) */
   /* oriented boxes on the ground, kept by 12 m squares. k: 'bay' (nothing grows there), 'car' (solid) */
   put(k, x, z, hx, hz, h, o){ const b = {k, x, z, hx, hz, c:Math.cos(h), s:Math.sin(h), o}, r = Math.hypot(hx, hz); for (let j = Math.floor((z - r) / this.Q); j <= (z + r) / this.Q; j++) for (let i = Math.floor((x - r) / this.Q); i <= (x + r) / this.Q; i++){ const q = i * 4096 + j; let a = this.boxes.get(q); if (!a) this.boxes.set(q, a = []); a.push(b); } return b; },
   at(x, z, R, k){ const q = this.Q; for (let j = Math.floor((z - R) / q); j <= (z + R) / q; j++) for (let i = Math.floor((x - R) / q); i <= (x + R) / q; i++) for (const b of this.boxes.get(i * 4096 + j) || []){
       if (k && b.k !== k || b.o && (b.o.down || b.o.hidden)) continue; const dx = x - b.x, dz = z - b.z; if (Math.abs(dx * b.c - dz * b.s) < b.hx + R && Math.abs(dx * b.s + dz * b.c) < b.hz + R) return true; } return false; },
-  hit(x, z, R){ return this.at(x, z, R, 'car'); }
+  hit(x, z, R){ return this.at(x, z, R, 'car'); },
+  /* the parked cars within R, as boxes like the ones in colliders (js/40-vehicles.js slides along them) */
+  near(x, z, R, out){ const q = this.Q; for (let j = Math.floor((z - R) / q); j <= (z + R) / q; j++) for (let i = Math.floor((x - R) / q); i <= (x + R) / q; i++) for (const b of this.boxes.get(i * 4096 + j) || []) if (b.k === 'car' && !(b.o && (b.o.down || b.o.hidden))){ const k = b.col || (b.col = {t:0, cx:b.x, cz:b.z, hx:b.hx, hz:b.hz, c:b.c, s:b.s}); if (!out.includes(k)) out.push(k); } }
 };
 
 /* ---------- sheets laid on the ground: triangles [x, z, x, z, x, z, ...] cut along the squares of the height grid, so they fold exactly where the ground folds ---------- */
@@ -238,8 +240,10 @@ function grCourts(x, z, info, netMat){
   /* [kind, x0, z0, x1, z1] of each pitch from the middle, and what is laid out on it */
   const A = [['tennis', -60.5, -36.1, -2, 1], ['volley', 8.4, -36.7, 63.3, .4], ['futsal', -63.2, 5.3, -23.6, 36.5], ['hoop', -23.4, 5.4, -1.3, 36.6], ['hoop', 7.5, 5.1, 62.2, 36.6]];
   const Wd = 132, Dp = 78, PX = 15.5, cv = document.createElement('canvas'); cv.width = 2048; cv.height = 1209; const g = cv.getContext('2d'); g.scale(PX, PX); g.translate(Wd / 2, Dp / 2); const rr = mkRng(4801);
-  const kit = [], nets = [], heads = [], uvp = [], W = '#f2f0ea', STEEL = '#5f666d', posts = [];
-  const post = (px, pz, h, r, col) => kit.push(geoTint(new THREE.CylinderGeometry(r, r * 1.15, h, 7).toNonIndexed().translate(x + px, h / 2, z + pz), col || STEEL)), bar = (a, b, r, col) => kit.push(geoTint(rodGeo(r, r, [x + a[0], a[1], z + a[2]], [x + b[0], b[1], z + b[2]], 5).toNonIndexed(), col || W)), nq = (...q) => netQuad(nets, ...q.map(p => [x + p[0], p[1], z + p[2]]));
+  const kit = [], kitB = [], nets = [], heads = [], uvp = [], W = '#f2f0ea', STEEL = '#5f666d', posts = [];
+  /* what a car can knock over goes in kitB (and nets, heads); thin() notes which pieces belong to one thing, js/13-thin.js takes them down */
+  let K = kit; const own = [], thin = (kind, fn) => { const T = {kind, cols:[], k:[kitB.length], n:[nets.length], h:[heads.length]}, was = K; K = kitB; fn(T); K = was; T.k[1] = kitB.length; T.n[1] = nets.length; T.h[1] = heads.length; own.push(T); return T; };
+  const post = (px, pz, h, r, col) => K.push(geoTint(new THREE.CylinderGeometry(r, r * 1.15, h, 7).toNonIndexed().translate(x + px, h / 2, z + pz), col || STEEL)), bar = (a, b, r, col) => K.push(geoTint(rodGeo(r, r, [x + a[0], a[1], z + a[2]], [x + b[0], b[1], z + b[2]], 5).toNonIndexed(), col || W)), nq = (...q) => netQuad(nets, ...q.map(p => [x + p[0], p[1], z + p[2]]));
   g.lineWidth = .12; g.strokeStyle = 'rgba(240,238,228,.92)';
   const L = (a, b, c, d) => { g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); }, R = (cx, cz, hw, hl) => g.strokeRect(cx - hw, cz - hl, hw * 2, hl * 2), O = (cx, cz, r, a, b) => { g.beginPath(); g.arc(cx, cz, r, a, b); g.stroke(); };
   for (const [kind, x0, z0, x1, z1] of A){ const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, base = {tennis:'#4a5c50', volley:'#515e53', futsal:'#456150', hoop:'#585c56'}[kind];
@@ -249,15 +253,17 @@ function grCourts(x, z, info, netMat){
     g.save(); g.strokeStyle = 'rgba(30,32,30,.28)'; g.lineWidth = .06; for (let k = x0 + 6; k < x1 - 2; k += 6) L(k, z0, k, z1); for (let k = z0 + 6; k < z1 - 2; k += 6) L(x0, k, x1, k); g.restore();
     uvp.push([x0, z0, x1, z1]);
     if (kind === 'tennis') for (const o of [-18.9, 0, 18.9]){ const c = cx + o; g.fillStyle = '#5a7566'; g.fillRect(c - 5.49, cz - 11.89, 10.98, 23.78); R(c, cz, 5.49, 11.89); R(c, cz, 4.11, 11.89); L(c - 4.11, cz - 6.4, c + 4.11, cz - 6.4); L(c - 4.11, cz + 6.4, c + 4.11, cz + 6.4); L(c, cz - 6.4, c, cz + 6.4); for (const s of [-1, 1]) L(c, cz + s * 11.89, c, cz + s * 11.55);
-      for (const s of [-1, 1]){ post(c + s * 6.4, cz, 1.12, .05); posts.push([c + s * 6.4, cz, .12]); } nq([c - 6.4, 1.01, cz], [c + 6.4, 1.01, cz], [c + 6.4, .1, cz], [c - 6.4, .1, cz]); bar([c - 6.4, 1.04, cz], [c + 6.4, 1.04, cz], .03); }
+      thin('net', T => { for (const s of [-1, 1]){ post(c + s * 6.4, cz, 1.12, .05); posts.push([c + s * 6.4, cz, .12, T]); } nq([c - 6.4, 1.01, cz], [c + 6.4, 1.01, cz], [c + 6.4, .1, cz], [c - 6.4, .1, cz]); bar([c - 6.4, 1.04, cz], [c + 6.4, 1.04, cz], .03); }); }
     if (kind === 'volley') for (const o of [-17.8, 0, 17.8]){ const c = cx + o; g.fillStyle = '#6a7567'; g.fillRect(c - 4.5, cz - 9, 9, 18); R(c, cz, 4.5, 9); for (const s of [-3, 0, 3]) L(c - 4.5, cz + s, c + 4.5, cz + s);
-      for (const s of [-1, 1]){ post(c + s * 5.4, cz, 2.5, .06); posts.push([c + s * 5.4, cz, .12]); } nq([c - 5.4, 2.4, cz], [c + 5.4, 2.4, cz], [c + 5.4, 1.45, cz], [c - 5.4, 1.45, cz]); bar([c - 5.4, 2.42, cz], [c + 5.4, 2.42, cz], .03); }
+      thin('net', T => { for (const s of [-1, 1]){ post(c + s * 5.4, cz, 2.5, .06); posts.push([c + s * 5.4, cz, .12, T]); } nq([c - 5.4, 2.4, cz], [c + 5.4, 2.4, cz], [c + 5.4, 1.45, cz], [c - 5.4, 1.45, cz]); bar([c - 5.4, 2.42, cz], [c + 5.4, 2.42, cz], .03); }); }
     if (kind === 'futsal'){ R(cx, cz, 18, 9.5); L(cx, cz - 9.5, cx, cz + 9.5); O(cx, cz, 3, 0, 7); for (const s of [-1, 1]){ const gx = cx + s * 18, bk = gx + s; O(gx, cz, 6, s < 0 ? -Math.PI / 2 : Math.PI / 2, s < 0 ? Math.PI / 2 : Math.PI * 1.5);
         for (const q of [-1.5, 1.5]){ bar([gx, 0, cz + q], [gx, 2, cz + q], .05); bar([bk, 0, cz + q], [bk, 1.2, cz + q], .03); bar([gx, 2, cz + q], [bk, 1.2, cz + q], .03); nq([gx, 2, cz + q], [bk, 1.2, cz + q], [bk, 0, cz + q], [gx, 0, cz + q]); }
         bar([gx, 2, cz - 1.5], [gx, 2, cz + 1.5], .05); bar([bk, 1.2, cz - 1.5], [bk, 1.2, cz + 1.5], .03); nq([bk, 1.2, cz - 1.5], [bk, 1.2, cz + 1.5], [bk, 0, cz + 1.5], [bk, 0, cz - 1.5]); nq([gx, 2, cz - 1.5], [gx, 2, cz + 1.5], [bk, 1.2, cz + 1.5], [bk, 1.2, cz - 1.5]); } }
-    if (kind === 'hoop') for (const o of x1 - x0 > 40 ? [-18, 0, 18] : [0]) grHoop(cx + o, cz, g, {R, L, O, post, bar, kit, posts, x, z});
+    if (kind === 'hoop') for (const o of x1 - x0 > 40 ? [-18, 0, 18] : [0]) grHoop(cx + o, cz, g, {R, L, O, post, bar, kit:kitB, posts, x, z, thin});
     /* chain-link fence round the pitch, 3 m high, with a gap in the middle of the side toward the walk between the two rows */
-    const F = 3, gz = z0 < 0 ? z1 : z0, far = z0 < 0 ? z0 : z1, side = (a, b, c, d) => { const n = Math.max(1, Math.round(Math.hypot(c - a, d - b) / 4)); for (let k = 0; k <= n; k++) post(a + (c - a) * k / n, b + (d - b) * k / n, F, .045, '#3f5a48'); bar([a, F, b], [c, F, d], .035, '#3f5a48'); nq([a, F, b], [c, F, d], [c, .05, d], [a, .05, b]); posts.push([a, b, c, d]); };
+    const F = 3, gz = z0 < 0 ? z1 : z0, far = z0 < 0 ? z0 : z1, side = (a, b, c, d) => { const n = Math.max(1, Math.round(Math.hypot(c - a, d - b) / 4)), at = k => [a + (c - a) * k / n, b + (d - b) * k / n]; let was = null;
+      /* bay by bay; a post stands as long as one of the bays beside it does (bays: the ones it holds) */
+      for (let k = 0; k <= n; k++){ const p = at(k), q = at(k + 1), P = thin('post', () => post(p[0], p[1], F, .045, '#3f5a48')), T = k < n ? thin('fence', T => { bar([p[0], F, p[1]], [q[0], F, q[1]], .035, '#3f5a48'); nq([p[0], F, p[1]], [q[0], F, q[1]], [q[0], .05, q[1]], [p[0], .05, p[1]]); posts.push([p[0], p[1], q[0], q[1], T]); }) : null; P.bays = [was, T].filter(Boolean); for (const t of P.bays) (t.posts = t.posts || []).push(P); if (was && T){ was.next = T; T.prev = was; } was = T; } };
     side(x0, far, x1, far); side(x0, z0, x0, z1); side(x1, z0, x1, z1); side(x0, gz, cx - 3, gz); side(cx + 3, gz, x1, gz);
   }
   const t = new THREE.CanvasTexture(cv); t.anisotropy = ANISO; const sheet = (list, y, mat) => { const p = [], u = []; for (const [x0, z0, x1, z1] of list) for (const [a, b] of [[x0, z1], [x1, z1], [x1, z0], [x0, z1], [x1, z0], [x0, z0]]){ p.push(x + a, y, z + b); u.push((a + Wd / 2) / Wd * (Wd * PX / 2048), 1 - (b + Dp / 2) / Dp * (Dp * PX / 1209)); } const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); ge.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); ge.computeVertexNormals(); const m = new THREE.Mesh(ge, mat); m.receiveShadow = true; scene.add(m); return m; };
@@ -266,30 +272,30 @@ function grCourts(x, z, info, netMat){
   const wk = sheet([[-63.2, 1.4, 63.3, 5], [-1.2, -36.5, 7.5, 1.4], [-1.2, 5, 7.4, 36.5]], .045, regWet(flatMat('#9a6552', 6), .35)); GR.walkMat = wk.material;
   /* floodlights: four tall masts and two in the middle */
   for (const [px, pz, a] of [[-61.8, -37.4, .78], [63.9, -37.6, -.78], [-64, 37.6, 2.36], [63, 37.6, -2.36], [3, -34, 0], [3, 34.5, Math.PI]]){ const ry = a, fx = Math.sin(ry), fz = Math.cos(ry);
-    kit.push(geoTint(new THREE.CylinderGeometry(.11, .2, 11, 8).toNonIndexed().translate(x + px, 5.5, z + pz), STEEL), geoTint(geoAt(new THREE.BoxGeometry(2.2, .12, .12), x + px + fx * .1, 11, z + pz + fz * .1, 0, ry, 0).toNonIndexed(), STEEL)); for (const o of [-.7, 0, .7]) heads.push(geoAt(new THREE.BoxGeometry(.55, .4, .18), x + px + fx * .25 + fz * o, 11.25, z + pz + fz * .25 - fx * o, 0, ry, 0)); lateSolid(x + px, z + pz, .3); }
+    thin('mast', T => { K.push(geoTint(new THREE.CylinderGeometry(.11, .2, 11, 8).toNonIndexed().translate(x + px, 5.5, z + pz), STEEL), geoTint(geoAt(new THREE.BoxGeometry(2.2, .12, .12), x + px + fx * .1, 11, z + pz + fz * .1, 0, ry, 0).toNonIndexed(), STEEL)); for (const o of [-.7, 0, .7]) heads.push(geoAt(new THREE.BoxGeometry(.55, .4, .18), x + px + fx * .25 + fz * o, 11.25, z + pz + fz * .25 - fx * o, 0, ry, 0)); T.cols.push(lateSolid(x + px, z + pz, .3)); }); }
   /* two benches with a little roof on the middle walk */
   for (const pz of [-24, -8, 18, 30]){ for (const [w, h, dd, px, py, c] of [[1.2, .08, 3.2, 3, .46, '#8a5a3c'], [.9, .42, .2, 3, .21, '#b0a89a']]) kit.push(geoTint(new THREE.BoxGeometry(w, h, dd).toNonIndexed().translate(x + px, py, z + pz), c)); }
-  for (const p of posts) if (p.length === 3) lateSolid(x + p[0], z + p[1], p[2]); else { const [a, b, c, e] = p, q = addBox(x + (a + c) / 2, z + (b + e) / 2, .08, Math.hypot(c - a, e - b) / 2, Math.atan2(c - a, e - b)); q.dead = true; LATE_COLS.push([q, undefined, curStruct || {cols:[]}]); }
+  for (const p of posts) if (p.length === 4) p[3].cols.push(lateSolid(x + p[0], z + p[1], p[2])); else { const [a, b, c, e, T] = p, q = addBox(x + (a + c) / 2, z + (b + e) / 2, .08, Math.hypot(c - a, e - b) / 2, Math.atan2(c - a, e - b)); T.cols.push(q); q.dead = true; LATE_COLS.push([q, undefined, curStruct || {cols:[]}]); }
   footprints.push({t:2, x, z:z - .1, w:128, d:74, rot:0, color:'#55675a'});
-  const km = new THREE.Mesh(geoMerge(kit), decoMat); km.castShadow = true; km.receiveShadow = true; scene.add(km); const green = netMat.clone(); green.color.set('#6f8276'); green.opacity = .8; const nm = new THREE.Mesh(geoMergeUV(nets), green); scene.add(nm); const hm = new THREE.Mesh(geoMerge(heads), decoMat); scene.add(hm); SPORT_HEADS.push(hm);
-  [m, km, nm].forEach(o => { o.userData.info = info; pickables.push(o); }); addLabel('户外球场', x, 6, z, true);
+  const km = new THREE.Mesh(geoMerge(kit), decoMat); km.castShadow = true; km.receiveShadow = true; scene.add(km); const kb = new THREE.Mesh(geoMerge(kitB), decoMat); kb.castShadow = kb.receiveShadow = true; scene.add(kb); const green = netMat.clone(); green.color.set('#6f8276'); green.opacity = .8; const nm = new THREE.Mesh(geoMergeUV(nets), green); scene.add(nm); const hm = new THREE.Mesh(geoMerge(heads), decoMat); scene.add(hm); SPORT_HEADS.push(hm); GR.thin.push({own, k:[kb, kitB], n:[nm, nets], h:[hm, heads]});
+  [m, km, kb, nm].forEach(o => { o.userData.info = info; pickables.push(o); }); addLabel('户外球场', x, 6, z, true);
 }
 /* one basketball court, long way north-south: lines on the canvas, two baskets */
-function grHoop(c, cz, g, {R, L, O, post, bar, kit, posts, x, z}, paint){
+function grHoop(c, cz, g, {R, L, O, post, bar, kit, posts, x, z, thin}, paint){
   g.fillStyle = paint || '#62665f'; g.fillRect(c - 7.5, cz - 14, 15, 28); R(c, cz, 7.5, 14); L(c - 7.5, cz, c + 7.5, cz); O(c, cz, 1.8, 0, 7);
-  for (const s of [-1, 1]){ const b = cz + s * 14; g.strokeRect(c - 2.45, s < 0 ? b : b - 5.8, 4.9, 5.8); O(c, b - s * 5.8, 1.8, s < 0 ? 0 : Math.PI, s < 0 ? Math.PI : Math.PI * 2); g.beginPath(); g.moveTo(c - 6.6, b); g.lineTo(c - 6.6, b - s * 1.6); if (s < 0) g.arc(c, b + 1.6, 6.6, Math.PI, 0, true); else g.arc(c, b - 1.6, 6.6, Math.PI, 0, false); g.lineTo(c + 6.6, b); g.stroke();
+  for (const s of [-1, 1]) thin('hoop', T => { const b = cz + s * 14; g.strokeRect(c - 2.45, s < 0 ? b : b - 5.8, 4.9, 5.8); O(c, b - s * 5.8, 1.8, s < 0 ? 0 : Math.PI, s < 0 ? Math.PI : Math.PI * 2); g.beginPath(); g.moveTo(c - 6.6, b); g.lineTo(c - 6.6, b - s * 1.6); if (s < 0) g.arc(c, b + 1.6, 6.6, Math.PI, 0, true); else g.arc(c, b - 1.6, 6.6, Math.PI, 0, false); g.lineTo(c + 6.6, b); g.stroke();
     const pz = cz + s * 14.9, bz = cz + s * 12.8, add = (ge, col) => kit.push(geoTint((ge.index ? ge.toNonIndexed() : ge).translate(x, 0, z), col)); post(c, pz, 3.4, .1, '#2d5d8a'); bar([c, 3.3, pz], [c, 3.3, bz + s * .05], .07, '#2d5d8a');
-    add(new THREE.BoxGeometry(1.8, 1.05, .05).translate(c, 3.55, bz), '#f2f0ea'); add(new THREE.BoxGeometry(.6, .45, .06).translate(c, 3.3, bz), '#c0392b'); add(new THREE.BoxGeometry(.5, .35, .07).translate(c, 3.31, bz), '#f2f0ea'); add(new THREE.TorusGeometry(.23, .02, 4, 14).rotateX(Math.PI / 2).translate(c, 3.05, bz - s * .28), '#e8702a'); posts.push([c, pz, .18]); }
+    add(new THREE.BoxGeometry(1.8, 1.05, .05).translate(c, 3.55, bz), '#f2f0ea'); add(new THREE.BoxGeometry(.6, .45, .06).translate(c, 3.3, bz), '#c0392b'); add(new THREE.BoxGeometry(.5, .35, .07).translate(c, 3.31, bz), '#f2f0ea'); add(new THREE.TorusGeometry(.23, .02, 4, 14).rotateX(Math.PI / 2).translate(c, 3.05, bz - s * .28), '#e8702a'); posts.push([c, pz, .18, T]); });
 }
 /* the ball court between LY8 and LY9: red and green, seen from the air (not mapped, so the exact place is a guess). Level pad in tools/campus-terrain.py */
 function grLyCourt(){
   const x = 186, z = -332.5; inFrame(campusFrame(x, z, x, z, 0), () => { const cv = document.createElement('canvas'); cv.width = 620; cv.height = 380; const g = cv.getContext('2d'); g.scale(19, 19); g.translate(16.3, 10); g.fillStyle = '#3f7a58'; g.fillRect(-17, -11, 34, 22); g.lineWidth = .12; g.strokeStyle = '#efece2';
-    const kit = [], posts = [], S = '#3f5a48'; g.save(); g.rotate(Math.PI / 2);   /* drawn north-south, turned east-west */
+    const kit = [], posts = [], own = [], thin = (kind, fn) => { const T = {kind, cols:[], k:[kit.length], n:[0, 0], h:[0, 0]}; fn(T); T.k[1] = kit.length; own.push(T); }, S = '#3f5a48'; g.save(); g.rotate(Math.PI / 2);   /* drawn north-south, turned east-west */
     const R = (cx, cz, hw, hl) => g.strokeRect(cx - hw, cz - hl, hw * 2, hl * 2), L = (a, b, c, d) => { g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); }, O = (cx, cz, r, a, b) => { g.beginPath(); g.arc(cx, cz, r, a, b); g.stroke(); };
     const post = (px, pz, h, r, col) => kit.push(geoTint(new THREE.CylinderGeometry(r, r * 1.15, h, 7).toNonIndexed().translate(px, h / 2, pz), col)), bar = (a, b, r, col) => kit.push(geoTint(rodGeo(r, r, a, b, 5).toNonIndexed(), col));
-    grHoop(0, 0, g, {R, L, O, post, bar, kit, posts, x:0, z:0}, '#a5493a'); g.restore();
+    grHoop(0, 0, g, {R, L, O, post, bar, kit, posts, x:0, z:0, thin}, '#a5493a'); g.restore();
     const gk = geoMerge(kit).rotateY(-Math.PI / 2).translate(x, 0, z), t = new THREE.CanvasTexture(cv); t.anisotropy = ANISO; const m = new THREE.Mesh(new THREE.PlaneGeometry(32.6, 20).rotateX(-Math.PI / 2).translate(x, .06, z), new THREE.MeshStandardMaterial({map:t, roughness:.9, polygonOffset:true, polygonOffsetFactor:-8, polygonOffsetUnits:-32})); m.receiveShadow = true; scene.add(m);
-    const km = new THREE.Mesh(gk, decoMat); km.castShadow = true; scene.add(km); footprints.push({t:2, x, z, w:32.6, d:20, rot:0, color:'#3f7a58'}); for (const s of [-1, 1]) lateSolid(x + s * 14.9, z, .2); });
+    const km = new THREE.Mesh(gk, decoMat); km.castShadow = true; scene.add(km); footprints.push({t:2, x, z, w:32.6, d:20, rot:0, color:'#3f7a58'}); for (const s of [-1, 1]) own[s < 0 ? 1 : 0].cols.push(lateSolid(x + s * 14.9, z, .2)); GR.thin.push({own, k:[km, kit]}); });   /* turned a quarter: the south hoop (the second) stands in the west */
 }
 
 /* the wide avenue into the D zone: a clipped hedge down the strip between its two carriageways; and the mouth of the east gate is one sheet of asphalt */

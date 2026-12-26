@@ -19,7 +19,7 @@
     if (cell) return; cell = new Uint8Array(W * H); onRoad = new Uint8Array(W * H); wall = new Uint8Array(W * H); wet = new Uint8Array(W * H);
     /* walls the same way: every collider marks the cells round it, 1 = closer than 4.5 m, 2 = closer than 2 m (the test of hitsBuilding, js/00-core.js, turned round: asking 710 colliders at every cell took seconds in all) */
     const each = (x0, z0, x1, z1, f) => { for (let v = Math.max(0, Math.floor((z0 - Z0) / C - .5)); v <= Math.min(H - 1, Math.ceil((z1 - Z0) / C)); v++) for (let u = Math.max(0, Math.floor((x0 - X0) / C - .5)); u <= Math.min(W - 1, Math.ceil((x1 - X0) / C)); u++) f(v * W + u, X0 + (u + .5) * C, Z0 + (v + .5) * C); };
-    for (const c of colliders){ if (c.dead) continue; const q = (c.t ? c.r : Math.hypot(c.hx, c.hz) + 2) + 4.6;
+    for (const c of colliders){ if (c.dead && !(c.thin && c.thin.down)) continue; const q = (c.t ? c.r : Math.hypot(c.hx, c.hz) + 2) + 4.6;
       each(c.cx - q, c.cz - q, c.cx + q, c.cz + q, (i, x, z) => { if (wall[i] === 2) return; const dx = x - c.cx, dz = z - c.cz, lx = Math.abs(dx * c.c - dz * c.s), lz = Math.abs(dx * c.s + dz * c.c), hit = R => c.t ? dx * dx + dz * dz < (c.r + R) * (c.r + R) : lx < c.hx + R && lz < c.hz + R; if (hit(2)) wall[i] = 2; else if (hit(4.5)) wall[i] = 1; }); }
     for (const L of lakes){ const a = L.map(p => p[0]), b = L.map(p => p[1]); each(Math.min(...a), Math.min(...b), Math.max(...a), Math.max(...b), (i, x, z) => { if (inPoly(x, z, L)) wet[i] = 1; }); }
     for (const r of ROADS_W) if (r.w >= 7 || r.kind === 'road') for (let k = 0; k < r.p.length - 1; k++){ const a = r.p[k], b = r.p[k + 1], h = Math.max(r.w / 2, 3);
