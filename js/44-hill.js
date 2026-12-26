@@ -133,6 +133,7 @@ const hlNear = (x, z, line, w) => { for (let i = 0; i < line.length - 1; i += 2)
   /* the four columns and the three bench sides stop you; the front is open */
   for (const sx of [-1, 1]) for (const sz of [-1, 1]){ const [x, z] = hlW(sx * C, sz * C); HL.cols.push(addCircle(x, z, .3)); }
   { let [x, z] = hlW(C, 0); HL.cols.push(addBox(x, z, .3, C - .25, HL.rot)); [x, z] = hlW(-C, 0); HL.cols.push(addBox(x, z, .3, C - .25, HL.rot)); [x, z] = hlW(0, -C); HL.cols.push(addBox(x, z, C - .25, .3, HL.rot)); }
+  for (const c of HL.cols) if (!c.t) c.low = 1.2;   /* benches: the camera looks over them (js/90-main.js) */
   addLabel('后山观景亭', HL.x, yP + 4, HL.z, true);
   if (!hlInfo._reg){ hlInfo._reg = true; infos.push(hlInfo); }
 })();
