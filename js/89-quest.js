@@ -125,7 +125,7 @@
     return open.find(s => !waitWhy(s)) || open[0] || reportStep(c);
   }
   /* a step that can't be done right now (the night market is shut in the day): it moves behind the others, and says why and when */
-  function waitWhy(st){ return st && st.wait && !S.done[st.id] ? g(() => st.wait(Q), '') || '' : ''; }
+  function waitWhy(st){ return st && st.wait && !S.done[st.id] ? String(g(() => st.wait(Q), '') || '').replace(/点右上角的「黄昏」/g, '点「暂停」里的「黄昏」') : ''; }
   /* 仓库主人：「剧情模式不要把玩家自己的探索限制太死」. The story guides, it does not gate: driving, the car parks' timing and records,
      the paddock and the ERL train are open from the start. The chapters still tell their story there, and adapt when you got there first
      (小满's keys when you already drive, 小满 on the train when you already rode it). unlocked() stays for the callers; it is always true now. */
@@ -438,14 +438,7 @@
         if (carLocked() && !g(() => driving, null) && g(() => nearestCar(), null)) return '还不能开车 · 先跟小满学姐完成新生报到';
         return '';
       },
-      target(){
-        /* wanted and never shaken them off before: the compass goes straight to the paint shop at Bell (js/13-outskirts.js XSPRAY) */
-        const hs = heatSpray(); if (hs) return hs;
-        const t = base.target(); if (t) return t;
-        if (g(() => mission.on, false) || S.quiet === 'all' || S.hideQ) return null;   /* 收起主线: the compass is yours */
-        return target();
-      },
-      frame(dt, T){ if (base.frame) base.frame(dt, T); npcFrame(dt, T); if (XQuest.ui && XQuest.ui.frame) g(() => XQuest.ui.frame(dt, T)); }
+      frame(dt, T){ if (base.frame) base.frame(dt, T); heatTip(); npcFrame(dt, T); if (XQuest.ui && XQuest.ui.frame) g(() => XQuest.ui.frame(dt, T)); }
     }); }
   /* F next to an npc talks instead of getting into a car */
   if (typeof doF === 'function'){
@@ -479,11 +472,10 @@
     const o = NPC[who], a = o ? [o.x, o.z] : npcAt(who); if (!a) return false;
     const [px, pz] = here(); return Math.hypot(px - a[0], pz - a[1]) < 15;
   }
-  /* the first chase: until you have once driven into the paint shop, any wanted stars send the compass there, with one tip */
-  function heatSpray(){
-    if (!(g(() => heat, 0) >= 1) || g(() => prog.ach.repaint, true) || !window.XSPRAY) return null;   /* a real star (js/80-gta.js: stars = floor(heat)), not just a warning */
-    if (!S.flags.heat1){ flag('heat1'); g(() => toast('被保安盯上了！', '先拐几个弯、穿过树林，甩开保安的视线，再开进 Bell Avenue 的喷漆车间换个颜色。指南针带你去', 4600)); }
-    return {x:XSPRAY.door.x, z:XSPRAY.door.z, label:'甩开保安视线 · 再开进 Bell 喷漆车间'};
+  /* the first chase: one tip about the paint shop (the arrow goes there while you are wanted, js/ui-goal.js) */
+  function heatTip(){
+    if (!(g(() => heat, 0) >= 1) || g(() => prog.ach.repaint, true) || !window.XSPRAY || S.flags.heat1) return;   /* a real star (js/80-gta.js: stars = floor(heat)), not just a warning */
+    flag('heat1'); g(() => toast('被保安盯上了！', '先拐几个弯、穿过树林，甩开保安的视线，再开进 Bell Avenue 的喷漆车间换个颜色。开着自己的车时箭头会指过去', 4600));
   }
   /* where the compass points: the step's place, or the npc to see */
   function target(){

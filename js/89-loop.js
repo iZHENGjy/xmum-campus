@@ -2,10 +2,10 @@
  *
  * 赚钱 → 买车 / 改装 → 比赛 / 挑战 → 排名 / 展示 → 下一个目标 → 回来继续。这个文件只把现成的系统接起来，不加新玩法：
  *
- * ① 下一个目标（钱包面板里、主线任务条下面一行）：按存档挑一个最近的目标，比如「再赚 RM 380 → 保时洁 911」「轮毂坯件 3/5 → 锻造轮毂」
+ * ① 下一个目标（目标条在没有别的事时写这一句，js/ui-goal.js）：按存档挑一个最近的目标，比如「再赚 RM 380 → 保时洁 911」「轮毂坯件 3/5 → 锻造轮毂」
  *    「零件够了 → 去改装店装 双罐氮气」「雪邦单圈进 2:25」。点一下打开对应的面板（车行 / 改装 / 衣橱），或者在指南针上设一个路点（房子、赛车围场）。
- *    主线还有步骤时让给主线（任务条已经在说下一步了），只在主线做完、或者没有主线文件时出现。送单、比赛、室内时收起。
- * ② 每日目标（同一行左边的小牌子「今日 1/3」，点开是一张小卡片）：每天 3 个小目标，按本地日期换。
+ *    主线、每日目标都没有要做的时候才轮到它。
+ * ② 每日目标（「暂停」→「今日目标」，一张小卡片）：每天 3 个小目标，按本地日期换。
  *    第一个永远是原来的「今日加急：某个食堂第一单报酬翻倍」（奖励就是那个 ×2，不另外给钱）；另外两个从已经解锁的玩法里抽：
  *    一个赚钱的（送单、顺风车、得来速），一个玩的（挑战赛、竞速、甩保安、特技、B1 小游戏、黑洞、宿舍撤离、雪邦……）。
  *    奖励：赚钱的 RM 30，玩的 RM 40；三个都做完再给 RM 40 和 1 个普通改装道具（轮毂坯件或赛车漆料）；
@@ -13,7 +13,7 @@
  *    进度靠轮询现成的计数（prog.life.deliv / taxi）和 XParts.reward(game, grade) —— 每个玩法结束时本来就会调用它，这里只是旁听。
  *    存在 localStorage 'xmum-daily-v1'（预览版自动加前缀；登录后跟着云存档走）。日期往回调不会刷出新的一天。
  *
- * 不每帧改 DOM：0.5 秒一次 tick，文字变了才写。手机上不挡摇杆和右下按钮：都在右上角钱包面板里。
+ * 0.5 秒一次 tick。
  * 对外：window.XLoop = {goal()（当前目标对象）, daily()（今天的目标）, open()（打开每日卡片）}；本地 / 预览版另有 XLoop.dev。 */
 'use strict';
 (() => {
@@ -241,19 +241,12 @@
     if (a.t === 'shop') g(() => openShop());
     else if (a.t === 'tune') g(() => XTune.open());
     else if (a.t === 'ward') g(() => wardOpen(a.kind));
-    else if (a.t === 'way'){ way = {x:a.x, z:a.z, label:a.label, until:Date.now() + 240000}; toast('指南针指过去了', a.label, 2200); }
+    else if (a.t === 'way'){ way = {x:a.x, z:a.z, label:a.label, until:Date.now() + 240000}; toast('箭头指过去了', a.label, 2200); }
   }
 
   /* =================================================================================================
-   * 界面：钱包面板里一行（左「今日 1/3」，右目标），一张每日卡片
+   * 界面：一张每日卡片（从「暂停」菜单打开）；「下一个目标」由目标条写（js/ui-goal.js）
    * ================================================================================================= */
-  const row = document.createElement('div'); row.className = 'lp-row'; row.id = 'lpRow'; row.hidden = true;
-  row.innerHTML = '<button type="button" class="lp-day" id="lpDay" aria-haspopup="dialog"></button><button type="button" class="lp-goal" id="lpGoal"></button>';
-  { const after = $id('qbar') || $id('mission'); if (after) after.after(row); else { const gs = $id('gstat'); if (gs) gs.appendChild(row); } }
-  const dayBtn = row.querySelector('.lp-day'), goalBtn = row.querySelector('.lp-goal');
-  let cur = null;
-  goalBtn.addEventListener('click', () => act(cur));
-
   const dl = {open:false};
   const card = document.createElement('div'); card.className = 'panel lp-card'; card.id = 'lpCard'; card.hidden = true;
   card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', '今日目标');
@@ -273,42 +266,21 @@
       : `<p class="lp-foot">三个都做完：+RM ${RM_ALL + extra} 和 1 个改装道具${extra ? `（含连续 ${D.lastFull === prevDay(D.day) ? D.streak + 1 : 1} 天的 +RM ${extra}）` : ''}。<br>每天 0 点换新的，离线也能做。</p>`;
     card.innerHTML = h;
   }
-  /* beside the wallet panel when there is room (desktop), under it otherwise (phones): never on top of the money */
-  function dlPlace(){
-    const gs = $id('gstat'), r = gs && gs.getBoundingClientRect(); if (!r || !r.width) return;
-    const W = innerWidth, cw = Math.min(320, W - 24);
-    if (r.left - cw - 20 >= 0){ card.style.top = Math.round(r.top) + 'px'; card.style.right = Math.round(W - r.left + 8) + 'px'; }
-    else { card.style.top = Math.round(r.bottom + 8) + 'px'; card.style.right = '12px'; }
-  }
-  function dlOpen(){ roll(); dlRender(); card.hidden = false; dl.open = true; dlPlace(); dayBtn.setAttribute('aria-expanded', 'true'); }
-  function dlClose(){ card.hidden = true; dl.open = false; dayBtn.setAttribute('aria-expanded', 'false'); }
-  dayBtn.addEventListener('click', () => { g(() => ac()); dl.open ? dlClose() : dlOpen(); });
+  /* left of the wallet and the minimap when there is room, under the goal bar otherwise (css/hud.css) */
+  function dlOpen(){ roll(); dlRender(); card.hidden = false; dl.open = true; }
+  function dlClose(){ card.hidden = true; dl.open = false; }
   card.addEventListener('click', e => { if (e.target.closest('.lp-x')) dlClose(); });
-  document.addEventListener('pointerdown', e => { if (dl.open && !card.contains(e.target) && !dayBtn.contains(e.target)) dlClose(); }, true);
+  document.addEventListener('pointerdown', e => { if (dl.open && !card.contains(e.target)) dlClose(); }, true);
   window.addEventListener('keydown', e => { if (dl.open && e.key === 'Escape'){ dlClose(); e.stopPropagation(); } }, true);
 
   /* ---------- the tick: twice a second, writes only what changed ---------- */
-  let last = {row:null, day:'', goal:'', goalHide:null, title:''}, gT = 0;
   function tick(){
-    const inGame = mode === 'naiwa' && !g(() => titleOpen, false);
-    if (!inGame || calm()){ if (last.row !== false){ row.hidden = true; last.row = false; } if (dl.open) dlClose(); return; }
+    if (mode !== 'naiwa' || g(() => titleOpen, false) || calm()){ if (dl.open) dlClose(); return; }
     tickDaily();
-    const dayT = `今日 ${D.goals.filter(q => q.paid).length}/3`;
-    if (dayT !== last.day){ dayBtn.textContent = dayT; dayBtn.classList.toggle('lp-all', D.all); last.day = dayT; }
-    /* the goal: once a second is plenty */
-    const now = Date.now();
-    if (now - gT > 900){
-      gT = now;
-      cur = storyOn() || busy() ? null : g(computeGoal, null);
-      const t = cur ? cur.text : '', hd = !cur;
-      if (t !== last.goal){ goalBtn.textContent = t; goalBtn.title = cur ? t + (cur.sub ? '\n' + cur.sub : '') + '（点一下）' : ''; goalBtn.classList.toggle('lp-ready', !!(cur && cur.ready)); last.goal = t; }
-      if (hd !== last.goalHide){ goalBtn.hidden = hd; last.goalHide = hd; }
-    }
-    if (last.row !== true){ row.hidden = false; last.row = true; }
   }
   setInterval(() => g(tick), 500);
 
-  window.XLoop = {goal:() => cur, daily:() => JSON.parse(JSON.stringify(D)), open:dlOpen,
+  window.XLoop = {goal:() => g(computeGoal, null), act, daily:() => JSON.parse(JSON.stringify(D)), open:dlOpen,
     /* today's three with their text (the compass picker, js/89-guide-pick.js) */
     today:() => D.goals.map(q => { const p = q.id === 'hot' ? HOT : BY[q.id]; return {id:q.id, text:g(() => goalText(q), q.id), n:q.n, need:q.need, paid:q.paid, deliv:!!(p && p.poll === 'deliv') || q.id === 'hot'}; }), ladder:() => g(ladder, []), compute:() => g(computeGoal, null)};
   if (DEV) window.XLoop.dev = {

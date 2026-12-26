@@ -26,7 +26,7 @@
 
   /* ---------- what is on screen: one line, one big button, 跳过; the bill; the white of waking up ---------- */
   const css = document.createElement('style'); css.textContent = `
-body.gi-bill #joy,body.gi-on #gnHud,body.gi-on #acts,body.gi-on #qhint,body.gi-on #qbar,body.gi-on #gPickTip{display:none!important}
+body.gi-bill #joy,body.gi-on #gnHud,body.gi-on #acts,body.gi-on #qhint,body.gi-on #gPickTip{display:none!important}
 /* the game's own HUD is off from the click on (js/72-giant.js hides it only once he grows): the first second is A3 and the small 奶娃, nothing else */
 body.gi-on .topbar,body.gi-on #hstat,body.gi-on #mini,body.gi-on #compass,body.gi-on #combo,body.gi-on #gstat,body.gi-on #help,body.gi-on #radio,body.gi-on #joinHint,body.gi-on #labels,body.gi-on #card,body.gi-on #lpRow,body.gi-on #gxach,body.gi-on #gxcall,body.gi-on #qphone,body.gi-on #prompt,body.gi-on #toast,body.gi-on #ntWrap{display:none!important}
 #giLine{position:fixed;z-index:8;left:50%;top:calc(var(--safe-t,0px) + 22px);transform:translateX(-50%);max-width:calc(100% - 32px);box-sizing:border-box;padding:10px 20px;border-radius:999px;

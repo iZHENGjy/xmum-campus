@@ -250,16 +250,7 @@
 
   /* ---------- the switch, in the pause panel ---------- */
   function setFx(on){ fx = !!on; try { localStorage.setItem(KEY, JSON.stringify({fx})); } catch(e){} }
-  if (typeof gxRenderPause === 'function'){
-    const r0 = gxRenderPause;
-    gxRenderPause = function(){
-      r0.apply(this, arguments);
-      const b = $('#gxpBody'); if (!b) return;
-      const d = document.createElement('div'); d.className = 'gxp-sj'; d.id = 'gxpFeel'; d.innerHTML = '<span>开车特效（镜头晃动、速度线）</span>';
-      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn'; const put = () => { btn.textContent = fx ? '开' : '关'; btn.setAttribute('aria-pressed', String(fx)); }; put();
-      btn.addEventListener('click', () => { setFx(!fx); put(); }); d.appendChild(btn);
-      const h = b.querySelector('h3'); h ? b.insertBefore(d, h) : b.appendChild(d);
-    };
-  }
+  { const b = $('#gxpFeel'); if (b){ const put = () => { b.querySelector('small').textContent = fx ? '开' : '关'; b.setAttribute('aria-pressed', String(fx)); }; put();
+      b.title = '镜头晃动、速度线'; b.addEventListener('click', () => { setFx(!fx); put(); }); } }
   window.XFeel = {st:S, nw:N, get fx(){ return fx; }, setFx};
 })();

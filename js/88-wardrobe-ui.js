@@ -536,11 +536,6 @@ window.addEventListener('keydown', e => {
   row.addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (b){ ac(); wardOpen(b.dataset.w); } });
   $('#shop').insertBefore(row, $('#shopList'));
 }
-{
-  const go = $('#gxpShop'); if (go){ const b = document.createElement('button'); b.className = 'btn'; b.id = 'gxpWard'; b.textContent = '衣橱';
-    b.addEventListener('click', () => { ac(); wardOpen('naiwa'); }); go.parentNode.insertBefore(b, go); }
-}
-
 window.XWard = {
   open:wardOpen, close:wardClose, get on(){ return ward.on; },
   /* what other players should see: the saved look, plus the paint job while driving your own car */

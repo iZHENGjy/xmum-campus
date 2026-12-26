@@ -517,10 +517,7 @@ function tnFxUpdate(dt){
   b.addEventListener('click', () => { ac(); tnOpen(); });
   if (row) row.appendChild(b); else { const r = document.createElement('div'); r.className = 'wd-entry'; r.appendChild(b); $('#shop').insertBefore(r, $('#shopList')); }
 }
-{
-  const go = $('#gxpShop'); if (go){ const b = document.createElement('button'); b.className = 'btn'; b.id = 'gxpTune'; b.textContent = '改装';
-    b.addEventListener('click', () => { ac(); tnOpen(); }); go.parentNode.insertBefore(b, go); }
-}
+$('#gxpTune').addEventListener('click', () => { ac(); tnOpen(); });   /* in the pause menu */
 
 window.XTune = {open:tnOpen, close:tnClose, get on(){ return tn.on; }};
 

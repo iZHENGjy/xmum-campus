@@ -28,7 +28,7 @@
   const tryCar = () => {
     if (g(() => nearestCar(), null) === myCar){ g(() => enterCar(myCar)); g(() => updateActs()); return; }
     const d = Math.round(g(() => Math.hypot(myCar.x - nw.x, myCar.z - nw.z), 0));
-    g(() => toast('先走到车旁边', `你的 Myvi 在 ${d} 米外，跟着指南针走过去`, 1800));
+    g(() => toast('先走到车旁边', `你的 Myvi 在 ${d} 米外，跟着箭头走过去`, 1800));
   };
   { const base = doF; doF = function(){ if (carOn()){ tryCar(); return; } return base.apply(this, arguments); }; }   /* the F key */
   document.addEventListener('pointerdown', e => {   /* the touch button (js/90-main.js bound it to the old doF) */

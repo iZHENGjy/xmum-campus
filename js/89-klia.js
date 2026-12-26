@@ -358,8 +358,7 @@
       else { errEnd(true); return; }
     }
     if (e.left <= 0){ errEnd(false); return; }
-    const t = `送机 · ${e.k.item} → ${(e.got ? e.to : e.from).name} · ${Math.max(0, e.left).toFixed(1)} 秒`;
-    if (missionEl.textContent !== t) missionEl.textContent = t;
+    missionEl.textContent = e.got ? `把${e.k.item}送到${e.to.name}` : `去${e.from.name}取${e.k.item}`; missionEl.sub = `${Math.max(0, e.left).toFixed(1)} 秒`;
     missionEl.classList.toggle('urgent', e.left < 8);
   }
 
@@ -391,7 +390,6 @@
       if (d < 3.4 && k !== 'erl') near = k;
     }
     KL.marks.info.visible = !KL.err;
-    if (!KL.err && missionEl.textContent !== 'KLIA T1 · 出发大厅') missionEl.textContent = 'KLIA T1 · 出发大厅';
   }
   function prompt(){
     if (near === 'info') return KL.err ? '' : (TOUCH ? '点「上车」接一单跑腿：送机赶时间' : '按 F 接一单跑腿：送机赶时间');

@@ -331,9 +331,7 @@ body:not(.ph-hide) #phShow{display:none}
   }
 
   /* ---------- the pause panel gets a 拍照 button ---------- */
-  { const row = document.querySelector('#gxpause .hrow');
-    if (row){ const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.id = 'gxpPhoto'; b.textContent = TOUCH ? '拍照' : '拍照 (O)';
-      b.addEventListener('click', () => { ac(); open(); }); row.appendChild(b); } }
+  { const b = document.getElementById('gxpPhoto'); if (b) b.addEventListener('click', () => { ac(); open(); }); }
   /* leaving 奶娃 mode closes it */
   { const l0 = gx.leave; gx.leave = function(){ close(); return l0.apply(this, arguments); }; }
 

@@ -716,8 +716,7 @@ function rcHud(){
     (T.closed ? `<div class="rc-row"><span>最快圈</span><b>${rcFmt(me.best)}</b></div>` : '') + gap +
     `<div class="rc-row"><span>检查点</span><b>${T.closed ? Math.min(T.ncp, me.next - (lap - 1) * T.ncp) : me.next}/${T.closed ? T.ncp : T.cps.length}</b></div>` + (warn ? `<div class="rc-warn">${warn}</div>` : '');
   if (html !== rcHudCache){ rcHudCache = html; rcHudEl.innerHTML = html; }
-  const t = `${T.name} · ${rcFmt(RC.st === 'count' ? 0 : RC.t)}` + (RC.mode !== 'ghost' ? ` · 第 ${place}/${n} 名` : '');
-  if (missionEl.textContent !== t) missionEl.textContent = t;
+  missionEl.textContent = `跟着箭头跑完${T.name}`;   /* time, place and lap are in the race's own card (#rcHud) */
 }
 
 const rcCard = document.createElement('div'); rcCard.id = 'rcCard'; rcCard.className = 'panel'; rcCard.hidden = true;

@@ -896,7 +896,7 @@ body.wd-open #socStat,body.wd-open #socMenu,body.wd-open #socCard,body.wd-open #
     if (!S.on || TOUCH) return '';          // phones: the hint button, the 互动 button and the status bar say it; the prompt line would cover the buttons
     const D = S.duel;
     if (D && D.phase === 'run' && D.g === 'tag'){ if (pnow() < D.frozen) return '被抓了，等一下…'; return D.it === XNet.uid ? `你是鬼！碰到 ${D.oppName} 就换他当鬼（你跑得快一点）` : `别被 ${D.oppName} 碰到！`; }
-    if (D && D.phase === 'run' && D.g === 'race') return `开到 ${D.target.name} 的金色光圈 · 指南针指着`;
+    if (D && D.phase === 'run' && D.g === 'race') return `开到 ${D.target.name} 的金色光圈 · 跟着箭头`;
     if (D && D.phase === 'run' && D.g === 'stunt') return '漂移、飞跃、撞树都算分，连起来翻倍';
     if (S.ride) return TOUCH ? `坐在 ${S.ride.name} 的车上 · 点「下车」下车` : `坐在 ${S.ride.name} 的车上 · F 下车 · Z 表情 · V 喊话`;
     if (!menuEl.hidden) return TOUCH ? '点一项 · 点「关」收起' : '按数字选一项 · X 关';

@@ -903,12 +903,14 @@
     $r('rdPow').textContent = R.on ? '⏻ 关电台' : '⏻ 开电台';
   }
   const vz = $r('rdViz').getContext('2d'), vbins = new Uint8Array(32);
-  let secShown = '', hearShown = '', topY = -1, wasFlat = false;
+  let secShown = '', hearShown = '', topY = -1, wasFlat = false, restT = 0, carWas = false;
   const LANDSCAPE = matchMedia('(max-height:520px) and (min-width:561px)');
   function hudTick(car){
     const show = car && !g(() => document.body.classList.contains('titled'), false);
     actBtn.hidden = !car; document.body.classList.toggle('rd-car', car);
     if (!car && !panel.hidden) panelOpen(false);
+    /* the strip shows for a few seconds after getting in or changing something, then gets out of the way; 「暂停」→「电台」 opens the panel */
+    if (car && !carWas || !panel.hidden || flashT > 0) restT = 5; carWas = car; restT -= .1; hudEl.classList.toggle('rd-rest', restT <= 0);
     if (flashT > 0){ flashT -= .1; if (flashT <= 0) hudEl.classList.remove('rd-flash'); }
     if (SM.showT > 0){ SM.showT -= .1; if (SM.showT <= 0) hud(); }
     /* who you are hearing (in the car or on foot) */
@@ -916,13 +918,13 @@
     if (h !== hearShown){ hearShown = h; const el = $r('rdHear'); el.textContent = h; el.hidden = !h; }
     hudEl.classList.toggle('rd-hearonly', !show && !!h);
     const vis = show || !!h; if (hudEl.hidden === vis) hudEl.hidden = !vis;
-    /* phones: just under the top card (its height changes with what it shows), the panel under the strip;
+    /* phones: just under the goal bar (its height changes with what it shows), the panel under the strip;
        computers: the panel right above the strip (the strip moves up when the 🔊 line shows under it) */
     /* phones held sideways (css/style.css「手机横屏 2.0」): the strip sits at the bottom next to the stick, so the panel opens above it like on a computer */
     const flat = TOUCH && LANDSCAPE.matches;
     if (flat !== wasFlat){ wasFlat = flat; topY = -1; hudEl.style.top = panel.style.top = panel.style.bottom = panel.style.maxHeight = ''; }
     if (vis && TOUCH && !flat){
-      const tb = document.querySelector('.topbar'), y = Math.round(tb ? tb.getBoundingClientRect().bottom + 8 : 120);
+      const y = window.XHud ? XHud.bottom() + 8 : 120;
       if (y !== topY){ topY = y; hudEl.style.top = y + 'px'; panel.style.top = (y + 52) + 'px'; panel.style.maxHeight = `calc(100% - ${y + 64}px)`; }
     } else if (show && !panel.hidden){
       const y = Math.round(innerHeight - $r('rdStrip').getBoundingClientRect().top + 8);

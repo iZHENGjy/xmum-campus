@@ -30,13 +30,11 @@
     const W = innerWidth, H = innerHeight, st = wrap.style;
     if (!FLAT.matches){
       wrap.classList.remove('left');
-      /* upright: over the stats card, right under the menu and mode switch; the road below stays clear */
-      const ctrls = $('.ctrls'), card = ['#gstat', '#hstat'].map($).find(vis), open = B.classList.contains('wd-open') || B.classList.contains('titled');
-      if (!open && vis(ctrls)){
-        st.top = Math.round(ctrls.getBoundingClientRect().bottom + 6) + 'px';
-        if (card){ const r = card.getBoundingClientRect(); st.left = Math.round(r.left) + 'px'; st.width = Math.round(r.width) + 'px'; }
-        else { st.left = '12px'; st.width = (W - 24) + 'px'; }
-      } else { st.top = ''; st.left = '12px'; st.width = (W - 24) + 'px'; }
+      /* upright: right under the goal bar and the minimap */
+      const open = B.classList.contains('wd-open') || B.classList.contains('titled');
+      let y = open || !window.XHud ? 0 : XHud.bottom();
+      for (const q of ['#dmClock', '.dm-tip', '#qphone', '#qcard']){ const e = $(q); if (y && vis(e)) y = Math.max(y, Math.round(e.getBoundingClientRect().bottom)); }   /* a dorm run has its clock there */
+      st.top = y ? y + 8 + 'px' : ''; st.left = '12px'; st.width = (W - 24) + 'px';
       return;
     }
     /* sideways: a column top-left under the top strip, above the task line and compass by the stick; the middle stays clear.
@@ -50,7 +48,7 @@
     if (left){ st.left = st.width = ''; const r = wrap.getBoundingClientRect(); x0 = r.left; x1 = r.right; }
     else { const w = Math.min(340, Math.round((R - L) * (side ? .9 : .46))); x0 = Math.round((L + R - w) / 2); x1 = x0 + w; st.left = x0 + 'px'; st.width = w + 'px'; }
     let top = 0;
-    for (const q of ['#gstat', '#hstat', '.ctrls', '.crow-sub', '#todBtn', '.topbar .brand', '#arcBar', '#mgHud', '#beHud', '#kmBar', '#dmClock', '#socStat']){
+    for (const q of ['#gstat .h-row', '#compass', '#hstat', '.ctrls', '.crow-sub', '.topbar .brand', '#arcBar', '#mgHud', '#beHud', '#kmBar', '#dmClock', '#socStat', '#qphone']){
       const e = $(q); if (!vis(e)) continue;
       const r = e.getBoundingClientRect(); if (r.right > x0 && r.left < x1 && r.top < H * .4) top = Math.max(top, r.bottom);
     }
@@ -59,6 +57,7 @@
 
   /* ---------- the stack ---------- */
   const MAX = 2, list = [];
+  setInterval(() => { if (list.length) place(); }, 300);   /* a phone message may come in while a notice is up */
   let quiet = false;   /* our own changes to #toast's class are not "clear everything" */
   function drop(n, now){
     const i = list.indexOf(n); if (i < 0) return; list.splice(i, 1); clearTimeout(n.timer);
