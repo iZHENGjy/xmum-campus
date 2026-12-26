@@ -103,7 +103,7 @@
     {id:'hello', row:true, ic:'🎮', q:'知道这游戏玩什么', t:'知道这游戏玩什么', body:() => `
       ${li(['你是<b>奶娃</b>，在照平面图搭出来的雪邦校园里走路、开车、到处找事做。',
         '做事攒 <b>RM</b> 和<b>改装道具</b> → 买车、改装、买房 → <b>总资产</b>越滚越大，冲排行榜。',
-        '不知道干嘛？跟着屏幕上的<b>主线</b>走，或者去小地图上的<b>橙色点</b>接一单外卖。'])}`},
+        '不知道干嘛？看屏幕上方的<b>目标条</b>，跟着箭头走。点它可以换一个目标。'])}`},
     {id:'earn', row:true, ic:'💰', q:'赚钱', t:'赚钱', body:() => `
       <dl class="gd-dl">
         <dt>送外卖</dt><dd>食堂门口的<b>橙色光圈</b>接单${K('（F 或 1 2 3）', '')}，限时送到绿点；每天一家「加急」，第一单双倍。</dd>
@@ -122,7 +122,7 @@
         `或者跑远（离巡逻车 150 米，钻树林 70 米）等星掉光；躲进教学楼、宿舍；用水枪${K('（E）', '')}淋巡逻车让它停下。`,
         '被抓到：罚现金的 30%，接着玩。'])}`},
     {id:'tune', row:true, ic:'🔧', q:'把车改快', t:'把车改快', body:() => `
-      ${li([`在 <b>XMUM 车行</b>（${K('按 G，或', '点')}右上角「车行」）买一辆车，点「改装车间」。`,
+      ${li([`在 <b>XMUM 车行</b>（${K('按 G，或点', '点')}「暂停」里的「车行」）买一辆车，点「改装车间」。`,
         '点零件先看效果，付钱<b>马上装好</b>，随时能换回来。',
         '玩出来的<b>改装道具</b>买的时候自动抵钱，有<b>配方</b>的改装再打八折。没有也能买。'])}`},
     {id:'parts', row:true, ic:'🧩', q:'找改装零件和配方', t:'找改装零件和配方', body:partsHTML},
@@ -131,10 +131,10 @@
         `进门${K('按 F', '点「装修」')}选风格、一件件买家具；沙发、床、灶台旁边能坐、躺、做饭。都算进总资产，第一套自动设成出生点。`])}`},
     {id:'map', row:true, ic:'🗺️', q:'找地方', t:'找地方', body:() => `
       ${li([`${K('按 <kbd>M</kbd>', '点右上角的小地图')}打开大地图：拖动、缩放，「回到我」重新跟着你。`,
-        '<b>金色圆环</b>是指南针正指的地方，⭐ 是主线；左上角「图例 · 筛选」按类别开关。小地图上的颜色：'])}
+        '<b>金色圆环</b>是箭头正指的地方，⭐ 是主线；左上角「图例 · 筛选」按类别开关。小地图上的颜色：'])}
       <div class="gd-legend">${LEGEND.map(([c, t, sq]) => `<span><i class="${sq ? 'sq' : ''}" style="--c:${c}"></i>${t}</span>`).join('')}</div>`},
     {id:'radio', row:true, ic:'📻', q:'换电台', t:'换电台', body:() => `
-      ${li(['上车自动开电台。点<b>电台小条</b>打开面板：选台、下一首、收藏到这辆车、关电台。',
+      ${li(['上车自动开电台。坐在车里点<b>「暂停」→「电台」</b>：选台、下一首、收藏到这辆车、关电台。',
         '<b>外放</b>每分钟 RM 0.5，40 米内的玩家都听得到；自己听免费。'])}`},
     {id:'save', row:true, ic:'☁️', q:'换手机也不丢进度', t:'换手机也不丢进度', body:() => `
       ${li(['进度存在这台设备的浏览器里，换手机、清缓存就没了。',
@@ -142,12 +142,12 @@
     {id:'keys', row:true, ic:'⌨️', q:'看按键', t:'看按键', body:() => TOUCH ? `
       <dl class="gd-dl">
         <dt>左下摇杆</dt><dd>走路、开车、移动黑洞，推到底是跑</dd>
-        <dt>右下按钮</dt><dd>上车 / 下车、跳 / 漂移、大笑 / 喇叭、撩头（潜入和宿舍里是蹲下）、水枪（按住拖动瞄准）、电台</dd>
+        <dt>右下按钮</dt><dd>上车 / 下车、跳 / 漂移、大笑 / 喇叭。「更多」里是水枪（按住拖动瞄准）和撩头，用得上的时候会自己出来</dd>
         <dt>拖动屏幕</dt><dd>转视角</dd>
         <dt>点小地图</dt><dd>大地图</dd>
-        <dt>暂停</dt><dd>右上角「暂停」：这局战绩、成就，还有这本「游戏指南」</dd>
-        <dt>车行 · 衣橱</dt><dd>右上角的按钮</dd>
-        <dt>左手模式</dt><dd>「暂停」或标题页的「操作」：摇杆和按钮左右对调，按钮大小、透明度、转视角快慢也在这里调</dd>
+        <dt>点目标条</dt><dd>换目标、翻日记、开关接单</dd>
+        <dt>暂停</dt><dd>车行、改装、衣橱、好友、拍照、时间天气、电台、战绩、换玩法都在里面</dd>
+        <dt>左手模式</dt><dd>「暂停」里的「手机操作」：摇杆和按钮左右对调，按钮大小、透明度、转视角快慢也在这里调</dd>
       </dl>` : `
       <dl class="gd-dl">
         <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>走路 / 开车，<kbd>Shift</kbd> 跑</dd>
@@ -158,9 +158,9 @@
         <dt><kbd>G</kbd> <kbd>C</kbd></dt><dd>XMUM 车行、奶娃衣橱</dd>
         <dt><kbd>M</kbd></dt><dd>大地图</dd>
         <dt><kbd>P</kbd></dt><dd>这本游戏指南</dd>
-        <dt><kbd>Esc</kbd></dt><dd>暂停 · 看战绩和成就；关掉打开的面板</dd>
+        <dt><kbd>Esc</kbd></dt><dd>暂停菜单：车行、衣橱、时间天气、战绩、换玩法都在里面；也用来关掉打开的面板</dd>
         <dt><kbd>J</kbd></dt><dd>开 / 关接单卡片</dd>
-        <dt>电台</dt><dd>点左下角的电台小条</dd>
+        <dt>电台</dt><dd>坐在车里点「暂停」→「电台」</dd>
       </dl>`}
   ];
   /* the pages shown: a page can have hide() (the sticky notes while there are no side jobs, js/89-quest-ui.js); worked out again at each build */
@@ -196,7 +196,7 @@
     const p = g(() => driving || nw, null);
     if (p && Math.hypot(at[0] - p.x, at[1] - p.z) < 20){ way = null; closeGuide(); g(() => toast('就在你旁边', label.replace('📍 ', '') + ' 就在这儿', 2200)); return; }
     way = {x:at[0], z:at[1], label, until:Date.now() + 240000};
-    closeGuide(); g(() => toast('指南针指过去了', label, 2200));
+    closeGuide(); g(() => toast('箭头指过去了', label, 2200));
   }
   const here = () => g(() => driving || nw, {x:0, z:0});
   const nearPick = () => { const p = here(), c1 = g(() => XQuest.ch1Deliv(), false); let best = null, bd = 1e9;
@@ -204,7 +204,7 @@
     return best ? [best.x, best.z] : null; };
   const BROW = {
     hello:{g:'刚来', b:'开车、送外卖、比赛、潜入，挣钱买车买房，冲总资产榜。', a:['📖 看主线', () => XGuide.show('diary')]},
-    map:{g:'刚来', b:`${K('按 M', '点右上角小地图')}打开大地图，⭐ 是主线，金圈是指南针指的地方。`, a:['🗺️ 打开大地图', () => { closeGuide(); openMap(); }]},
+    map:{g:'刚来', b:`${K('按 M', '点右上角小地图')}打开大地图，⭐ 是主线，金圈是箭头指的地方。`, a:['🗺️ 打开大地图', () => { closeGuide(); openMap(); }]},
     keys:{g:'刚来', b:K('WASD 走 / 开，空格跳 / 漂移，F 上车下车。', '左下摇杆走 / 开，右下按钮上车、跳、漂移。')},
     earn:{g:'赚钱', b:'最快的是送外卖：食堂门口的橙色光圈接单。', a:['📍 带我去最近的取餐点', () => goTo(nearPick(), '📍 最近的取餐点')]},
     jumps:{g:'赚钱', b:'全图藏着 20 个跳台，开车经过才升起来，快速正对着冲。'},
@@ -214,7 +214,7 @@
     house:{g:'车和房', b:'南门外排屋挂「出售」的四户，RM 7,400 起。', a:['📍 带我去看房', () => goTo(g(() => { const h = XHouse.houses.find(x => x.id === 'h8') || XHouse.houses[0]; return [h.door.x, h.door.z]; }, [117.2, 415.1]), '📍 出售的排屋')]},
     cops:{g:'遇到事', b:'开自己的车冲进喷漆车间，警戒清零。没车就跑远、躲进楼里。', a:['📍 带我去喷漆车间', () => goTo(g(() => [XSPRAY.door.x, XSPRAY.door.z], [115, 316]), '📍 喷漆车间')]},
     save:{g:'遇到事', b:'标题页点「用 Google 登录」。微信里先「在浏览器打开」。'},
-    radio:{g:'遇到事', b:'上车后点电台小条：选台、切歌、关掉。'}
+    radio:{g:'遇到事', b:'坐在车里点「暂停」→「电台」：选台、切歌、关掉。'}
   };
   const GROUPS = ['刚来', '赚钱', '车和房', '遇到事', '其他'];
   function wantBody(){
@@ -460,11 +460,7 @@
   }, true);
 
   /* ---------- the other ways in: the pause panel and the title page ---------- */
-  /* in the pause panel's header (its button row is already full on phones) */
-  { const head = document.querySelector('#gxpause .shop-h');
-    if (head){ const b = document.createElement('button'); b.type = 'button'; b.className = 'gd-pill'; b.id = 'gxpGuide';
-      b.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4.2C6.6 3 4.6 2.6 2 2.8v9.6c2.6-.2 4.6.2 6 1.4 1.4-1.2 3.4-1.6 6-1.4V2.8c-2.6-.2-4.6.2-6 1.4zM8 4.2v9.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>游戏指南';
-      b.addEventListener('click', () => openGuide()); head.appendChild(b); } }
+  { const b = document.getElementById('gxpGuide'); if (b) b.addEventListener('click', () => openGuide()); }
   { const t = document.getElementById('tHow');
     if (t){ const b = document.createElement('button'); b.type = 'button'; b.className = 't-btn'; b.id = 'tGuide';
       b.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4.2C6.6 3 4.6 2.6 2 2.8v9.6c2.6-.2 4.6.2 6 1.4 1.4-1.2 3.4-1.6 6-1.4V2.8c-2.6-.2-4.6.2-6 1.4zM8 4.2v9.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>指南';
@@ -484,7 +480,7 @@
         if (t && t.classList.contains('show') && n < 10){ setTimeout(tryTip, 1500, n + 1); return; }
         try { localStorage.setItem(TIP_KEY, '1'); } catch(e){}
         if (window.XQuest) return;   /* the story's own hints teach P (js/89-quest-ui.js) */
-        g(() => toast(TOUCH ? '不知道怎么玩？看游戏指南' : '按 P 看游戏指南', TOUCH ? '「暂停」和「菜单」里都有 · 点小地图看大地图' :'怎么赚钱、甩掉保安、改装车都写在里面 · M 打开大地图', 4200));
+        g(() => toast(TOUCH ? '不知道怎么玩？看游戏指南' : '按 P 看游戏指南', TOUCH ? '「暂停」里就有 · 点小地图看大地图' :'怎么赚钱、甩掉保安、改装车都写在里面 · M 打开大地图', 4200));
       };
       setTimeout(tryTip, 2500, 0);
     });

@@ -125,7 +125,7 @@ function gxUpdateTaxi(dt, px, pz, sp){
   gxPaxFig.visible = gxPaxMark.visible = false; gxPaxLbl.dead = true;
   T.t -= dt; gxDestMark.visible = true;
   const d = Math.hypot(px - T.to.x, pz - T.to.z);
-  missionEl.textContent = `${Math.max(0, Math.ceil(T.t))} 秒 · 送${T.type.name.replace('的同学', '同学')}去 ${T.to.name} · ${'★'.repeat(Math.round(T.rating))}`;
+  missionEl.textContent = `送${T.type.name.replace('的同学', '同学')}去 ${T.to.name}`; missionEl.sub = `${Math.max(0, Math.ceil(T.t))} 秒 · ${'★'.repeat(Math.round(T.rating))}`;
   missionEl.classList.toggle('urgent', T.t < 10);
   if (driving && driving.slip > 5 && sp > 10){
     T.driftT += dt;
@@ -221,9 +221,9 @@ function gxUpdateAct(dt, px, pz, sp){
     const left = a.limit - gxA.t;
     if (a.clock){
       const s = 7 * 3600 + 59 * 60 + Math.floor(gxA.t), p2 = v => String(v).padStart(2, '0');
-      missionEl.textContent = `${p2(Math.floor(s / 3600))}:${p2(Math.floor(s % 3600 / 60))}:${p2(s % 60)} · ${a.name} · 还有 ${Math.round(d)} 米`;
+      missionEl.textContent = '八点前冲到教室'; missionEl.sub = `${p2(Math.floor(s / 3600))}:${p2(Math.floor(s % 3600 / 60))}:${p2(s % 60)}`;
     }
-    else missionEl.textContent = `${gxFmt(gxA.t)} · ${gxA.cp + 1}/${a.cps.length} ${a.name} · 金牌线 ${gxFmt(a.medal[0])}`;
+    else { missionEl.textContent = `跟着箭头跑完${a.name}`; missionEl.sub = `${gxFmt(gxA.t)} · ${gxA.cp + 1}/${a.cps.length} · 金牌线 ${gxFmt(a.medal[0])}`; }
     missionEl.classList.toggle('urgent', left < 10);
     if (left <= 0) gxFail(a.clock ? '早八迟到了' : a.name + ' · 超时', a.clock ? '08:00 了还没进教室，点名没赶上' : '回到起点光圈可以再来');
     return;
@@ -234,9 +234,9 @@ function gxUpdateAct(dt, px, pz, sp){
     if (inZone){ if (driving && !driving.air && driving.slip > 4 && sp > 8) gxA.score += driving.slip * dt * 10; }
     else gxPromptMsg = '回到田径场里漂移才算分';
     const nx = gxA.score >= a.medal[0] ? '金牌到手' : `下一档 ${a.medal.slice().reverse().find(m => m > gxA.score).toLocaleString()}`;
-    missionEl.textContent = `${Math.ceil(left)} 秒 · 漂移 ${Math.round(gxA.score).toLocaleString()} 分 · ${nx}`;
+    missionEl.textContent = '在田径场里漂移攒分'; missionEl.sub = `${Math.ceil(left)} 秒 · ${Math.round(gxA.score).toLocaleString()} 分 · ${nx}`;
   } else if (a.type === 'jump'){
-    missionEl.textContent = `${Math.ceil(left)} 秒 · 最远 ${Math.round(gxA.score)} 米 · 金牌 ${a.medal[0]} 米`;
+    missionEl.textContent = '冲上黄色跳台，飞得越远越好'; missionEl.sub = `${Math.ceil(left)} 秒 · 最远 ${Math.round(gxA.score)} 米 · 金牌 ${a.medal[0]} 米`;
   }
   missionEl.classList.toggle('urgent', left < 8);
   if (left <= 0 && !(a.type === 'jump' && driving && driving.air)) gxFinish(gxA.score);
@@ -307,10 +307,8 @@ if (gxPauseEl){
   $('#gxpGo').addEventListener('click', () => gxSetPause(false));
   $('#gxpx').addEventListener('click', () => gxSetPause(false));
   $('#gxpQuit').addEventListener('click', () => { gxAbandon(); gxSetPause(false); });
-  $('#gxpShop').addEventListener('click', () => { gxSetPause(false); openShop(); });
 }
 { const pb = $('#gxPauseBtn'); if (pb) pb.addEventListener('click', () => { ac(); gxSetPause(!gx.paused); }); }
-{ const gb = $('#garageBtn'); if (gb && gb.textContent === 'XMUM 车行') gb.innerHTML = '<span class="gx-long">XMUM </span>车行'; }
 
 /* ---------- wire into the game loop ---------- */
 Object.assign(gx, {

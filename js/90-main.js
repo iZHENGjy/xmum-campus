@@ -31,6 +31,7 @@ function setMode(m){
   mini.hidden = m === 'orbit'; joyEl.hidden = !(m !== 'orbit' && TOUCH);
   acts.hidden = gstat.hidden = compass.hidden = m !== 'naiwa'; promptEl.hidden = !(m === 'naiwa' || m === 'hole'); hstat.hidden = m !== 'hole';
   NW.root.visible = m !== 'hole';
+  if (m === 'naiwa') keyTip.off = true;
   if (m === 'hole') startHole();
   setHelp(); updateActs(); canvas.focus({preventScroll:true});
 }
@@ -340,6 +341,7 @@ function rigPlace(tx, ty, tz, gy, yaw, el, r, min, dt){
   const l = Math.max(0, need + 1 - y); R.lift = snap ? l : R.lift + (l - R.lift) * (1 - Math.exp(-dt / (l > R.lift ? .06 : .3))); if (R.lift < 1e-4) R.lift = 0;
   camera.position.set(x, Math.max(y + R.lift, g + .45), z); R.last.copy(camera.position);
 }
+const keyTip = {car:null, t:0, off:true};
 function updateNaiwaMode(dt, T){
   const c = driving;
   if (c){
@@ -390,9 +392,12 @@ function updateNaiwaMode(dt, T){
   fitShadow(Math.round(px / 20) * 20, Math.round(pz / 20) * 20, 150);
   /* prompts */
   let msg = '';
-  if (driving) msg = TOUCH ? '' : 'W/S 油门刹车 · A/D 转向 · 按住空格漂移 · H 喇叭 · F 下车 · M 地图';
+  /* the general key line: only the first seconds after getting in, getting out or coming into the mode; what you can do right here always shows */
+  if (keyTip.car !== driving || keyTip.off){ keyTip.car = driving; keyTip.off = false; keyTip.t = 0; }
+  const tips = !TOUCH && (keyTip.t += dt) < 9;
+  if (driving) msg = !tips ? '' : 'W/S 油门刹车 · A/D 转向 · 按住空格漂移 · H 喇叭 · F 下车 · M 地图';
   else if (nw.state === 'fly') msg = '啊啊啊啊——';
-  else { const nc = nearestCar(); msg = nc ? (TOUCH ? '点「上车」开走这辆' : '按 F 上车') + ' · ' + nc.T.name : (TOUCH ? '' : 'WASD 走 · Shift 跑 · 空格跳 · E 水枪 · R 大笑 · F 上车 · M 地图 · P 指南'); }
+  else { const nc = nearestCar(); msg = nc ? (TOUCH ? '点「上车」开走这辆' : '按 F 上车') + ' · ' + nc.T.name : (!tips ? '' : 'WASD 走 · Shift 跑 · 空格跳 · E 水枪 · R 大笑 · F 上车 · M 地图 · P 指南'); }
   if (driving && driving.wrecked) msg = TOUCH ? '这辆车报废了，点「下车」换一辆' : '这辆车报废了，按 F 下车换一辆';
   gx.update(dt, px, pz); msg = gx.prompt() || msg;
   if (promptEl.textContent !== msg) promptEl.textContent = msg;

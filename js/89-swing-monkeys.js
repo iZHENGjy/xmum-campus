@@ -630,7 +630,7 @@ function mkUpdate(dt, px, pz){
     const b = MK.war; b.t += dt; b.spawnCd -= dt;
     if (b.spawned < b.need && b.spawnCd <= 0 && MK.pool.filter(m => m.on).length < b.cap){ mkWarSpawn(px, pz); b.spawnCd = .7; }
     const left = b.limit - b.t;
-    missionEl.textContent = `赶猴 ${b.done}/${b.need} · ${Math.max(0, Math.ceil(left))} 秒 · 外卖 ${b.got}/3 · 猴子大战`;      /* counts first: the phone HUD cuts long lines */
+    missionEl.textContent = '用水枪或大笑赶跑猴子'; missionEl.sub = `${Math.max(0, Math.ceil(left))} 秒 · 赶猴 ${b.done}/${b.need} · 外卖 ${b.got}/3`;
     missionEl.classList.toggle('urgent', left < 12);
     if (b.done >= b.need) mkWarEnd(true);
     else if (left <= 0 && !b.ot && b.done >= b.need - 3){ b.ot = true; b.limit += 10; sfx.ding(); gxCallout('加时 10 秒！', `只差 ${b.need - b.done} 只`, '#ffc93c'); }      /* so close: one last push */
@@ -699,7 +699,7 @@ function smReset(){ swOff(); SW.fly = null; if (SW.lbl || actSp.querySelector('b
         sfx.fail(); toast('外卖凉了', '还在猴子手里就超时了，这单黄了。回食堂再接一单', 2800);
         return;
       }
-      missionEl.textContent = `外卖在猴子手里 · 淋它或者笑它 · ${Math.max(0, Math.ceil(L.m.fleeT))} 秒后它就上树了`;
+      missionEl.textContent = '外卖在猴子手里，淋它或者笑它'; missionEl.sub = `${Math.max(0, Math.ceil(L.m.fleeT))} 秒后它就上树了`;
       return;
     }
     base(dt, px, pz);
