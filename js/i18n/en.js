@@ -241,7 +241,7 @@ XI18N.add({
 '五星通缉':'Five-Star Wanted', '保安警戒拉满五颗星':'Max out the guard alert at five stars',
 '溜了溜了':'Clean Getaway', '四星以上甩掉保安':'Lose the guards at four stars or more',
 '飞进湖里':'Splashdown', '开着车飞进湖里':'Fly a car into the lake',
-'人车分离':'Ejected', '车祸把奶娃甩飞出去':'Get thrown out of the car in a crash',
+'人车分离':'Ejected', '撞开围栏':'Through the fence', '车祸把奶娃甩飞出去':'Get thrown out of the car in a crash',
 '空中飞人':'Frequent Flyer', '一次飞跃超过 2 秒':'Stay airborne for over 2 seconds',
 '连击大师':'Combo Master', '一次连击超过 5,000 分':'Score a combo over 5,000',
 '早八不迟到':'On Time for 8 AM', '跑完早八冲刺':'Finish the 8 AM sprint',
