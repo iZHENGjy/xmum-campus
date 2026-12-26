@@ -222,7 +222,7 @@ function npcLimb(px, py, splay, swing){
   return _nl.multiply(_nr.makeRotationX(swing));
 }
 function updateNPCs(dt, T){
-  updateProps(dt, T); updateWeather(dt, T);
+  updateWeather(dt, T);
   const car = driving, csp = car ? Math.hypot(car.vx, car.vz) : 0, rain = wx.rain;
   for (const g of npcGroups){ g.next -= dt; if (g.next <= 0){ g.talk = (g.talk + 1) % 4; g.next = 1.5 + ((g.x * 13 + T * 7) % 3); } }
   let sk = 0, hk = 0, uk = 0, dk = 0;

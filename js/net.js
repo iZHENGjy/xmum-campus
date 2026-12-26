@@ -778,7 +778,7 @@
     g(() => nwDress(N, only(k => k !== 'outfit'), {shadow:false})); N.root.updateMatrixWorld(true);
     const acc = [];
     for (const [, o] of N.worn || []) o.traverse(x => {
-      if (!x.isMesh || !x.visible || !x.geometry || !x.geometry.attributes.position) return;
+      if (!x.isMesh || !x.visible || !x.geometry || !x.geometry.attributes.position || x.userData.fine) return;   // fine：绳子、背带、镜腿这类细长件，换成小块会变成一大坨
       if (!x.geometry.boundingBox) x.geometry.computeBoundingBox();
       const b = x.geometry.boundingBox, sz = b.getSize(new THREE.Vector3()), k = x.matrixWorld.getMaxScaleOnAxis();
       if (Math.max(sz.x, sz.y, sz.z) * k < .05) return;

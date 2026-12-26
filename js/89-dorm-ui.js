@@ -198,43 +198,37 @@ function dmUiHide(all){ dmVigEl.hidden = true; dmClockEl.hidden = true; dmUiPadC
 /* ---------- 衣橱独家配件: bought with 周边券 from the dorm, not with RM ---------- */
 const DM_WEAR = [
   {id:'dm_lanyard', slot:'neck', name:'门禁卡挂绳', desc:'刷卡进宿舍的那张卡', price:0, tier:'r', dorm:2, sw:'#3b82f6', build(k){
-    const blue = wdMat('#3b82f6', {roughness:.6}); k.put(k.N.body, wdCord(blue, .013, 1.3, 1.5, .05));
-    k.put(k.N.body, new THREE.Mesh(wdWrap({y0:1.2, y1:1.3, off:.05, th0:-.035, th1:.035, rows:4, cols:1}), blue));
-    const c = wdAt(0, 1.13, .06); k.put(k.N.body, wdMesh(new THREE.BoxGeometry(.13, .17, .012), wdMat('#f6f6f2', {roughness:.4}), c.x, c.y, c.z, -.12));
-    k.put(k.N.body, wdMesh(new THREE.BoxGeometry(.13, .045, .014), wdMat('#b5442a', {roughness:.5}), c.x, c.y + .05, c.z + .002, -.12));
+    const blue = wdMat('#3b82f6', {roughness:.6}); k.put(k.N.body, wdCord(k, blue, .013, 1.31)); const o = y => k.lift(y, 0);
+    k.put(k.N.body, new THREE.Mesh(wdStrap([[0, 1.31], [0, 1.27], [0, 1.22]], .03, y => o(y) + .014), blue)).userData.fine = true;
+    wdPin(k, 0, 1.13, o(1.13) + .014).add(wdMesh(new THREE.BoxGeometry(.13, .17, .012), wdMat('#f6f6f2', {roughness:.4})), wdMesh(new THREE.BoxGeometry(.13, .045, .014), wdMat('#b5442a', {roughness:.5}), 0, .05, .002));
   }},
   {id:'dm_torch', slot:'hand', name:'查寝手电筒', desc:'宿管阿姨同款，照到谁谁站住', price:0, tier:'r', dorm:3, sw:'#2b2b2e', build(k){
-    const g = new THREE.Group(), m = wdMat('#2b2b2e', {roughness:.4}); g.position.set(0, -.04, .06); g.rotation.x = .9;
+    const g = wdHeld(k, .008, .022, .03), m = wdMat('#2b2b2e', {roughness:.4});
     g.add(new THREE.Mesh(new THREE.CylinderGeometry(.034, .034, .2, 12), m), wdMesh(new THREE.CylinderGeometry(.06, .036, .08, 14), m, 0, .14, 0),
       wdMesh(new THREE.CylinderGeometry(.052, .052, .01, 14), M('#fff3b0', {emissive:'#ffe27a', emissiveIntensity:1.4, roughness:.3}), 0, .182, 0));
-    k.put(k.N.slots.handR, g);
   }},
   {id:'dm_rollers', slot:'head', name:'卷发筒', desc:'宿管阿姨查寝前来不及拆', price:0, tier:'r', dorm:4, sw:'#f08fb0', build(k){
-    const pink = wdMat('#f08fb0', {roughness:.5}), hair = wdMat('#2a2420', {roughness:.7}), g = new THREE.Group(); g.position.set(0, -.07, 0);
-    wdShell(k, hair, wdBrow(1.7, 1.6, 1.5), .02);
+    const pink = wdMat('#f08fb0', {roughness:.5}), hair = wdMat('#2a2420', {roughness:.7});
+    wdShell(k, hair, wdBrow(1.735, 1.6, 1.5), .02);
     const cyl = new THREE.CylinderGeometry(.045, .045, .15, 10); cyl.rotateZ(Math.PI / 2);
-    for (const [x, y, z] of [[0, .07, .09], [-.11, .04, .02], [.11, .04, .02], [0, .09, -.03], [-.1, .03, -.12], [.1, .03, -.12]]) g.add(wdMesh(cyl, pink, x, y, z));
-    k.put(k.N.slots.head, g);
+    /* wound into the hair: [th, height, sideways slope] */
+    for (const [th, y, rz] of [[0, 1.795, 0], [1.2, 1.785, -.42], [-1.2, 1.785, .42], [Math.PI, 1.805, 0], [2.35, 1.745, -.4], [-2.35, 1.745, .4]]){ const p = wdAt(th, y, .042); k.put(k.N.body, wdMesh(cyl, pink, p.x, p.y, p.z, 0, 0, rz)); }
   }},
   {id:'dm_foodbox', slot:'back', name:'外卖保温箱', desc:'偷外卖的小偷最怕看见这个', price:0, tier:'r', dorm:5, sw:'#e8552d', build(k){
-    const p = wdAt(Math.PI, 1.05, .17), m = wdMat('#e8552d', {roughness:.6}), dark = wdMat('#2c2d31', {roughness:.6});
-    k.put(k.N.body, wdMesh(roundBox(.42, .44, .3, .05), m, p.x, p.y, p.z));
-    k.put(k.N.body, wdMesh(roundBox(.44, .07, .32, .03), dark, p.x, p.y + .2, p.z));
-    k.put(k.N.body, wdMesh(new THREE.BoxGeometry(.2, .12, .01), wdMat('#f6f3ea'), p.x, p.y, p.z - .152));
-    for (const s of [-1, 1]) k.put(k.N.body, new THREE.Mesh(wdWrap({y0:.95, y1:1.48, off:.042, th0:s * .86 - .05, th1:s * .86 + .05, rows:6, cols:1}), dark));
+    const m = wdMat('#e8552d', {roughness:.6}), dark = wdMat('#2c2d31', {roughness:.6}), g = wdPin(k, Math.PI, 1.05, k.lift(1.05, Math.PI) + .12);
+    g.add(wdMesh(roundBox(.42, .44, .3, .05), m), wdMesh(roundBox(.44, .07, .32, .03), dark, 0, .2, 0), wdMesh(new THREE.BoxGeometry(.2, .12, .01), wdMat('#f6f3ea'), 0, 0, .152)); wdStraps(k, dark, .16, 1.22, .9);
   }},
   {id:'dm_pajama', slot:'outfit', name:'条纹睡衣', desc:'穿着它在楼道里走，宿管以为你住这层（并不会）', price:0, tier:'r', dorm:7, sw:'repeating-linear-gradient(90deg,#8fb6e6 0 5px,#f4f6fa 5px 10px)', build(k){
     const tex = wdTex('dmPj', 128, 8, (g, w, h) => { for (let i = 0; i < 16; i++){ g.fillStyle = i % 2 ? '#f4f6fa' : '#8fb6e6'; g.fillRect(i * w / 16, 0, w / 16, h); } });
     const st = wdMat('#ffffff', {map:tex, roughness:.85}), plain = wdMat('#8fb6e6', {roughness:.85});
     wdSeat(k, .6, .014, plain); wdSuit(k, {mat:st, y0:.57, sleeve:'long', sleeveMat:plain, legs:plain, legLen:.3});
-    wdBand(k, 1.4, 1.5, .05, wdMat('#f4f6fa', {roughness:.85}));
-    for (const y of [1.25, 1.08, .91]){ const p = wdAt(0, y, .05); k.put(k.N.body, wdMesh(new THREE.SphereGeometry(.02, 8, 6), wdMat('#f4f6fa'), p.x, p.y, p.z)); }
+    wdCollar(k, .07, .02, .036, .008, wdMat('#f4f6fa', {roughness:.85}));
+    const bt = new THREE.SphereGeometry(.02, 8, 6).scale(1, 1, .6); for (const y of [1.25, 1.08, .91]) wdPin(k, 0, y, .034).add(wdMesh(bt, wdMat('#f4f6fa')));
   }},
   {id:'dm_basin', slot:'head', name:'搪瓷脸盆', desc:'寝室传家宝，顶在头上挡过查寝的手电', price:0, tier:'l', dorm:10, sw:'radial-gradient(circle,#fbfbf7 0 55%,#c8302a 58%)', build(k){
-    const white = wdMat('#fbfbf7', {roughness:.25}), red = wdMat('#c8302a', {roughness:.4}), g = new THREE.Group(); g.position.set(0, -.1, 0); g.rotation.x = -.08;
+    const white = wdMat('#fbfbf7', {roughness:.25}), red = wdMat('#c8302a', {roughness:.4}), g = wdHat(k, 1.785, .32, .2);
     g.add(wdMesh(new THREE.CylinderGeometry(.17, .28, .17, 26, 1, true), white, 0, .085, 0), wdMesh(new THREE.CylinderGeometry(.17, .17, .012, 26), white, 0, .17, 0),
       wdMesh(new THREE.TorusGeometry(.28, .017, 6, 30), red, 0, 0, 0, Math.PI / 2), wdMesh(new THREE.TorusGeometry(.1, .012, 6, 20), red, 0, .178, 0, Math.PI / 2));
-    k.put(k.N.slots.head, g);
   }}
 ];
 for (const it of DM_WEAR){ WD_ITEMS.push(it); WD.byId[it.id] = it; }

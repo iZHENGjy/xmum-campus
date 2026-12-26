@@ -105,7 +105,7 @@ function bridgeBuild(){
   const m = new THREE.Mesh(geoMerge(parts), decoMat); m.renderOrder = 2; m.castShadow = m.receiveShadow = true; m.userData.info = info; pickables.push(m); scene.add(m);
   scene.add(new THREE.Mesh(geoMerge(lamps), furLampMat));
   /* the railings stop people and cars from going over the side */
-  for (const s of [-1, 1]) addBox(ax + dx * L / 2 + nx * s * (hw + .2), az + dz * L / 2 + nz * s * (hw + .2), L / 2, .22, ry);
+  for (const s of [-1, 1]) addBox(ax + dx * L / 2 + nx * s * (hw + .2), az + dz * L / 2 + nz * s * (hw + .2), L / 2, .22, ry).low = 1.2;   /* waist high: the camera looks over them (js/90-main.js) */
   addLabel('芙蓉桥', ax + dx * L / 2, 8, az + dz * L / 2, true);
 }
 

@@ -292,7 +292,6 @@ function wardFrame(now){
   camera.position.set(t.x + Math.sin(ward.yaw) * d, t.y + t.up, t.z + Math.cos(ward.yaw) * d);
   camera.lookAt(t.x, t.y, t.z);
   fitShadow(Math.round(t.x / 20) * 20, Math.round(t.z / 20) * 20, 60);
-  if (myCar) showCar.root.rotation.y += dt * .4;
 }
 /* ---------- 喷漆车间, GTA style: drive in and the shutter comes down ----------
    开着自己的车冲进门就行：卷帘门落下（追兵丢了视线），车自动刹停，2~3 秒自动换一种漆，开门时警戒清零，按星收费（每星 RM 50）。

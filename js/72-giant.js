@@ -1133,8 +1133,8 @@
   function wow(){ G.fury = Math.min(12, G.fury + 1); if (!G.opt.intro && G.st === 'on' && G.bonus < 10){ G.bonus++; G.left++; hud.plus(); } }
 
   /* ---------- the little things: two lakeside pavilions, the one on the hill, the covered walk. No pieces of their own: one step and they are gone in a puff of tiles ---------- */
-  const props = []; { const by = {}; for (const o of scene.children) o.traverse(q => { const n = q.isMesh && q.userData.info && q.userData.info.name; if (n === '连廊' || (n && /亭$/.test(n))){ (by[n] = by[n] || new Set()).add(o); } });
-    const bb = new THREE.Box3(), b1 = new THREE.Box3(); for (const n in by){ bb.makeEmpty(); by[n].forEach(o => { o.updateMatrixWorld(true); bb.union(b1.setFromObject(o)); }); if (bb.max.x - bb.min.x > 120 || bb.max.z - bb.min.z > 160) continue; props.push({name:n, objs:[...by[n]], x0:bb.min.x, x1:bb.max.x, z0:bb.min.z, z1:bb.max.z, down:false, price:n === '连廊' ? 1.9e6 : 260000}); } }
+  const props = []; { const by = {}; for (const o of scene.children) o.traverse(q => { const n = q.isMesh && q.userData.info && q.userData.info.name; if (n && /(连廊|亭)$/.test(n)){ (by[n] = by[n] || new Set()).add(o); } });
+    const bb = new THREE.Box3(), b1 = new THREE.Box3(); for (const n in by){ bb.makeEmpty(); by[n].forEach(o => { o.updateMatrixWorld(true); bb.union(b1.setFromObject(o)); }); if (bb.max.x - bb.min.x > 120 || bb.max.z - bb.min.z > 160) continue; props.push({name:n, objs:[...by[n]], x0:bb.min.x, x1:bb.max.x, z0:bb.min.z, z1:bb.max.z, down:false, price:/连廊$/.test(n) ? 1.9e6 : 260000}); } }
   function propsHit(x, z, r){
     for (const p of props){
       if (p.down || Math.hypot(Math.max(p.x0 - x, 0, x - p.x1), Math.max(p.z0 - z, 0, z - p.z1)) > r) continue; p.down = true; p.objs.forEach(o => { o.visible = false; }); if (window.XPerfHide) XPerfHide(p.objs, true); G.score.prop.push(p); snd.crack(); snd.boom(.35); shake(.5);

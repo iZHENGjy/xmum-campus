@@ -638,7 +638,6 @@ body.wd-open #socStat,body.wd-open #socMenu,body.wd-open #socCard,body.wd-open #
     if (typeof engineStart === 'function' && (!engine || R.ek !== c.kind)){ if (engine) engineStop(); engineStart(c.kind); R.ek = engine ? c.kind : ''; }
     nw.x = cp.x + cs * s[0] + sn * s[2]; nw.z = cp.z - sn * s[0] + cs * s[2]; nw.y = cp.y + s[1]; nw.h = h;
     nw.state = 'sit'; nw.air = false; nw.spd = 0; nw.vy = 0; nw.bike = !!(c.T && c.T.bike);
-    if (camYawHold <= 0) camYaw += wrapA(h + Math.PI - camYaw) * Math.min(1, dt * 3);
   }
   /* driver: drop passengers who left, went quiet, or never sat down */
   function paxTick(){

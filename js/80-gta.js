@@ -349,18 +349,6 @@ function openShop(){ if (mode !== 'naiwa') return; renderShop(); $('#shop').hidd
 function closeShop(){ $('#shop').hidden = true; }
 $('#shopx').addEventListener('click', closeShop);
 $('#garageBtn').addEventListener('click', () => { ac(); $('#shop').hidden ? openShop() : closeShop(); });
-/* showroom turntable on the south lawn */
-const SHOWROOM = campusNew(42, 196), SHOWROOM_Y = groundRaw(...SHOWROOM);
-clearArea(SHOWROOM[0], SHOWROOM[1], 10, 10);
-const showCar = (() => {
-  const [x, z] = SHOWROOM;
-  const deck = new THREE.Mesh(new THREE.CylinderGeometry(6, 6.3, .35, 48), M('#f1ede4', {roughness:.5})); deck.position.set(x, .17 + SHOWROOM_Y, z); deck.receiveShadow = true; scene.add(deck);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(6.15, .12, 8, 64), goldMat); ring.rotation.x = Math.PI / 2; ring.position.set(x, .36 + SHOWROOM_Y, z); scene.add(ring);
-  const c = makeCar('rr', '#2b2b2e', x, z, 0); cars.splice(cars.indexOf(c), 1); c.root.position.y = .35 + SHOWROOM_Y;
-  for (const g of [deck, ring, c.root]) AZ.lifted.push({g, y:SHOWROOM_Y});
-  addCircle(x, z, 6.4); addLabel('XMUM 车行', x, 5.5, z);
-  return c;
-})();
 (function load(){
   try {
     const d = JSON.parse(localStorage.getItem('xmum-gta-v1') || 'null'); if (!d) return;

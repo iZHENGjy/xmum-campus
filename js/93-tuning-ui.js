@@ -9,7 +9,6 @@
 'use strict';
 const TN_KEY = 'xmum-tune-v1', TN_BAY2 = 800, TN_BP_OFF = .2;
 const TN_STARTER = {rim:3, lacq:2, cf:1, neon:1};
-const TN_SHOWCASE = {rim:'forged', rimc:'gold', size:'s2', wide:'wide', lip:'canard', skirt:'skirt', diff:'diff', hood:'vents', aero:'carbon', wing:'swan', neon:'kit', neonc:'purple', drl:'fang', exh:'quad', low:'l2', camber:'c3'};
 const tune = {inv:{}, bp:{}, cars:{}, jobs:[], bays:1, first:false, kit:false, spent:0, trailOff:false, lim:{}};
 for (const p of TN_PARTS) tune.inv[p.id] = 0;
 function tuneWrite(){ try { localStorage.setItem(TN_KEY, JSON.stringify(tune)); } catch(e){} }
@@ -177,7 +176,6 @@ function tnApplyMine(fit){
 }
 { const base = spawnMine; spawnMine = function(kind, x, z, h){ const it = base(kind, x, z, h); tnApplyMine(); return it; }; }
 tnApplyMine();
-tnApply(showCar, TN_SHOWCASE);   /* the 车行 turntable shows what the workshop can do */
 /* 性能改装 (TN_PERF in js/42-tuning.js): the perf fields of the fitted parts, as fractions, on top of the 改装店 levels */
 const tnPerf = kind => tnPerfOf(kind, tnCar(kind).fit);
 function tnTuned(kind, fit){

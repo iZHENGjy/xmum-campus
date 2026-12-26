@@ -364,7 +364,7 @@
         const o = e.o, why = o.layers.mask !== M_PARK ? 'layer' : !o.parent ? 'removed' : o.material !== B.mesh.material ? 'material' : o.geometry !== e.g ? 'geometry' : !e.masked && !visChain(o) ? 'hidden' : !sameMW(e) ? 'moved' : '';
         if (why){
           bad = true; st.brk[why] = (st.brk[why] || 0) + 1;
-          /* 黑洞模式里楼会掉下去，回合结束又摆回来，不算；平时动过的（摆姿势的奶娃、转台上的车）整组以后都不合，藏起来过的那个网格也不合 */
+          /* 黑洞模式里楼会掉下去，回合结束又摆回来，不算；平时动过的（摆姿势的奶娃）整组以后都不合，藏起来过的那个网格也不合 */
           if (!holeOn){ if (why === 'moved') rootOf(o).userData.xpDyn = true; else e.breaks = 9; }
           break;
         }

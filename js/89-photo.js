@@ -108,7 +108,7 @@ body:not(.ph-hide) #phShow{display:none}
     P.save = {pos:camera.position.clone(), quat:camera.quaternion.clone(), order:camera.rotation.order, fov:camera.fov, near:camera.near, camYaw, camPitch, paused:gx.paused,
       state:nw.state, t:nw.t, rotY:NW.root.rotation.y};
     P.anchor.set(me.x, (driving ? driving.y : nw.y) + 1.6, me.z);
-    P.pos.copy(camera.position); clampPos();
+    P.pos.copy(camera.position); P.lx = P.ly = 0; clampPos();
     const d = camera.getWorldDirection(new THREE.Vector3());
     P.yaw = Math.atan2(-d.x, -d.z); P.pitch = Math.asin(Math.max(-1, Math.min(1, d.y))); P.roll = 0; P.fov = camera.fov;
     P.on = true; P.hide = false; P.pose = ''; P.face = false; P.frozenT = performance.now() / 1000; P.last = 0;
@@ -174,6 +174,7 @@ body:not(.ph-hide) #phShow{display:none}
       _f.set(-Math.sin(P.yaw) * Math.cos(P.pitch), Math.sin(P.pitch), -Math.cos(P.yaw) * Math.cos(P.pitch)); _r.set(Math.cos(P.yaw), 0, -Math.sin(P.yaw));
       P.pos.addScaledVector(_f, f * fast * dt).addScaledVector(_r, r * fast * dt); P.pos.y += u * fast * .7 * dt; clampPos();
     }
+    if (P.lx || P.ly){ const e = Math.abs(P.lx) + Math.abs(P.ly) < 2e-4 ? 1 : 1 - Math.exp(-dt / .022); P.yaw -= P.lx * e; P.pitch = Math.max(-1.45, Math.min(1.45, P.pitch - P.ly * e)); P.lx -= P.lx * e; P.ly -= P.ly * e; }   /* evens out finger events that come between frames */
     const q = (K.KeyE ? 1 : 0) - (K.KeyQ ? 1 : 0);
     if (q){ P.roll = Math.max(-.61, Math.min(.61, P.roll - q * dt * .8)); $p('#phRoll').value = Math.round(-P.roll * 180 / Math.PI); }
     if (P.face && !driving) NW.root.rotation.y = Math.atan2(P.pos.x - nw.x, P.pos.z - nw.z);
@@ -230,7 +231,7 @@ body:not(.ph-hide) #phShow{display:none}
   touchEl.addEventListener('pointermove', e => {
     const p = P.ptr.get(e.pointerId); if (!p) return;
     const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
-    if (P.ptr.size === 1){ const k = P.fov / 60 * .005; P.yaw -= dx * k; P.pitch = Math.max(-1.45, Math.min(1.45, P.pitch - dy * k)); }
+    if (P.ptr.size === 1){ const k = P.fov / 60 * .005; P.lx += dx * k; P.ly += dy * k; }
     else if (P.ptr.size === 2){ const [a, b] = [...P.ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (P.pinch > 0){ setFov(P.fov * P.pinch / d); } P.pinch = d; }
   });
   const up = e => { P.ptr.delete(e.pointerId); P.pinch = 0; };
