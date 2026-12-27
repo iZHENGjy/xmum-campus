@@ -121,6 +121,7 @@ XI18N.add({
 '走路 ·':'walk ·', '跑 · 拖动鼠标转头 ·':'run · drag the mouse to look ·', '转身 ·':'turn ·', '地图 ·':'map ·',
 '指南 · 找 8 个金色打卡点':'guide · find 8 gold check-ins',
 'W/S 油门刹车 · A/D 转向 · 按住空格漂移 · H 喇叭 · F 下车 · M 地图':'W/S throttle & brake · A/D steer · hold Space to drift · H horn · F get out · M map',
+'WASD 走 · Shift 跑 · 空格跳 · E 水枪 · R 大笑 · F 上车 · M 地图 · P 指南':'WASD walk · Shift run · Space jump · E water gun · R laugh · F get in · M map · P guide',
 'WASD 走 · 空格跳 · E 水枪 · R 大笑 · F 上车 · M 地图 · P 指南':'WASD walk · Space jump · E water gun · R laugh · F get in · M map · P guide',
 '啊啊啊啊——':'Aaaaah—',
 '点「上车」开走这辆':'Tap "Get in" to take this one',
