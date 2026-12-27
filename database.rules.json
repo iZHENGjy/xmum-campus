@@ -502,6 +502,21 @@
             }
           }
         }
+      },
+      "f": {
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && newData.exists()",
+          ".validate": "newData.hasChildren(['d', 't', 'open'])",
+          "d": {
+            ".validate": "newData.isString() && newData.val().matches(/^(m|t|d)$/)"
+          },
+          "t": {
+            ".validate": "newData.isString() && newData.val().matches(/^20[0-9][0-9]-[01][0-9]-[0-3][0-9]$/) && (!data.exists() || newData.val() === data.val())"
+          },
+          "$step": {
+            ".validate": "$step.matches(/^(open|start|naiwa|wake|meet|car|deliv|ch1|ch2)$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 86400 && (!data.exists() || newData.val() === data.val())"
+          }
+        }
       }
     }
   }
