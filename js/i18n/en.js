@@ -1703,6 +1703,7 @@ XI18N.add({
 '里面有人在敲键盘':'Someone inside is hammering a keyboard',
 '「等下，最后一把……」':'"Hang on, last game..."',
 '按 F 跟 Ray 说话':'Press F to talk to Ray',
+'跟 Ray 说话':'Talk to Ray',
 '点「说话」叫 Ray':'Tap "Talk" to call Ray',
 '按住 F 拆泡面':'Hold F to defuse the noodles',
 '按住「拆」拆泡面':'Hold "Defuse" on the noodles',

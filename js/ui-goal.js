@@ -43,9 +43,9 @@
     if (!t && !a) return busy ? {k:'do', text:''} : null;
     const lab = a && a.label ? strip(a.label).replace(/ · 撤离$/, '') : '';
     if (!t && !mission.on){ const s = story(px, pz); if (s && s.x != null && Math.hypot(s.x - px, s.z - pz) < 120) return s; }   /* in a house, a station or the airport where the story step is */
-    const text = t || (lab === '出门' ? '从门口出去' : lab === '下楼' ? '走楼梯下楼' : lab === 'ERL 回程' ? '坐 ERL 回去' : '去' + lab);
+    const text = t || (lab === '出门' ? '从门口出去' : lab === '下楼' ? '走楼梯下楼' : lab === '跟 Ray 说话' ? lab : lab === 'ERL 回程' ? '坐 ERL 回去' : '去' + lab);
     /* the arrow's own name goes in the small line, unless the sentence already says it */
-    const side = /出门|下楼/.test(lab) ? '' : lab.split(' · ').filter(p => text.indexOf(p.replace(/^送到 ?/, '')) < 0).join(' · ');
+    const side = /出门|下楼|说话/.test(lab) ? '' : lab.split(' · ').filter(p => text.indexOf(p.replace(/^送到 ?/, '')) < 0).join(' · ');
     return {k:'do', text, sub:join(missionEl.sub, side),
       x:a ? a.x : null, z:a ? a.z : null, hot:missionEl.classList.contains('urgent')};
   }

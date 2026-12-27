@@ -531,7 +531,7 @@
   const busyWhy = () => mission.on ? '先把手上的外卖送完' : gx.busy() ? '先把手上的事做完' : '';
   function enter(){
     if (R.in) return; if (!built) build(); if (mode !== 'naiwa') setMode('naiwa'); if (driving) leaveCar();
-    R.in = true; R.visits++; R.keep = {dist:camDist, pitch:camPitch}; window.XINDOOR = 'ray'; window.XINDOOR_AT = doorAt; window.XINDOOR_PITCH = .3; setGrav(0, true); winG.visible = false;
+    R.in = true; R.visits++; R.hi = false; R.keep = {dist:camDist, pitch:camPitch}; window.XINDOOR = 'ray'; window.XINDOOR_AT = doorAt; window.XINDOOR_PITCH = .3; setGrav(0, true); winG.visible = false;
     room.visible = true; for (const c of cols) c.dead = false; exitLbl.dead = false; sky(true); R.near = null; R.shot = null; R.shotK = 0; R.go = null; RAY.st = 'play'; ndReset(); BX.st = 'shut'; BX.w = null; BX.in.visible = false; rangeIdle(); for (const s of RG.spots){ s.up = s.want; s.spin = 0; } GF.g.visible = SV.gift === 1; GF.t = 9; GF.y = 0; END.on = false; END.w = 0; if (SV.gift === 2) medal();
     Object.assign(nw, {x:OX + SPAWN.x, z:OZ + SPAWN.z, y:0, h:-PI / 2 - .3, air:false, state:'idle', vx:0, vy:0, vz:0, spd:0}); camYaw = .16; camDist = innerWidth < innerHeight ? 15 : 12; camPitch = .56;
     for (const f of FLO){ f.h = f.rest; f.v = f.k = f.px = f.pz = 0; } lights(9); document.body.classList.add('ray-in');
@@ -593,7 +593,7 @@
   const SHOT = {talk:{p:[5.55, 2.35, 1.0], t:[4.15, 1.78, -2.8], fov:36, w:2.1, b:1}, point:{p:[4.95, 2.05, .7], t:[4.25, 1.72, -2.9], fov:35, w:1.8, b:1}, noodle:{p:[4.05, 2.9, 1.9], t:[5.2, 1.62, -2.2], fov:38, w:3.1}, win:{p:[4.75, 2.45, 1.45], t:[4.9, 1.78, -2.5], fov:42, w:2.7, b:1},
     box:{p:[BXP.x - .7, 2.75, BXP.z + 3.3], t:[BXP.x + .3, 1.62, BXP.z], fov:36, w:2.7, up:() => BX.f.h}, gift:{p:[4.7, 2.7, 5.2], t:[2.5, .9, -.3], fov:38, w:3.2, up:() => 0}, range:{p:[-1.1, 4.5, 1.4], t:[-8.2, 1.25, 1.4], fov:44, w:5.4, up:() => 0}, hair:{p:[0, 2, 3], t:[0, 2, 0], fov:34, w:2.2, up:() => nw.y}};
   function talk(){
-    talks++; played(0); const pt = talks === 2 || talks > 2 && Math.random() < .2 && !RAY.pt; RAY.pt = pt; RAY.st = pt ? 'point' : 'talk'; RAY.t = 0; { const gx0 = pt ? 1.7 : 2.3, gz0 = pt ? -.7 : -1.5; R.go = {x:gx0, z:gz0, h:Math.atan2(RAYAT.x - gx0, RAYAT.z - gz0), t:0}; } R.shot = pt ? 'point' : 'talk';
+    talks++; R.hi = true; played(0); const pt = talks === 2 || talks > 2 && Math.random() < .2 && !RAY.pt; RAY.pt = pt; RAY.st = pt ? 'point' : 'talk'; RAY.t = 0; { const gx0 = pt ? 1.7 : 2.3, gz0 = pt ? -.7 : -1.5; R.go = {x:gx0, z:gz0, h:Math.atan2(RAYAT.x - gx0, RAYAT.z - gz0), t:0}; } R.shot = pt ? 'point' : 'talk';
     if (pt) speak(RAYD, 3.4); else speak(nextLine());
   }
   function ndReset(){ ND.st = 'tick'; ND.on = false; ND.hold = 0; ND.t = 0; bar.hidden = true; if (ND.lid) ND.lid.rotation.x = 0; if (ND.led) ledDraw(); }
@@ -699,7 +699,7 @@
       update(dt, px, pz){ base.update(dt, px, pz); update(dt); },
       frame(dt, T){ if (base.frame) base.frame(dt, T); frame(dt); },
       busy(){ return base.busy() || R.in; }, extBusy(){ return base.extBusy() || R.in; }, prompt(){ return R.prompt || base.prompt(); },
-      target(){ return R.in ? {x:OX + EXIT.x, z:OZ + EXIT.z, label:'出门'} : base.target(); },
+      target(){ return R.in ? R.hi ? {x:OX + EXIT.x, z:OZ + EXIT.z, label:'出门'} : {x:OX + RAYAT.x, z:OZ + RAYAT.z, label:'跟 Ray 说话'} : base.target(); },
       onBust(){ if (R.in) leave(true); base.onBust(); },
       leave(){ if (R.in) leave(true); R.opening = R.veil = 0; fade.className = ''; setF(''); base.leave(); }
     }); }
