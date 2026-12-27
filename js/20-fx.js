@@ -23,6 +23,7 @@ function spawnPart(kind, x, y, z, size, o){
   p.life = 0; p.max = o.life || 1.2; p.op = o.op != null ? o.op : .85; p.s.visible = true;
 }
 function updateParts(dt){
+  FENCE.tick(dt); THIN.tick(dt);   /* the broken fence's own pieces (js/13-fence.js), the court fences lying down (js/13-thin.js) */
   for (const p of parts){
     if (!p.s.visible) continue;
     p.life += dt; const k = p.life / p.max;
@@ -60,15 +61,15 @@ function setKnock(set, i, down, dx, dz){
 }
 function knockAround(x, z, R, fromX, fromZ){
   let n = 0;
-  for (const set of knockSets) set.spots.forEach((o, i) => {
+  for (const set of knockSets) if (set.kind !== 'park') set.spots.forEach((o, i) => {   /* parked cars stand their ground */
     if (o.down) return;
     const dx = o.x - x, dz = o.z - z;
     if (dx * dx + dz * dz < R * R){
       o.down = true; n++;
       const ax = o.x - fromX, az = o.z - fromZ, l = Math.hypot(ax, az) || 1;
       setKnock(set, i, true, ax / l, az / l);
-      if (set.kind === 'tree') for (let k = 0; k < 5; k++) spawnPart('leaf', o.x + (rnd() - .5) * 4, 5 + rnd() * 4, o.z + (rnd() - .5) * 4, .6, {vx:(rnd() - .5) * 6, vy:2 + rnd() * 3, vz:(rnd() - .5) * 6, g:6, life:1.6, op:1, color:'#4f9a3f'});
-      else for (let k = 0; k < 4; k++) spawnPart('dust', o.x, 4, o.z, .5, {vx:(rnd() - .5) * 10, vy:3 + rnd() * 4, vz:(rnd() - .5) * 10, g:15, life:.5, op:1, color:'#ffd27a'});
+      if (set.kind === 'tree') for (let k = 0; k < 5; k++) spawnPart('leaf', o.x + (rnd() - .5) * 4, groundAt(o.x, o.z) + 5 + rnd() * 4, o.z + (rnd() - .5) * 4, .6, {vx:(rnd() - .5) * 6, vy:2 + rnd() * 3, vz:(rnd() - .5) * 6, g:6, life:1.6, op:1, color:'#4f9a3f'});
+      else for (let k = 0; k < 4; k++) spawnPart('dust', o.x, groundAt(o.x, o.z) + 4, o.z, .5, {vx:(rnd() - .5) * 10, vy:3 + rnd() * 4, vz:(rnd() - .5) * 10, g:15, life:.5, op:1, color:'#ffd27a'});
     }
   });
   return n;

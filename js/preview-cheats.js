@@ -1,4 +1,4 @@
-/* 预览版测试模式：无限金币、改装道具和配方全给、改装立刻完工。只在预览版（/preview/，dev 分支）里有。
+/* 预览版测试模式：无限金币、改装道具和配方全给。只在预览版（/preview/，dev 分支）里有。
  *
  * 正式版不受影响，两道关：
  *   1. index.html 只有在 window.XMUM_PREVIEW === true 且网址里有 /preview/ 时才加载这个文件。
@@ -8,9 +8,9 @@
  * 预览版本来就是离线的（或者连测试用的 Firebase 项目）；为了保险，这个文件一加载就把排行榜和小游戏榜的提交换成空操作，
  * 作弊攒出来的总资产、纪录哪儿都传不上去。总资产在本地照常显示。
  *
- * 右上角「测试模式」小标签：点开能关掉作弊（测正常经济）和改装立刻完工。
+ * 右上角「测试模式」小标签：点开能关掉作弊（测正常经济）。
  * 关掉作弊时，钱包、改装道具和配方回到开作弊前的数量；作弊时买到的车、房、衣服、改装都留着。
- * 控制台：XCheat.on(true/false) · XCheat.fast(true/false) · XCheat.cars() 车行的车全给 · XCheat.state */
+ * 控制台：XCheat.on(true/false) · XCheat.cars() 车行的车全给 · XCheat.state */
 (() => {
   'use strict';
   if (!(window.XMUM_PREVIEW === true && /\/preview\//.test(location.pathname))) return;
@@ -25,8 +25,8 @@
   const TOP = 9999999, PART_N = 999;
   const KEY = 'xmum-cheat-v1';            /* 预览版的 guard 会自动加 xmum-preview: 前缀 */
   const g = (f, d) => { try { return f(); } catch(e){ return d; } };
-  let S = {on:true, fast:true, real:null};
-  try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) S = {on:d.on !== false, fast:d.fast !== false, real:d.real || null}; } catch(e){}
+  let S = {on:true, real:null};
+  try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) S = {on:d.on !== false, real:d.real || null}; } catch(e){}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} };
   const hasTune = () => typeof tune !== 'undefined' && tune && tune.inv;
   const tuneSave = () => { g(() => tuneWrite()); g(() => { if (tn.on) tnRender(); }); };
@@ -62,11 +62,6 @@
         if (ch) tuneSave();
       }
     }
-    if (S.fast && hasTune()){
-      const now = Date.now(); let ch = false;
-      for (const j of tune.jobs) if (j.t1 > now){ j.t1 = now; j.t0 = Math.min(j.t0, now - 1000); ch = true; }
-      if (ch){ tuneSave(); g(() => tnTick()); }
-    }
   }
 
   /* ---------- 小标签和面板 ---------- */
@@ -89,7 +84,6 @@
   box.innerHTML = `<button type="button" aria-expanded="false" aria-controls="xcheatPan"></button>
 <div class="xc-pan" id="xcheatPan" hidden>
   <label>无限金币和道具<input type="checkbox" data-k="on"></label>
-  <label>改装立刻完工<input type="checkbox" data-k="fast"></label>
   <button type="button" class="xc-btn" data-cars>车行的车全部送我</button>
   <div class="xc-q"><b>主线</b>
     <button type="button" class="xc-btn" data-q="vet">模拟老玩家存档</button>
@@ -111,7 +105,7 @@
   box.addEventListener('keydown', e => e.stopPropagation());          /* 面板里按键不要开车、走路 */
   box.addEventListener('pointerdown', e => e.stopPropagation());
   document.addEventListener('click', () => { if (!pan.hidden){ pan.hidden = true; pill.setAttribute('aria-expanded', 'false'); } });
-  box.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.k; if (k === 'on') setOn(e.target.checked); else if (k === 'fast') setFast(e.target.checked); });
+  box.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.k; if (k === 'on') setOn(e.target.checked); });
   /* 主线测试（js/89-quest.js 的 XQuest.dev）：模拟老玩家会改本机存档并刷新（预览版的键有 xmum-preview: 前缀，正式存档不受影响） */
   box.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => {
     const D = g(() => XQuest.dev, null); if (!D) return g(() => toast('没有主线', '', 1500));
@@ -130,7 +124,6 @@
     else { S.on = false; save(); restore(); }
     ui(); g(() => toast(v ? '测试模式：无限金币和道具' : '作弊已关', v ? '钱和道具会自动补满' : '钱包、道具和配方回到开之前', 2200));
   }
-  function setFast(v){ S.fast = !!v; save(); tick(); ui(); }
   function cars(){
     let n = 0; g(() => { for (const s of SHOP) if (!owned.has(s.kind)){ owned.add(s.kind); n++; } if (n) saveGame(); });
     return n;
@@ -141,5 +134,5 @@
   if (S.on) snapshot();
   tick(); setInterval(tick, 400);
 
-  window.XCheat = {on:setOn, fast:setFast, cars, get state(){ return JSON.parse(JSON.stringify(S)); }};
+  window.XCheat = {on:setOn, cars, get state(){ return JSON.parse(JSON.stringify(S)); }};
 })();

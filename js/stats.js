@@ -5,6 +5,9 @@
  *   /stats/d/{day}/{uid} = seconds played that day            (day = YYYY-MM-DD, Malaysia time)
  *   /stats/h/{day}/{hh}/{uid} = seconds played in that clock hour (hh = 00–23, Malaysia time), for the
  *                               "what time of day do people play" chart on stats.html
+ *   /stats/f/{uid} = {d: 'm'|'t'|'d', t: first day, open, start, naiwa, wake, meet, car, deliv, ch1, ch2}
+ *                    brand-new players only (since v28): how far they got, to see where people leave. Each step is written once,
+ *                    as the seconds they had played by then. Shown on stats.html?steps
  * Nothing else: no nickname, no e-mail, no position, no scores.
  *
  * Only time with the page visible and someone actually touching it counts: after IDLE_S
@@ -53,6 +56,7 @@
     const now = performance.now(), dt = Math.min(5, (now - lastTick) / 1000); lastTick = now;
     if (document.visibilityState !== 'visible' || !active(now)) return;
     const m = mode();
+    if (F) F.s += dt;
     pend.s += dt; pend.m[m] = (pend.m[m] || 0) + dt; sinceFlush += dt;
     if (!hOff){ const k = hourKey(); pend.h[k] = (pend.h[k] || 0) + dt; }
     if (sinceFlush >= (flushedOnce ? FLUSH_S : FIRST_FLUSH_S)) flush();
@@ -93,7 +97,48 @@
     } finally { busy = false; }
   }
 
-  setInterval(tick, 1000);
-  document.addEventListener('visibilitychange', () => { tick(); if (document.visibilityState === 'hidden'){ letGo(); flush(); } });
-  window.addEventListener('pagehide', () => { tick(); flush(); });
+  /* ---------- where new players leave (/stats/f) ----------
+     Only a save that is new when the page opens. Kept in this browser as 'xf-steps', not 'xmum-…': those keys travel with the cloud save.
+     It belongs to one uid: signing in to another account's save must not look like someone finishing two chapters in a second. */
+  const F_KEY = 'xf-steps', q = () => (window.XQuest && XQuest.ready ? XQuest.state : null);
+  const STEPS = {
+    open:() => true,                                                    // the title is up and the save has loaded
+    start:() => !document.body.classList.contains('titled'),            // pressed any of the title's buttons
+    naiwa:() => document.body.dataset.mode === 'naiwa' && !document.body.classList.contains('titled'),
+    wake:S => !!S.intro,                                                // the giant dream is over (or skipped)
+    meet:S => S.ch > 1 || S.ph !== 'meet',                              // heard 小满 out
+    car:S => S.ch > 1 || !!S.done.c1_drive,
+    deliv:S => S.ch > 1 || !!S.done.c1_deliv1,
+    ch1:S => S.ch > 1,
+    ch2:S => S.ch > 2
+  };
+  let F = null, fInit = false, fBusy = false, fOff = false;             // F = {u: uid, t: day, s: seconds played, at: {step: seconds}, ok: {step: 1 once written}}
+  const fSave = () => { try { localStorage.setItem(F_KEY, JSON.stringify(F)); } catch(e){} };
+  function steps(){
+    const S = q(); if (!S) return;
+    if (!fInit){
+      fInit = true;
+      try { F = JSON.parse(localStorage.getItem(F_KEY) || 'null'); } catch(e){}
+      if (!F || !F.at || !F.ok) F = S.born === 'new' && !S.intro && S.ch === 1 ? {u:null, t:day(), s:0, at:{}, ok:{}} : null;
+    }
+    if (!F || (F.u && XNet.uid && F.u !== XNet.uid)) return;
+    if (!F.u && XNet.uid) F.u = XNet.uid;
+    let hit = false;
+    for (const k in STEPS) if (!(k in F.at) && STEPS[k](S)){ F.at[k] = Math.min(86400, Math.round(F.s)); hit = true; }
+    if (hit) fSave();
+    sendSteps();
+  }
+  async function sendSteps(){
+    if (fBusy || fOff || !XNet.online || !F.u || !window.firebase) return;
+    const add = Object.keys(F.at).filter(k => !F.ok[k]); if (!add.length) return;
+    fBusy = true;
+    const up = {d:device, t:F.t}; for (const k of add) up[k] = F.at[k];
+    try { await firebase.database().ref('stats/f/' + F.u).update(up); for (const k of add) F.ok[k] = 1; fSave(); }
+    catch(e){ fOff = true; }                                            // rules not published yet: kept here, tried again next visit
+    finally { fBusy = false; }
+  }
+
+  setInterval(() => { tick(); steps(); }, 1000);
+  document.addEventListener('visibilitychange', () => { tick(); if (document.visibilityState === 'hidden'){ letGo(); flush(); if (F) fSave(); } });
+  window.addEventListener('pagehide', () => { tick(); flush(); if (F) fSave(); });
 })();

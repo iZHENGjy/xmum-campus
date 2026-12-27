@@ -283,36 +283,36 @@
 
   const ST = {mesh:null, glass:null, rail:null, wires:null, road:null, marks:null, gate:null, all:[], built:false};
   (function buildStation(){
-    const b = KB(), gl = KB(), rd = KB(), mk = KB(), inB = KB();   /* inB: faces that only get sky light from below or inside (canopy undersides, the hall inside), lit a little */
+    const b = KB(), gl = KB(), rd = KB(), mk = KB(), ob = KB(), og = KB(), inB = KB();   /* ob, og: what the close-up version (js/89-station.js) stands in for while you are near; inB: faces that only get sky light from below or inside (canopy undersides, the hall inside), lit a little */
     const CON = '#d9d4ca', CON2 = '#bdb6aa', WHITE = '#f4f2ee', GREY = '#8d9196', DARK = '#2b2f36', FLOOR = '#e3ddd2';
     /* ---- platforms with yellow lines, benches, signs; glass screens on the Ekspres side ---- */
     PLAT.forEach(([z0, z1], pi) => {
       kBox(b, PX0, SY, z0, PX1, PY, z1, CON, 'ny py'); kFlat(b, PX0, z0, PX1, z1, PY, '#c9c4ba');
-      for (const ze of [z0 + .6, z1 - .9]) kFlat(b, PX0 + .5, ze, PX1 - .5, ze + .3, PY + .012, '#f2c230');
+      for (const ze of [z0 + .6, z1 - .9]) kFlat(ob, PX0 + .5, ze, PX1 - .5, ze + .3, PY + .012, '#f2c230');
       const exZ = pi ? z1 : z0, exDir = pi ? 1 : -1;   /* the edge facing the Ekspres track */
-      for (let x = PX0 + 4; x < PX1 - 4; x += 12) if (!(x > SX + 4 && x < SX + 20)) kBox(gl, x, PY, exZ - exDir * .35, x + 11.6, PY + 1.6, exZ - exDir * .3, '#ffffff', '');
-      for (let x = PX0 + 4; x <= PX1 - 4; x += 12) kBox(b, x - .06, PY, exZ - exDir * .4, x + .06, PY + 1.7, exZ - exDir * .25, GREY);
-      kSign(b, 'z', exZ - exDir * .42, SX - 30, SX - 18, PY + 1.15, PY + 1.6, -exDir, S_EXP, '#ffffff');
+      for (let x = PX0 + 4; x < PX1 - 4; x += 12) if (!(x > SX + 4 && x < SX + 20)) kBox(og, x, PY, exZ - exDir * .35, x + 11.6, PY + 1.6, exZ - exDir * .3, '#ffffff', '');
+      for (let x = PX0 + 4; x <= PX1 - 4; x += 12) kBox(ob, x - .06, PY, exZ - exDir * .4, x + .06, PY + 1.7, exZ - exDir * .25, GREY);
+      kSign(ob, 'z', exZ - exDir * .42, SX - 30, SX - 18, PY + 1.15, PY + 1.6, -exDir, S_EXP, '#ffffff');
       /* canopy columns down the middle of the platform, benches between them, hanging direction signs */
       const zc = (z0 + z1) / 2;
       for (let x = PX0 + 6; x < PX1 - 4; x += 12){
         if (x > SX + 5 && x < SX + 26) continue;
-        kBox(b, x - .22, PY, zc - .22, x + .22, PY + 4.2, zc + .22, '#e8e6e2');
-        kBox(b, x + 3, PY, zc - 1.4, x + 6, PY + .45, zc - .9, '#7b3fb0'); kBox(b, x + 3, PY, zc + .9, x + 6, PY + .45, zc + 1.4, '#7b3fb0');
+        kBox(ob, x - .22, PY, zc - .22, x + .22, PY + 4.2, zc + .22, '#e8e6e2');
+        kBox(ob, x + 3, PY, zc - 1.4, x + 6, PY + .45, zc - .9, '#7b3fb0'); kBox(ob, x + 3, PY, zc + .9, x + 6, PY + .45, zc + 1.4, '#7b3fb0');
       }
       for (const sx of [SX - 36, SX - 10, SX + 34]){
-        kBox(b, sx - 1.8, PY + 3.2, zc - .08, sx + 1.8, PY + 3.75, zc + .08, DARK);
-        kSign(b, 'z', zc + .09, sx - 1.7, sx + 1.7, PY + 3.25, PY + 3.7, 1, S_DIRW, '#ffffff'); kSign(b, 'z', zc - .09, sx - 1.7, sx + 1.7, PY + 3.25, PY + 3.7, -1, S_DIRE, '#ffffff');
-        kBox(b, sx - .04, PY + 3.75, zc - .04, sx + .04, PY + 4.3, zc + .04, GREY);
+        kBox(ob, sx - 1.8, PY + 3.2, zc - .08, sx + 1.8, PY + 3.75, zc + .08, DARK);
+        kSign(ob, 'z', zc + .09, sx - 1.7, sx + 1.7, PY + 3.25, PY + 3.7, 1, S_DIRW, '#ffffff'); kSign(ob, 'z', zc - .09, sx - 1.7, sx + 1.7, PY + 3.25, PY + 3.7, -1, S_DIRE, '#ffffff');
+        kBox(ob, sx - .04, PY + 3.75, zc - .04, sx + .04, PY + 4.3, zc + .04, GREY);
       }
-      kBox(b, SX - 52, PY + 2.4, zc - .6, SX - 50, PY + 3.4, zc + .6, PURP, '');
-      kSign(b, 'x', SX - 52.02, zc - .5, zc + .5, PY + 2.45, PY + 3.35, -1, pi ? S_P2 : S_P1, '#ffffff');
+      kBox(ob, SX - 52, PY + 2.4, zc - .6, SX - 50, PY + 3.4, zc + .6, PURP, '');
+      kSign(ob, 'x', SX - 52.02, zc - .5, zc + .5, PY + 2.45, PY + 3.35, -1, pi ? S_P2 : S_P1, '#ffffff');
       /* the stairs up to the footbridge (rising east) and the canopy over the platform */
       const sz0 = pi ? SZ + 6.6 : SZ - 9.4, sz1 = sz0 + 2.8, sx0 = SX + 6, sx1 = SX + 18;
-      for (let k = 0; k < 16; k++){ const xa = sx0 + (sx1 - sx0) * k / 16, ya = PY + (BR.y - PY) * k / 16; kBox(b, xa, PY, sz0, xa + (sx1 - sx0) / 16 + .02, ya + (BR.y - PY) / 16, sz1, k % 2 ? '#cfc9be' : '#c4beb3', 'ny'); }
+      for (let k = 0; k < 16; k++){ const xa = sx0 + (sx1 - sx0) * k / 16, ya = PY + (BR.y - PY) * k / 16; kBox(ob, xa, PY, sz0, xa + (sx1 - sx0) / 16 + .02, ya + (BR.y - PY) / 16, sz1, k % 2 ? '#cfc9be' : '#c4beb3', 'ny'); }
       for (const [z, s] of [[sz0, -1], [sz1, 1]]) for (const f of [1, -1]){ const zz = z + f * .06, A = [sx0, PY, zz], B = [sx1, BR.y, zz], C = [sx1, BR.y + 1.05, zz], D = [sx0, PY + 1.05, zz];
-        if (f > 0) kQuad(b, A, B, C, D, '#e9e7e2'); else kQuad(b, B, A, D, C, '#e9e7e2'); }
-      waveRoof(b, PX0 + 2, PX1 - 2, z0 - .7, z1 + .7, PY + 4.6, .7, 12, [[SX + 5, SX + 25]], '#f1f0ec', '#d9d4e6', PURP, inB);
+        if (f > 0) kQuad(ob, A, B, C, D, '#e9e7e2'); else kQuad(ob, B, A, D, C, '#e9e7e2'); }
+      waveRoof(ob, PX0 + 2, PX1 - 2, z0 - .7, z1 + .7, PY + 4.6, .7, 12, [[SX + 5, SX + 25]], '#f1f0ec', '#d9d4e6', PURP, inB);
     });
     /* ---- tracks between the two tunnel mouths: ballast with sleepers (its own textured strip), two rails ---- */
     const XE = SX + END.e, XW = SX - END.w, gyD = (x, z) => terrainY(...T(x, z));
@@ -369,32 +369,32 @@
     const C = CONC, H = C.h;
     kBox(b, C.x0, SY, C.z0 + .3, C.x1, SY + .6, C.z1, CON2, 'ny py');
     kBox(b, C.x0, SY, C.z0, C.x0 + .5, SY + H, C.z1, WHITE); kBox(b, C.x1 - .5, SY, C.z0, C.x1, SY + H, C.z1, WHITE);
-    kBox(inB, C.x0, SY, C.z1 - .5, BR.x0, SY + H, C.z1, WHITE); kBox(inB, BR.x1, SY, C.z1 - .5, C.x1, SY + H, C.z1, WHITE);
-    kBox(inB, BR.x0, SY, C.z1 - .5, BR.x1, BR.y - .45, C.z1, WHITE); kBox(inB, BR.x0, BR.y + 3.3, C.z1 - .5, BR.x1, SY + H, C.z1, WHITE);
+    kBox(b, C.x0, SY, C.z1 - .5, BR.x0, SY + H, C.z1, WHITE); kBox(b, BR.x1, SY, C.z1 - .5, C.x1, SY + H, C.z1, WHITE);
+    kBox(b, BR.x0, SY, C.z1 - .5, BR.x1, BR.y - .45, C.z1, WHITE); kBox(b, BR.x0, BR.y + 3.3, C.z1 - .5, BR.x1, SY + H, C.z1, WHITE);
     kBox(b, C.x0, SY + 8, C.z0 - .3, C.x1, SY + H, C.z0 + .3, PURP);                                  /* fascia */
     kSign(b, 'z', C.z0 - .32, SX - 14, SX + 6, SY + 8.4, SY + 10.6, -1, S_NAME, '#ffffff');
     kSign(b, 'z', C.z0 - .32, SX + 9, SX + 19, SY + 8.4, SY + 10.6, -1, S_ERL, '#ffffff');
-    for (let x = C.x0 + 4; x < C.x1 - 2; x += 4.5) kBox(b, x - .1, SY, C.z0 - .1, x + .1, SY + 8, C.z0 + .1, '#3b3f46');
-    kBox(gl, C.x0, SY, C.z0 - .02, C.x1, SY + 8, C.z0 + .02, '#ffffff', '');
-    kBox(b, SX - 4, SY + 3.2, C.z0 - 3.6, SX + 4, SY + 3.5, C.z0, '#e9e7e2', '');                       /* porch over the doors */
-    for (const x of [SX - 3.8, SX + 3.8]) kBox(b, x - .1, SY, C.z0 - 3.5, x + .1, SY + 3.2, C.z0 - 3.3, GREY);
+    for (let x = C.x0 + 4; x < C.x1 - 2; x += 4.5) kBox(ob, x - .1, SY, C.z0 - .1, x + .1, SY + 8, C.z0 + .1, '#3b3f46');
+    kBox(og, C.x0, SY, C.z0 - .02, C.x1, SY + 8, C.z0 + .02, '#ffffff', '');
+    kBox(ob, SX - 4, SY + 3.2, C.z0 - 3.6, SX + 4, SY + 3.5, C.z0, '#e9e7e2', '');                       /* porch over the doors */
+    for (const x of [SX - 3.8, SX + 3.8]) kBox(ob, x - .1, SY, C.z0 - 3.5, x + .1, SY + 3.2, C.z0 - 3.3, GREY);
     waveRoof(b, C.x0 - 2, C.x1 + 2, C.z0 - 2, C.z1 + 1, SY + H + .4, .7, 12, null, '#f1f0ec', '#e4e0ea', PURP, inB);
     /* inside */
     kRoom(inB, C.x0 + .52, SY + .6, C.z0 + .05, C.x1 - .52, SY + H - .02, C.z1 - .5, '#ece8e0', FLOOR, '#f4f2ef', 'nz pz');
-    kSign(b, 'z', C.z1 - .52, C.x0 + 3, C.x0 + 15, SY + 4.2, SY + 5.8, -1, S_TIX, '#ffffff');
-    kBox(b, C.x0 + 2, SY + .6, C.z1 - 6, C.x0 + 16, SY + 1.7, C.z1 - 4.8, '#6b4a8f');                   /* ticket counter */
-    kBox(b, C.x0 + 2, SY + 1.7, C.z1 - 6.1, C.x0 + 16, SY + 1.8, C.z1 - 4.7, '#e9e7e2');
+    kSign(ob, 'z', C.z1 - .52, C.x0 + 3, C.x0 + 15, SY + 4.2, SY + 5.8, -1, S_TIX, '#ffffff');
+    kBox(ob, C.x0 + 2, SY + .6, C.z1 - 6, C.x0 + 16, SY + 1.7, C.z1 - 4.8, '#6b4a8f');                   /* ticket counter */
+    kBox(ob, C.x0 + 2, SY + 1.7, C.z1 - 6.1, C.x0 + 16, SY + 1.8, C.z1 - 4.7, '#e9e7e2');
     for (let k = 0; k < 3; k++){ const x = SX + 11 + k * 2.2;                                            /* ticket machines */
-      kBox(b, x, SY + .6, C.z0 + 4, x + 1.5, SY + 2.5, C.z0 + 4.8, PURP2); kSign(b, 'z', C.z0 + 3.98, x + .05, x + 1.45, SY + .7, SY + 2.45, -1, S_TVM, '#ffffff'); }
+      kBox(ob, x, SY + .6, C.z0 + 4, x + 1.5, SY + 2.5, C.z0 + 4.8, PURP2); kSign(ob, 'z', C.z0 + 3.98, x + .05, x + 1.45, SY + .7, SY + 2.45, -1, S_TVM, '#ffffff'); }
     /* fare gates across the hall at z 1030, with the paid side behind */
     const GZ = 1030;
-    for (let k = 0; k <= 6; k++){ const x = SX - 7 + k * 2.3; kBox(b, x - .16, SY + .6, GZ - .7, x + .16, SY + 1.65, GZ + .7, k === 3 ? '#e0dde6' : '#d0ccd8'); kFlat(b, x - .14, GZ - .6, x + .14, GZ - .3, SY + 1.66, '#38e07e'); }
-    kBox(b, C.x0 + .5, SY + .6, GZ - .1, SX - 7.2, SY + 1.4, GZ + .1, '#c9c4cf'); kBox(b, SX + 6.9, SY + .6, GZ - .1, SX + 10, SY + 1.4, GZ + .1, '#c9c4cf');
-    kBox(b, SX - 2.6, SY + 3.3, GZ - .06, SX + 2.6, SY + 3.95, GZ + .06, DARK, ''); kBox(b, SX - .03, SY + 3.95, GZ - .03, SX + .03, SY + H, GZ + .03, GREY);
-    kSign(b, 'z', GZ - .07, SX - 2.5, SX + 2.5, SY + 3.35, SY + 3.9, -1, S_GATE, '#ffffff'); kSign(b, 'z', GZ + .07, SX - 2.5, SX + 2.5, SY + 3.35, SY + 3.9, 1, S_GO, '#ffffff');
+    for (let k = 0; k <= 6; k++){ const x = SX - 7 + k * 2.3; kBox(ob, x - .16, SY + .6, GZ - .7, x + .16, SY + 1.65, GZ + .7, k === 3 ? '#e0dde6' : '#d0ccd8'); kFlat(ob, x - .14, GZ - .6, x + .14, GZ - .3, SY + 1.66, '#38e07e'); }
+    kBox(ob, C.x0 + .5, SY + .6, GZ - .1, SX - 7.2, SY + 1.4, GZ + .1, '#c9c4cf'); kBox(ob, SX + 6.9, SY + .6, GZ - .1, SX + 10, SY + 1.4, GZ + .1, '#c9c4cf');
+    kBox(ob, SX - 2.6, SY + 3.3, GZ - .06, SX + 2.6, SY + 3.95, GZ + .06, DARK, ''); kBox(ob, SX - .03, SY + 3.95, GZ - .03, SX + .03, SY + H, GZ + .03, GREY);
+    kSign(ob, 'z', GZ - .07, SX - 2.5, SX + 2.5, SY + 3.35, SY + 3.9, -1, S_GATE, '#ffffff'); kSign(ob, 'z', GZ + .07, SX - 2.5, SX + 2.5, SY + 3.35, SY + 3.9, 1, S_GO, '#ffffff');
     /* stairs inside up to the bridge landing */
-    for (let k = 0; k < 16; k++){ const xa = SX + 8 + 10 * k / 16, ya = SY + .6 + (BR.y - SY - .6) * k / 16; kBox(b, xa, SY + .6, 1036.5, xa + 10 / 16 + .02, ya + (BR.y - SY - .6) / 16, 1039.5, k % 2 ? '#cfc9be' : '#c4beb3', 'ny'); }
-    kBox(b, BR.x0, BR.y - .3, 1035.5, BR.x1, BR.y, C.z1, '#d6d1c7', '');
+    for (let k = 0; k < 16; k++){ const xa = SX + 8 + 10 * k / 16, ya = SY + .6 + (BR.y - SY - .6) * k / 16; kBox(ob, xa, SY + .6, 1036.5, xa + 10 / 16 + .02, ya + (BR.y - SY - .6) / 16, 1039.5, k % 2 ? '#cfc9be' : '#c4beb3', 'ny'); }
+    kBox(ob, BR.x0, BR.y - .3, 1035.5, BR.x1, BR.y, C.z1, '#d6d1c7', '');
     /* ---- the footbridge over the tracks, glass sides, purple band ---- */
     kBox(b, BR.x0, BR.y - .45, C.z1, BR.x1, BR.y, BR.z1, '#d6d1c7', ''); kFlat(b, BR.x0, C.z1, BR.x1, BR.z1, BR.y + .01, '#cfc9be');
     kBox(b, BR.x0 - .2, BR.y + 3, C.z1 - .5, BR.x1 + .2, BR.y + 3.3, BR.z1 + .2, '#e9e7e2', '');
@@ -436,7 +436,7 @@
       } }
     /* taxi / drop-off lay-by in front of the doors */
     kFlat(rd, SX - 20, 1010.5, SX + 20, 1013.5, SY + .055, '#66635e'); kFlat(mk, SX - 20, 1013.3, SX + 20, 1013.5, SY + .07, '#f2c230');
-    ST.mesh = kMesh(b, stMat, ST_IN, !TOUCH); ST.inner = kMesh(inB, new THREE.MeshStandardMaterial({vertexColors:true, roughness:.7, emissive:'#5a5650'}), ST_IN, false); ST.all.push(ST.inner); ST.glass = kMesh(gl, glassMat, ST_IN, false); ST.glass.renderOrder = 1;
+    ST.mesh = kMesh(b, stMat, ST_IN, !TOUCH); ST.inner = kMesh(inB, new THREE.MeshStandardMaterial({vertexColors:true, roughness:.7, emissive:'#5a5650'}), ST_IN, false); ST.all.push(ST.inner); ST.old = [ST.inner, kMesh(ob, stMat, ST_IN, !TOUCH), kMesh(og, glassMat, ST_IN, false)]; ST.old[2].renderOrder = 1; ST.all.push(ST.old[1], ST.old[2]); ST.glass = kMesh(gl, glassMat, ST_IN, false); ST.glass.renderOrder = 1;
     ST.road = kMesh(rd, groundMat, ST_IN, false); ST.marks = kMesh(mk, markMat, ST_IN, false);
     ST.all.push(kMesh(rdW, groundMat, null, false), kMesh(mkW, markMat, null, false));
     ST.mesh.userData.info = {name:'Salak Tinggi ERL 站', tag:'车站',
@@ -457,7 +457,8 @@
     /* street lamps along the access road and coconut palms on the forecourt, as knock-down sets like the rest outside the gate */
     if (typeof outSet === 'function' && typeof outPostGeo !== 'undefined'){
       const P = kPath(ROADW), lamps = [];
-      for (let d = 30; d < P.L - 10; d += TOUCH ? 52 : 38){ const p = P.at(d), o = 6.2; lamps.push(outSpot(p.x - p.fz * o, p.z + p.fx * o, Math.atan2(p.fz, -p.fx), 1)); }
+      for (let d = 30; d < P.L - 10; d += TOUCH ? 52 : 38){ const o = 6.2; let p = P.at(d); const [ex, ez] = T(SX - 5, 1011); if (Math.hypot(p.x - p.fz * o - ex, p.z + p.fx * o - ez) < 9) p = P.at(Math.min(P.L, d + 16));   /* none right in front of the doors */
+        lamps.push(outSpot(p.x - p.fz * o, p.z + p.fx * o, Math.atan2(p.fz, -p.fx), 1)); }
       outSet('lamp', lamps, [[outPostGeo, M('#3b3f44', {metalness:.4, roughness:.5})], [outBulbGeo, bulbMat]], !TOUCH);
       if (typeof trunkGeo !== 'undefined'){ const palms = [], rr = mkRng(7071); for (let x = 684; x < 772; x += 14) if (Math.abs(x - SX) > 8) palms.push(outSpot(...T(x, 1017.6), rr() * 6.28, .85 + rr() * .3));
         outSet('tree', palms, [[trunkGeo, M('#ffffff', {vertexColors:true, roughness:.95})], [crownGeo, M('#ffffff', {side:THREE.DoubleSide, roughness:.8, vertexColors:true})]], true); }
@@ -468,55 +469,83 @@
   const homeLbl = addLabel('ERL 坐车 · 按 F', DOOR.x, SY + 4.2, DOOR.z, true); homeLbl.dead = true;
 
   /* ================= trains: 4-car sets, Desiro-like nose; KLIA Transit and KLIA Ekspres liveries ================= */
-  const CAR_L = 17, CAR_W = 2.9, GAP = .7, SPAN = CAR_L + GAP, DOORX = [-4.2, 4.2];
+  const CAR_L = 17, CAR_W = 2.92, GAP = .7, SPAN = CAR_L + GAP, DOORX = [-4.2, 4.2];
   const LIVERY = {transit:{name:'KLIA Transit', low:TEAL, acc:PURP, front:TEAL, cab:PURP}, ekspres:{name:'KLIA Ekspres', low:PURP, acc:'#f2b705', front:PURP, cab:'#f2b705'}};
   const trainGeos = {};
-  function carGeo(lv, kind){
-    const b = KB(), L2 = CAR_L / 2, W2 = CAR_W / 2, xn = L2 - 2.6, nose = kind === 'end', x1 = nose ? xn : L2, WHITE = '#f3f5f7', GLASS = '#1d2733', DOORC = '#e4e8ec';
-    const band = (y0, y1, col, xa, xb) => { for (const s of [1, -1]){ const z = s * W2; if (s > 0) kQuad(b, [xa, y0, z], [xb, y0, z], [xb, y1, z], [xa, y1, z], col); else kQuad(b, [xb, y0, z], [xa, y0, z], [xa, y1, z], [xb, y1, z], col); } };
-    band(.45, 1.05, '#3a3f45', -L2, x1); band(1.05, 1.8, lv.low, -L2, x1); band(1.8, 1.92, lv.acc, -L2, x1); band(1.92, 2.78, GLASS, -L2, x1); band(2.78, 3.55, WHITE, -L2, x1);
-    /* roof: two sloped edges and a flat top */
-    kQuad(b, [-L2, 3.55, W2], [x1, 3.55, W2], [x1, 3.85, W2 - .55], [-L2, 3.85, W2 - .55], '#e1e5e9'); kQuad(b, [x1, 3.55, -W2], [-L2, 3.55, -W2], [-L2, 3.85, -W2 + .55], [x1, 3.85, -W2 + .55], '#e1e5e9');
-    kQuad(b, [-L2, 3.85, W2 - .55], [x1, 3.85, W2 - .55], [x1, 3.85, -W2 + .55], [-L2, 3.85, -W2 + .55], '#d3d8dd');
-    kQuad(b, [-L2, .45, -W2], [x1, .45, -W2], [x1, .45, W2], [-L2, .45, W2], '#2a2e33');
-    /* the doors: two each side, leaves slightly proud of the body; the second car's front door stays dark (its leaves move separately) */
-    for (const dx of DOORX) for (const s of [1, -1]){
-      const z = s * (W2 + .012), xa = dx - .65, xb = dx + .65, dark = kind === 'board' && dx > 0;
-      const col = dark ? '#20262c' : DOORC, win = dark ? '#20262c' : GLASS;
-      if (s > 0){ kQuad(b, [xa, 1.1, z], [xb, 1.1, z], [xb, 3.05, z], [xa, 3.05, z], col); kQuad(b, [xa + .15, 2.0, z + .002], [xb - .15, 2.0, z + .002], [xb - .15, 2.85, z + .002], [xa + .15, 2.85, z + .002], win); }
-      else { kQuad(b, [xb, 1.1, z], [xa, 1.1, z], [xa, 3.05, z], [xb, 3.05, z], col); kQuad(b, [xb - .15, 2.0, z - .002], [xa + .15, 2.0, z - .002], [xa + .15, 2.85, z - .002], [xb - .15, 2.85, z - .002], win); }
-    }
-    /* car ends (gangways) */
-    const endF = (x, dir) => { if (dir > 0) kQuad(b, [x, .45, W2], [x, .45, -W2], [x, 3.85, -W2], [x, 3.85, W2], '#3b4047'); else kQuad(b, [x, .45, -W2], [x, .45, W2], [x, 3.85, W2], [x, 3.85, -W2], '#3b4047'); };
-    endF(-L2, -1); if (!nose) endF(L2, 1);
-    if (nose){
-      /* the nose: side profile from the bottom, round the front, back over the cab roof */
-      const P = [[xn, .45], [L2 - .08, .45], [L2, 1.05], [L2 - .12, 1.8], [L2 - 1.05, 2.95], [xn + .6, 3.62], [xn, 3.85]];
-      for (const s of [1, -1]){ const pts = P.map(([x, y]) => [x, y, s * W2]); kPoly(b, s > 0 ? pts : pts.slice().reverse(), WHITE); }
-      const cols = ['#2a2e33', '#3a3f45', lv.front, GLASS, WHITE, WHITE];
-      for (let i = 0; i < P.length - 1; i++){ const [xa, ya] = P[i], [xb, yb] = P[i + 1]; kQuad(b, [xa, ya, W2], [xa, ya, -W2], [xb, yb, -W2], [xb, yb, W2], cols[i]); }
-      /* livery wrapping onto the nose sides, cab side windows, headlights */
-      for (const s of [1, -1]){ const z = s * (W2 + .01), q = [[xn, 1.05, z], [L2 - .02, 1.05, z], [L2 - .1, 1.75, z], [xn, 1.92, z]], w = [[xn + .35, 1.95, z], [xn + 1.25, 1.95, z], [xn + 1.25, 2.75, z], [xn + .35, 2.75, z]], a = [[xn, 1.8, z], [L2 - .1, 1.75, z], [L2 - .2, 1.92, z], [xn, 1.92, z]];
-        for (const pts of [q, a, w]) kPoly(b, s > 0 ? pts : pts.slice().reverse(), pts === q ? lv.low : pts === a ? lv.acc : GLASS); }
-      for (const s of [1, -1]) kSign(b, 'x', L2 + .005, s * .95 - .24, s * .95 + .24, 1.18, 1.4, 1, null, '#fffbe6');
-    }
-    /* bogies, roof air-conditioning; a pantograph on the middle cars */
-    for (const bx of [-L2 + 2.6, L2 - 2.6]) kBox(b, bx - 1.3, .1, -1.05, bx + 1.3, .62, 1.05, '#24272b', '');
-    kBox(b, -3, 3.85, -.75, 3, 4.15, .75, '#c6ccd2');
-    if (kind !== 'end'){ kBox(b, 4.5, 3.85, -.5, 6.5, 4.0, .5, '#555b61'); kBox(b, 5.4, 4.0, -.04, 5.6, 4.9, .04, '#444a50'); kBox(b, 4.6, 4.85, -.6, 6.4, 4.92, .6, '#444a50'); }
-    const geo = kGeo(b); geo.userData.keep = true; return geo;
+  /* round off a hard-edged mesh: faces that meet at less than ~40° share a normal */
+  function kSmooth(geo){
+    const P = geo.attributes.position, N = geo.attributes.normal, m = new Map(), n = P.count, out = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++){ const k = Math.round(P.getX(i) * 500) + ',' + Math.round(P.getY(i) * 500) + ',' + Math.round(P.getZ(i) * 500); let a = m.get(k); if (!a) m.set(k, a = []); a.push(i); }
+    for (const a of m.values()) for (const i of a){ let x = 0, y = 0, z = 0; for (const j of a) if (N.getX(i) * N.getX(j) + N.getY(i) * N.getY(j) + N.getZ(i) * N.getZ(j) > .76){ x += N.getX(j); y += N.getY(j); z += N.getZ(j); } const l = Math.hypot(x, y, z) || 1; out[i * 3] = x / l; out[i * 3 + 1] = y / l; out[i * 3 + 2] = z / l; }
+    geo.setAttribute('normal', new THREE.BufferAttribute(out, 3)); return geo;
   }
-  const trainMat = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.42, metalness:.12}); trainMat.userData.keep = true;
+  /* what is behind the glass (warm light, seat backs, heads), the side lettering and the destination board over the cab; drawn once, shared by every train */
+  let trainTex = null;
+  function trainAtlas(){
+    if (trainTex) return trainTex;
+    const A = trainTex = kAtlas(1024, 256), c = A.c, rr = mkRng(77), R = A.R;
+    A.win = R(24, 40, 1000, 60); A.name = R(24, 110, 420, 60); A.nameE = R(454, 110, 420, 60); A.dst = R(24, 180, 260, 50); A.dstE = R(300, 180, 260, 50);
+    { const r = A.win, G = c.createLinearGradient(0, r.y, 0, r.y + r.h); G.addColorStop(0, '#fff1cc'); G.addColorStop(.12, '#a89c84'); G.addColorStop(.6, '#5d5a58'); G.addColorStop(1, '#33323a'); c.fillStyle = G; c.fillRect(r.x, r.y, r.w, r.h);
+      for (let i = 0; i < 25; i++){ const x = r.x + i * 40 + 6; c.fillStyle = '#5b2a86'; c.fillRect(x, r.y + 34, 13, 26); c.fillStyle = '#7b3fb0'; c.fillRect(x, r.y + 32, 13, 4); if (rr() < .55){ c.fillStyle = ['#e8a72c', '#f0c040', '#f29bb5', '#f3f1ea', '#5d9fd6'][(rr() * 5) | 0]; c.beginPath(); c.ellipse(x + 23, r.y + 40, 10, 18, 0, 0, 7); c.fill(); c.fillStyle = '#20242a'; c.beginPath(); c.arc(x + 19, r.y + 30, 2.2, 0, 7); c.arc(x + 28, r.y + 30, 2.2, 0, 7); c.fill(); } }
+      c.fillStyle = '#15181d'; for (let i = 0; i <= 8; i++) c.fillRect(r.x + i * 125 - 5, r.y, 10, r.h); c.fillRect(r.x, r.y, r.w, 3); c.fillRect(r.x, r.y + r.h - 3, r.w, 3); c.fillStyle = 'rgba(190,220,240,.13)'; for (let i = 0; i < 8; i++){ c.beginPath(); const x = r.x + i * 125; c.moveTo(x + 30, r.y); c.lineTo(x + 70, r.y); c.lineTo(x + 30, r.y + r.h); c.lineTo(x - 10 + 20, r.y + r.h); c.fill(); } }
+    const word = (r, bg, a, b, cb) => { c.fillStyle = bg; c.fillRect(r.x, r.y, r.w, r.h); c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillStyle = '#ffffff'; c.font = `900 40px ${FONT}`; c.fillText(a, r.x + 14, r.y + 32); const w = c.measureText(a).width; c.fillStyle = cb; c.font = `italic 700 34px ${FONT}`; c.fillText(b, r.x + 26 + w, r.y + 33); };
+    word(A.name, TEAL, 'KLIA', 'transit', '#e8f8ff'); word(A.nameE, PURP, 'KLIA', 'ekspres', '#ffd23a');
+    for (const [r, s] of [[A.dst, 'KLIA Transit'], [A.dstE, 'KLIA Ekspres']]){ c.fillStyle = '#0b0c0e'; c.fillRect(r.x, r.y, r.w, r.h); c.fillStyle = '#ffa63d'; c.font = `800 32px ${FONT}`; c.textAlign = 'center'; c.fillText(s, r.x + r.w / 2, r.y + 27); }
+    A.done(); A.tex.userData = {keep:true}; A.glow.dispose(); return A;
+  }
+  function carGeo(lv, kind){
+    const A = trainAtlas(), eks = lv === LIVERY.ekspres, b = KB(), li = KB(), L2 = CAR_L / 2, nose = kind === 'end', NL = 3.4, x1 = nose ? L2 - NL : L2, WHITE = '#f5f6f8', GLASS = '#171c23';
+    /* the cross-section, from the skirt up over the roof: [z, y, colour of the panel above it] */
+    const S = [[1.28, .42, '#33373d'], [1.4, .78, '#33373d'], [1.44, 1.05, lv.low], [1.46, 1.74, lv.acc], [1.46, 1.88, GLASS], [1.445, 2.84, WHITE], [1.41, 3.12, WHITE], [1.29, 3.4, WHITE], [1.05, 3.62, '#dfe3e7'], [.62, 3.78, '#cfd4d9'], [0, 3.84, null]];
+    const q = (P0, P1, P2, P3, col, out) => { const a = [P1[0] - P0[0], P1[1] - P0[1], P1[2] - P0[2]], d = [P2[0] - P0[0], P2[1] - P0[1], P2[2] - P0[2]], n = [a[1] * d[2] - a[2] * d[1], a[2] * d[0] - a[0] * d[2], a[0] * d[1] - a[1] * d[0]]; if (n[0] * out[0] + n[1] * out[1] + n[2] * out[2] < 0) kQuad(b, P3, P2, P1, P0, col); else kQuad(b, P0, P1, P2, P3, col); };
+    const open = kind === 'board' ? [DOORX[1] - .66, DOORX[1] + .66] : null;
+    for (const s of [1, -1]) for (let i = 0; i < S.length - 1; i++){ const [z0, y0, col] = S[i], [z1, y1] = S[i + 1], side = y0 >= .78 && y1 <= 3.13;
+      for (const [xa, xb] of open && side ? [[-L2, open[0]], [open[1], x1]] : [[-L2, x1]]) q([xa, y0, s * z0], [xb, y0, s * z0], [xb, y1, s * z1], [xa, y1, s * z1], col, [0, .3, s]); }
+    kQuad(b, [-L2, .42, -1.28], [L2 - 1, .42, -1.28], [L2 - 1, .42, 1.28], [-L2, .42, 1.28], '#22252a');
+    /* side windows and lettering */
+    const win = (xa, xb) => { const k0 = (xa + L2) / CAR_L, k1 = (xb + L2) / CAR_L, r = A.win, u = r.u1 - r.u0, rr = Object.assign({}, r, {u0:r.u0 + u * k0, u1:r.u0 + u * k1}); for (const s of [1, -1]) kSign(li, 'z', s * 1.468, xa, xb, 1.98, 2.76, s, rr, '#ffffff'); };
+    { const cuts = [-L2 + .5]; for (const dx of DOORX) if (!(nose && dx > 0 && dx + .9 > x1)) cuts.push(dx - .8, dx + .8); cuts.push(x1 - (nose ? .1 : .5)); for (let i = 0; i < cuts.length; i += 2) if (cuts[i + 1] - cuts[i] > .4) win(cuts[i], cuts[i + 1]); }
+    for (const s of [1, -1]) kSign(li, 'z', s * 1.468, -1.75, 1.75, 1.16, 1.66, s, eks ? A.nameE : A.name, '#ffffff');
+    /* the doors: grey leaves with a tall window, a yellow edge, a light over them */
+    for (const dx of DOORX) for (const s of [1, -1]){ const ds = dx > 0 && open, xa = dx - .65, xb = dx + .65;
+      kBox(b, xa - .07, 1.0, s * 1.43, xa, 3.12, s * 1.5, '#2a2e34', ''); kBox(b, xb, 1.0, s * 1.43, xb + .07, 3.12, s * 1.5, '#2a2e34', ''); kBox(b, xa - .07, 3.06, s * 1.4, xb + .07, 3.14, s * 1.5, '#2a2e34', ''); kBox(b, xa, .98, s * 1.4, xb, 1.05, s * 1.56, '#c9ced3', ''); kBox(li, dx - .1, 3.16, s * 1.36, dx + .1, 3.22, s * 1.46, '#ffb03a', '');
+      if (!ds){ kSign(b, 'z', s * 1.482, xa, xb, 1.05, 3.06, s, null, '#dfe3e8'); for (const k of [-1, 1]) kSign(b, 'z', s * 1.486, dx + (k < 0 ? -.55 : .1), dx + (k < 0 ? -.1 : .55), 1.75, 2.85, s, null, GLASS); kSign(b, 'z', s * 1.487, dx - .015, dx + .015, 1.05, 3.06, s, null, '#3a3f45'); } }
+    /* inside the doorway that opens: lit walls, floor, a yellow pole, seat ends */
+    if (open){ kRoom(li, 1.7, 1.06, -1.38, 6.7, 3.1, 1.38, '#d9dde0', '#8a8d95', '#f6f3ea', 'nz pz'); for (const s of [1, -1]) for (const [xa, xb] of [[1.7, open[0]], [open[1], 6.7]]) kSign(li, 'z', s * 1.38, xa, xb, 1.06, 3.1, -s, null, '#d9dde0'); kBox(li, 2, 3.05, -.12, 6.4, 3.09, .12, '#ffffff', ''); for (const x of [3.35, 5.05]) kBox(li, x - .03, 1.06, -.03, x + .03, 3.1, .03, '#f2c230', '');
+      for (const x of [1.9, 5.7]) for (const s of [1, -1]){ kBox(li, x, 1.06, s * .55, x + .8, 1.55, s * 1.36, '#6b2fa0', ''); kBox(li, x + (x < 3 ? 0 : .66), 1.55, s * .55, x + (x < 3 ? .14 : .8), 2.3, s * 1.36, '#7b3fb0', ''); } }
+    const endF = (x, dir) => { kPoly(b, (dir > 0 ? S.map(p => [x, p[1], p[0]]).concat(S.slice(0, -1).reverse().map(p => [x, p[1], -p[0]])) : S.map(p => [x, p[1], -p[0]]).concat(S.slice(0, -1).reverse().map(p => [x, p[1], p[0]]))).reverse(), '#3b4047'); kBox(b, x, .9, -.62, x + dir * GAP / 2, 3.1, .62, '#24272b', ''); };
+    endF(-L2, -1); if (!nose) endF(L2, 1);
+    /* the nose: the section narrows and leans back towards the top; white, a black windscreen that wraps round, the livery colour below it */
+    if (nose){
+      const T = 7, lean = y => y < 1.2 ? 1 - .05 * (1.2 - y) : 1 - .56 * Math.pow((y - 1.2) / 2.64, 1.35), P = (i, t, s) => { const [z, y] = S[i], y2 = y > 3.3 ? y - (y - 3.3) * .55 * t * t : y; return [x1 + NL * lean(y) * Math.sin(t * Math.PI / 2 * .999), y2, s * z * (1 - .4 * Math.pow(t, 2.6))]; };
+      const colOf = (i, t) => { const c = S[i][2]; if (i === 4) return t < .22 ? WHITE : GLASS; if (i === 5 || i === 6) return t > .62 ? GLASS : WHITE; return c; };
+      for (const s of [1, -1]) for (let i = 0; i < S.length - 1; i++) for (let k = 0; k < T; k++) q(P(i, k / T, s), P(i, (k + 1) / T, s), P(i + 1, (k + 1) / T, s), P(i + 1, k / T, s), colOf(i, (k + .5) / T), [.4, .3, s]);
+      const F = (i, u) => { const a = P(i, 1, 1); return [a[0] + .34 * (1 - u * u), a[1], a[2] * u]; }, N = 8;
+      for (let i = 0; i < S.length - 1; i++) for (let k = 0; k < N; k++){ const u0 = -1 + 2 * k / N, u1 = -1 + 2 * (k + 1) / N; q(F(i, u0), F(i, u1), F(i + 1, u1), F(i + 1, u0), i < 2 ? '#2a2e33' : i === 2 ? lv.front : i === 3 ? lv.acc : i <= 6 ? GLASS : WHITE, [1, .5, 0]); }
+      /* headlights, the destination board, a wiper, a coupler */
+      for (const s of [1, -1]){ kBox(li, L2 + .02, 1.32, s * .52, L2 + .24, 1.5, s * .8, '#fffbe8', ''); kBox(li, L2 - .02, 1.1, s * .56, L2 + .2, 1.2, s * .78, '#ffe9b0', ''); }
+      { const y0 = 2.96, y1 = 3.2, xf = y => x1 + NL * lean(y) + .33; kQuad(li, [xf(y0) + .02, y0, .5], [xf(y0) + .02, y0, -.5], [xf(y1) + .02, y1, -.5], [xf(y1) + .02, y1, .5], '#ffffff', eks ? A.dstE : A.dst); kQuad(b, [xf(1.95) + .02, 1.95, .1], [xf(1.95) + .02, 1.95, .05], [xf(2.7) + .02, 2.7, -.42], [xf(2.7) + .02, 2.7, -.37], '#4a4f55'); }
+      kBox(b, L2 - .1, .55, -.2, L2 + .5, .85, .2, '#1b1d21', '');
+    }
+    /* bogies with wheels, boxes under the floor, roof units, a pantograph on the middle cars */
+    for (const bx of [-L2 + 2.6, L2 - (nose ? 3.6 : 2.6)]){ kBox(b, bx - 1.35, .2, -1.12, bx + 1.35, .5, 1.12, '#1d2024', ''); for (const w of [-.85, .85]) for (const s of [1, -1]){ const pts = []; for (let k = 0; k < 12; k++){ const a = k / 12 * 6.283 * -s; pts.push([bx + w + Math.cos(a) * .36, .36 + Math.sin(a) * .36, s * 1.14]); } kPoly(b, s > 0 ? pts.reverse() : pts.reverse(), '#5a6067'); } }
+    for (const [x, w] of [[-1.6, 1.3], [.9, 1.6]]) kBox(b, x, .12, -1.2, x + w, .5, 1.2, '#2b2f35', '');
+    for (const x of [-4.6, 0]) kBox(b, x, 3.76, -.72, x + 2.8, 4.02, .72, '#b9c0c7', '');
+    if (!nose){ kBox(b, 4.5, 3.8, -.5, 6.5, 3.96, .5, '#555b61', ''); kBox(b, 5.4, 3.96, -.04, 5.6, 4.9, .04, '#444a50', ''); kBox(b, 4.6, 4.85, -.6, 6.4, 4.92, .6, '#444a50', ''); }
+    const geo = kSmooth(kGeo(b)), lit = kGeo(li); geo.userData.keep = lit.userData.keep = true; return {geo, lit};
+  }
+  const trainMat = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.3, metalness:.1}); trainMat.userData.keep = true;
+  let litMat = null;
   function geosOf(lv){ if (!trainGeos[lv]) trainGeos[lv] = {end:carGeo(LIVERY[lv], 'end'), mid:carGeo(LIVERY[lv], 'mid'), board:carGeo(LIVERY[lv], 'board')}; return trainGeos[lv]; }
-  /* a train: four car meshes and the two sliding door pairs of the second car's front doors (one each side) */
+  /* a train: four car meshes (each with what shines on it) and the two sliding door pairs of the second car's front doors (one each side) */
   function makeTrain(lv){
-    const G = geosOf(lv), root = new THREE.Group(), cars = [G.end, G.board, G.mid, G.end].map(geo => { const m = new THREE.Mesh(geo, trainMat); m.castShadow = !TOUCH; m.receiveShadow = true; root.add(m); return m; });
-    const leafGeo = new THREE.BoxGeometry(.66, 1.95, .05), leafMat = new THREE.MeshStandardMaterial({color:'#e4e8ec', roughness:.35}), doors = {};
-    leafGeo.userData.keep = true;
-    for (const s of [1, -1]){ const dg = new THREE.Group(), a = new THREE.Mesh(leafGeo, leafMat), c = new THREE.Mesh(leafGeo, leafMat);
-      dg.position.set(DOORX[1], 2.075, s * (CAR_W / 2 + .045)); a.position.x = -.33; c.position.x = .33; dg.add(a, c);
-      const btn = new THREE.Mesh(new THREE.CircleGeometry(.09, 12), new THREE.MeshBasicMaterial({color:'#39e07a'}));
-      btn.position.set(.95, .1, s * .03); btn.rotation.y = s > 0 ? 0 : Math.PI; dg.add(btn); cars[1].add(dg); doors[s] = {g:dg, a, c, btn, open:0}; }
+    if (!litMat){ litMat = new THREE.MeshBasicMaterial({vertexColors:true, map:trainAtlas().tex}); litMat.userData.keep = true; }
+    const G = geosOf(lv), root = new THREE.Group(), cars = [G.end, G.board, G.mid, G.end].map(q => { const m = new THREE.Mesh(q.geo, trainMat); m.castShadow = !TOUCH; m.receiveShadow = true; m.add(new THREE.Mesh(q.lit, litMat)); root.add(m); return m; });
+    const lb = KB(); kBox(lb, -.33, -1.0, -.025, .33, 1.0, .025, '#dfe3e8', ''); kBox(lb, -.23, -.3, -.03, .23, .8, .03, '#171c23', ''); const leafGeo = kGeo(lb), doors = {}; leafGeo.userData.keep = true;
+    for (const s of [1, -1]){ const dg = new THREE.Group(), a = new THREE.Mesh(leafGeo, trainMat), c = new THREE.Mesh(leafGeo, trainMat);
+      dg.position.set(DOORX[1], 2.055, s * (CAR_W / 2 + .06)); a.position.x = -.33; c.position.x = .33; dg.add(a, c);
+      const btn = new THREE.Mesh(new THREE.CircleGeometry(.1, 16), new THREE.MeshBasicMaterial({color:'#39e07a'}));
+      btn.position.set(.98, 0, s * .03); btn.rotation.y = s > 0 ? 0 : Math.PI; dg.add(btn); cars[1].add(dg); doors[s] = {g:dg, a, c, btn, open:0}; }
     root.visible = false; scene.add(root);
     return {lv, root, cars, doors, path:null, s:0, v:0};
   }
@@ -570,79 +599,83 @@
   }
 
   /* ================= the ride: an off-map carriage with the land streaming past its windows ================= */
-  const RIDE = {x:-700, z:-2350, g:null, palms:null, poles:null, ps:[], sign:null, sc:null};
+  const RIDE = {x:-700, z:-2350, g:null, palms:null, poles:null, ps:[], tick:null, t:0,
+    light:{d:[.34, .5, -.8], hi:.9, si:2.1, hs:'#fff6ea', hg:'#cfc6b8', sc:'#ffe2b4', glow:1, bg:'#cfe4ef', top:'#5d9ade'}};
   function rideBuild(nextName){
     if (RIDE.g) rideFree();
-    const gr = RIDE.g = new THREE.Group(), b = KB(), X = RIDE.x, Z = RIDE.z, L2 = 8.5, W2 = 1.42, Hc = 2.35;
-    /* carriage: floor, purple seats along both sides, windows (wall below and above the glass only), grab poles, lights */
-    kQuad(b, [X - L2, .02, Z + W2], [X + L2, .02, Z + W2], [X + L2, .02, Z - W2], [X - L2, .02, Z - W2], '#7d7f86');
-    kQuad(b, [X - L2, Hc, Z - W2], [X + L2, Hc, Z - W2], [X + L2, Hc, Z + W2], [X - L2, Hc, Z + W2], '#eceef0');
-    for (const s of [1, -1]){ const z = Z + s * W2, dir = -s;
-      kSign(b, 'z', z, X - L2, X + L2, 0, .95, dir, null, '#e6e9ec'); kSign(b, 'z', z, X - L2, X + L2, 1.85, Hc, dir, null, '#e6e9ec');
-      for (let x = X - L2; x <= X + L2; x += 2.4) kBox(b, x - .07, .95, z - .04, x + .07, 1.85, z + .04, '#c9ced3', '');
-      for (let x = X - L2 + .6; x < X + L2 - 1; x += 3.4){ kBox(b, x, .35, z - s * .55, x + 2.6, .5, z - s * .02, '#6b2fa0', 'ny'); kBox(b, x, .5, z - s * .12, x + 2.6, 1.0, z - s * .02, '#7b3fb0', 'ny'); }
-      for (let x = X - L2 + 2; x < X + L2; x += 4) kBox(b, x - .03, 0, z - s * .7, x + .03, Hc, z - s * .64, '#c9ced3', ''); }
-    for (const x of [X - L2, X + L2]) kSign(b, 'x', x, Z - W2, Z + W2, 0, Hc, x < X ? 1 : -1, null, '#d5d8dc');
-    kBox(b, X - L2, Hc - .06, Z - .2, X + L2, Hc - .02, Z + .2, '#fffbe6', '');
-    gr.add(new THREE.Mesh(kGeo(b), new THREE.MeshStandardMaterial({vertexColors:true, roughness:.6, emissive:'#3c3c3c'})));
-    /* the "next station" strip over the doors */
-    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 64; const c = cv.getContext('2d');
-    c.fillStyle = '#111418'; c.fillRect(0, 0, 512, 64); c.fillStyle = '#ff9a3d'; c.font = `700 30px ${FONT}`; c.textBaseline = 'middle'; c.fillText('下一站 Next: ' + nextName, 14, 33);
-    const st = new THREE.Mesh(new THREE.PlaneGeometry(2.6, .32), new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv)}));
-    st.position.set(X - 1, Hc - .3, Z + W2 - .05); st.rotation.y = Math.PI; gr.add(st);
-    /* outside: green ground and a strip of oil palms and catenary poles that loops past */
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 300), M('#4f7a3b', {roughness:.95})); ground.rotation.x = -Math.PI / 2; ground.position.set(X, -.6, Z); gr.add(ground);
-    const palmGeo = typeof oilPalmGeo !== 'undefined' ? oilPalmGeo : new THREE.ConeGeometry(2, 6, 6);
-    const pm = new THREE.InstancedMesh(palmGeo, M('#ffffff', {vertexColors:typeof oilPalmGeo !== 'undefined', side:THREE.DoubleSide, roughness:.85}), 70); pm.geometry.userData.keep = true; pm.frustumCulled = false;
-    const poleGeo = new THREE.BoxGeometry(.25, 7, .25).translate(0, 3, 0), po = new THREE.InstancedMesh(poleGeo, M('#8e959b'), 14); po.frustumCulled = false;
-    RIDE.ps = []; const rr = mkRng(99);
-    for (let i = 0; i < 70; i++) RIDE.ps.push({x:X - 300 + rr() * 600, z:Z + (rr() < .5 ? -1 : 1) * (7 + rr() * 60), s:.8 + rr() * .5, r:rr() * 6.28});
-    gr.add(pm, po); RIDE.palms = pm; RIDE.poles = po; scene.add(gr);
+    const H = window.XHall, few = TOUCH || XQ.tier === 0, gr = RIDE.g = new THREE.Group(), X = RIDE.x, Z = RIDE.z, L2 = 8.6, W2 = 1.78, Hc = 2.75, A = kAtlas(1024, 256), b = KB(), li = KB(), WALL = '#e9ebec', FR = '#4a5058'; RIDE.t = 0;
+    const box = (x0, y0, z0, x1, y1, z1, c, s) => kBox(b, X + x0, y0, Z + z0, X + x1, y1, Z + z1, c, s), lit = (x0, y0, z0, x1, y1, z1, c) => kBox(li, X + x0, y0, Z + z0, X + x1, y1, Z + z1, c, '');
+    /* pictures: the next-station strip, the line map over the doors, two adverts */
+    const c = A.c, led = A.R(24, 0, 500, 60), map = A.R(24, 70, 700, 70), ad = A.R(540, 0, 220, 60), ad2 = A.R(24, 150, 380, 100); c.textBaseline = 'middle';
+    c.fillStyle = '#0c0d10'; c.fillRect(led.x, led.y, led.w, led.h); c.fillStyle = '#ff9a3d'; c.font = `800 30px ${FONT}`; c.fillText('下一站 Next: ' + nextName, led.x + 14, led.y + 32, 470);
+    c.fillStyle = '#ffffff'; c.fillRect(map.x, map.y, map.w, map.h); c.strokeStyle = PURP2; c.lineWidth = 7; c.beginPath(); c.moveTo(map.x + 40, map.y + 24); c.lineTo(map.x + 660, map.y + 24); c.stroke(); ['KL Sentral', 'Bdr Tasik Selatan', 'Putrajaya', 'Salak Tinggi', 'KLIA T1', 'KLIA T2'].forEach((s, i) => { const x = map.x + 50 + i * 120; c.fillStyle = i === 3 ? '#ffcf24' : '#ffffff'; c.beginPath(); c.arc(x, map.y + 24, 9, 0, 7); c.fill(); c.strokeStyle = PURP; c.lineWidth = 4; c.stroke(); c.fillStyle = '#2a2d33'; c.textAlign = 'center'; c.font = `700 14px ${FONT}`; c.fillText(s, x, map.y + 52); }); c.textAlign = 'left';
+    c.fillStyle = TEAL; c.fillRect(ad.x, ad.y, ad.w, ad.h); c.fillStyle = '#fff'; c.font = `900 30px ${FONT}`; c.fillText('KLIA transit', ad.x + 16, ad.y + 32); H.welcome && (() => { const cv = document.createElement('canvas'); cv.width = 760; cv.height = 330; H.welcome(cv.getContext('2d'), {x:0, y:0, w:760, h:330}); c.drawImage(cv, 0, 0, 760, 200, ad2.x, ad2.y, ad2.w, ad2.h); })(); A.done(); A.glow.dispose();
+    /* shell: floor, walls with a long row of windows, curved shoulders, a ceiling with two light lines */
+    for (const s of [1, -1]){ const z = Z + s * W2, dir = -s; for (const [y0, y1, col] of [[.02, .3, '#6d7078'], [.3, .98, WALL], [2.12, 2.4, WALL]]) kSign(b, 'z', z, X - L2, X + L2, y0, y1, dir, null, col);
+      kQuad(b, ...(s > 0 ? [[X + L2, 2.4, z], [X - L2, 2.4, z], [X - L2, Hc, z - s * .45], [X + L2, Hc, z - s * .45]] : [[X - L2, 2.4, z], [X + L2, 2.4, z], [X + L2, Hc, z - s * .45], [X - L2, Hc, z - s * .45]]), '#f4f3ef');
+      for (let x = -L2; x < L2 + .1; x += 2.866) box(x - .13, .98, s * W2 - .05, x + .13, 2.12, s * W2 + .1, WALL, ''); box(-L2, .94, s * W2 - s * .16, L2, 1.0, s * W2 + s * .1, FR, ''); box(-L2, 2.08, s * W2 - .05, L2, 2.14, s * W2 + .08, FR, '');
+      lit(-L2 + .2, Hc - .05, s * .62 - .09, L2 - .2, Hc - .01, s * .62 + .09, '#fffaf0'); box(-L2, 2.32, s * (W2 - .55) - .02, L2, 2.36, s * (W2 - .55) + .02, '#c9ced3', ''); for (let x = -L2 + 1.4; x < L2; x += 2.866) box(x - .02, 2.36, s * (W2 - .55) - .02, x + .02, Hc, s * (W2 - .55) + .02, '#c9ced3', '');
+      kSign(li, 'z', z - s * .02, X - 1.4, X + 1.4, 2.16, 2.38, dir, map, '#ffffff'); kSign(li, 'z', z - s * .02, X - 5.4, X - 4.4, 2.15, 2.39, dir, ad, '#ffffff'); }
+    kQuad(b, [X - L2, .02, Z + W2], [X + L2, .02, Z + W2], [X + L2, .02, Z - W2], [X - L2, .02, Z - W2], '#8b8e96'); kQuad(b, [X - L2, Hc, Z - 1.33], [X + L2, Hc, Z - 1.33], [X + L2, Hc, Z + 1.33], [X - L2, Hc, Z + 1.33], '#f4f3ef'); kFlat(b, X - L2, Z - .34, X + L2, Z + .34, .026, '#6d7078');
+    for (const s of [1, -1]){ kSign(b, 'x', X + s * L2, Z - W2, Z + W2, 0, Hc, -s, null, '#dfe2e4'); box(s * L2 - s * .06, .02, -.55, s * L2, 2.1, .55, '#9aa1a8', ''); box(s * L2 - s * .09, .9, -.38, s * L2 - s * .05, 1.9, .38, '#3b4149', ''); kSign(li, 'x', X + s * (L2 - .08), Z - 1.15, Z + 1.15, 2.2, 2.48, -s, led, '#ffffff'); }
+    /* seats in facing pairs, headrests, yellow grips */
+    const seats = []; for (let k = -3; k <= 3; k++) for (const s of [1, -1]) for (const f of [1, -1]){ const x = k * 2.866 + (f > 0 ? -1.05 : 1.05) + 1.433, z0 = s * .5, z1 = s * (W2 - .06); if (Math.abs(x) > L2 - .7) continue;
+      box(x - .42, .5, z0, x + .42, .68, z1, '#6b2fa0', ''); box(x - f * .5 - .09, .5, z0, x - f * .5 + .09, 1.62, z1, '#7b3fb0', ''); box(x - f * .5 - .1, 1.36, z0 + s * .04, x - f * .5 + .1, 1.58, z1, '#e8e4f0', ''); box(x - .3, .02, z0 + s * .3, x + .3, .5, z1 - s * .3, '#9aa1a8', ''); box(x - f * .5 - .11, 1.3, z0 - s * .03, x - f * .5 + .11, 1.36, z0 + s * .04, '#f2c230', ''); seats.push([x, s * 1.12, f]); }
+    for (const x of [-5.7, 5.7]) for (const s of [1, -1]) box(x - .025, .02, s * .42 - .025, x + .025, Hc, s * .42 + .025, '#f2c230', '');
+    const LF = H.lightOf({lamps:[-6, -3, 0, 3, 6].flatMap(x => [[x, Hc - .02, -.6, .055, 1.4, .8], [x, Hc - .02, .6, .055, 1.4, .8]]), base:[.62, .62, .63], cut:30, more(x, y, z, nx, ny, nz, o){ const w = .26 * Math.max(0, nz) + .12; o[0] += w; o[1] += w; o[2] += w * 1.1; const a = .74 + .26 * Math.min(1, y / 1.1); for (let i = 0; i < 3; i++) o[i] *= ny > .5 && y < .1 ? .85 : a; if (ny < -.5) for (let i = 0; i < 3; i++) o[i] += .3; }});
+    const q = H.cook(b, LF, .9, X, Z), solid = new THREE.Mesh(q.solid, new THREE.MeshStandardMaterial({vertexColors:true, roughness:.55})); solid.castShadow = solid.receiveShadow = true; gr.add(solid, new THREE.Mesh(kGeo(li), new THREE.MeshBasicMaterial({vertexColors:true, map:A.tex})));
+    { const gl = KB(); for (const s of [1, -1]) kSign(gl, 'z', Z + s * (W2 + .02), X - L2, X + L2, .98, 2.12, -s, null, '#ffffff'); const m = new THREE.Mesh(kGeo(gl), new THREE.MeshBasicMaterial({color:'#dff0fa', transparent:true, opacity:.07, depthWrite:false, side:THREE.DoubleSide})); m.renderOrder = 2; gr.add(m); }
+    /* passengers; you sit by the north window at seat `me` */
+    const me = seats.findIndex(s => s[1] < 0 && s[2] > 0 && Math.abs(s[0]) < 1.6); RIDE.me = seats[me < 0 ? 0 : me]; const r2 = mkRng(31), list = [];
+    seats.forEach((s, i) => { if (i === me) return; const opp = s[1] < 0 && Math.abs(s[0] - RIDE.me[0]) < 2.2; if (!opp && s[0] < 3.2 && r2() < (few ? .3 : .55)) list.push({i:(i * 5 + 1) % 6, how:'sit', x:s[0], y:-.06, z:s[1], h:s[2] * Math.PI / 2}); }); const P = H.people(gr, list, {gx:X, gz:Z}); P.update(0, 0);
+    /* outside: a second track and its gravel, grass, a hedge of shrubs close by, rows of oil palms, a long line of hills */
+    const strip = (z0, z1, y, t, rep) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(600, z1 - z0), new THREE.MeshStandardMaterial({map:t, roughness:.95})); m.rotation.x = -Math.PI / 2; m.position.set(X, y, Z + (z0 + z1) / 2); m.receiveShadow = true; gr.add(m); return {t, rep}; }, tx = [];
+    const noiseT = (base, dots, rep, size) => H.tex(256, 256, (x, w) => { const r = mkRng(size); x.fillStyle = base; x.fillRect(0, 0, w, w); for (let i = 0; i < 1600; i++){ x.fillStyle = dots[(r() * dots.length) | 0]; x.fillRect(r() * w, r() * w, 2 + r() * 5, 1 + r() * 2); } }, rep);
+    for (const s of [1, -1]){ tx.push(strip(s * 60 - 53, s * 60 + 53, -1.3, noiseT('#5d8a42', ['#4f7a39', '#6c9c4c', '#7dac55', '#8a7a4a'], [40, 7], 5), 40)); }
+    tx.push(strip(-7.2, 7.2, -1.24, noiseT('#8b847a', ['#746e65', '#a39c91', '#5f5a53'], [60, 1.5], 6), 60));
+    { const o = KB(); for (const s of [1, -1]) for (const w of [-.72, .72]) kBox(o, X - 300, -1.2, Z + s * 4.6 + w - .04, X + 300, -1.02, Z + s * 4.6 + w + .04, '#b9bfc6'); gr.add(new THREE.Mesh(kGeo(o), new THREE.MeshStandardMaterial({vertexColors:true, roughness:.35, metalness:.4}))); }
+    const palmGeo = typeof oilPalmGeo !== 'undefined' ? oilPalmGeo : new THREE.ConeGeometry(2, 6, 6); palmGeo.userData.keep = true;
+    const n = few ? 80 : 170, pm = new THREE.InstancedMesh(palmGeo, new THREE.MeshStandardMaterial({vertexColors:typeof oilPalmGeo !== 'undefined', side:THREE.DoubleSide, roughness:.85}), n); pm.frustumCulled = false;
+    const bushG = []; H.plant(bushG, 0, 0, 1.5, {n:few ? 7 : 12, rr:mkRng(2), bare:true, y:0, col:'#4d8a38'}); const nb = few ? 40 : 90, bu = new THREE.InstancedMesh(bushG[0], new THREE.MeshStandardMaterial({vertexColors:true, side:THREE.DoubleSide, roughness:.85}), nb); bu.frustumCulled = false;
+    const pg = KB(); kBox(pg, -.14, 0, -.14, .14, 8, .14, '#9aa1a8'); kBox(pg, -.08, 7.1, 0, .08, 7.3, 3.4, '#9aa1a8', ''); const poleGeo = kGeo(pg), po = new THREE.InstancedMesh(poleGeo, new THREE.MeshStandardMaterial({vertexColors:true, roughness:.6}), 14); po.frustumCulled = false; po.castShadow = true;
+    const rr = mkRng(99), row = () => 15 + ((rr() * 7) | 0) * 9 + rr() * 2; RIDE.ps = []; for (let i = 0; i < n; i++) RIDE.ps.push({x:X - 300 + (i + rr() * .6) / n * 600, z:Z + (rr() < .72 ? -1 : 1) * row(), s:1 + rr() * .5, r:rr() * 6.28}); RIDE.bs = []; for (let i = 0; i < nb; i++) RIDE.bs.push({x:X - 300 + (i + rr()) / nb * 600, z:Z + (rr() < .75 ? -1 : 1) * (8 + rr() * 4), s:.28 + rr() * .4, r:rr() * 6.28});
+    gr.add(pm, bu, po); RIDE.palms = pm; RIDE.bush = bu; RIDE.poles = po; scene.add(gr);
+    RIDE.tick = (dt, v) => { for (const s of tx) s.t.offset.x = (s.t.offset.x + v * dt / 600 * s.rep) % 1; P.update(dt, RIDE.t); };
   }
   const _rm = new THREE.Matrix4(), _rq = new THREE.Quaternion(), _rp = new THREE.Vector3(), _rs = new THREE.Vector3();
   function rideStep(dt, v){
-    if (!RIDE.g) return;
-    const X = RIDE.x;
-    RIDE.ps.forEach((o, i) => { o.x -= v * dt * (Math.abs(o.z - RIDE.z) < 20 ? 1 : .999); if (o.x < X - 300) o.x += 600; _rm.compose(_rp.set(o.x, -.6, o.z), _rq.setFromAxisAngle(UP, o.r), _rs.setScalar(o.s)); RIDE.palms.setMatrixAt(i, _rm); });
-    RIDE.palms.instanceMatrix.needsUpdate = true;
-    RIDE.poleX = ((RIDE.poleX || 0) - v * dt) % 50;
-    for (let i = 0; i < 14; i++){ _rm.compose(_rp.set(X - 325 + i * 50 + RIDE.poleX + 50, -.6, RIDE.z - 5), _rq.identity(), _rs.setScalar(1)); RIDE.poles.setMatrixAt(i, _rm); }
-    RIDE.poles.instanceMatrix.needsUpdate = true;
+    if (!RIDE.g) return; RIDE.t += dt;
+    const X = RIDE.x, run = (l, im) => { l.forEach((o, i) => { o.x -= v * dt; if (o.x < X - 300) o.x += 600; _rm.compose(_rp.set(o.x, -1.3, o.z), _rq.setFromAxisAngle(UP, o.r), _rs.setScalar(o.s)); im.setMatrixAt(i, _rm); }); im.instanceMatrix.needsUpdate = true; };
+    run(RIDE.ps, RIDE.palms); run(RIDE.bs, RIDE.bush);
+    RIDE.poleX = ((RIDE.poleX || 0) - v * dt) % 45;
+    for (let i = 0; i < 14; i++){ _rm.compose(_rp.set(X - 300 + i * 45 + RIDE.poleX + 45, -1.3, RIDE.z - 7.4), _rq.identity(), _rs.setScalar(1)); RIDE.poles.setMatrixAt(i, _rm); }
+    RIDE.poles.instanceMatrix.needsUpdate = true; RIDE.tick(dt, v);
   }
   function rideFree(){ if (RIDE.g){ kDispose(RIDE.g); RIDE.g = null; } }
 
   /* ================= stations (where the cutscene walks and where the trains stop) ================= */
-  /* A station: out [x, y, z, h] where you stand outside; gate [x, y, z]; go: path from out through the gate to the waiting spot;
-     back: path from the train door to out; dep / arr: {path, stop (front s), side (sign of the platform as seen from the train)};
-     cams: fixed shots [[camera], [look at]]; pass: a path an Ekspres can thunder along while you wait; gate(): animate a gate (k 0..1). */
-  /* written in the station's own frame, turned into world coordinates by spec() */
-  const HOME_D = {
+  /* A station: out [x, y, z, h] where you stand outside; go: through the fare gate; plat: on to the platform, ending at the waiting spot; off: from the train door
+     across the platform; exit: the last steps out, ending at `out`; dep / arr: {path, at}; waitH: which way you face on the platform; cams: one shot per part, each from
+     [camera, look at] to [camera, look at]; pass: a path an Ekspres can thunder along; gateFx(k), doorFx(k): animate the fare gate and the front doors (k 0..1).
+     Nothing here follows 奶娃 from behind: every shot stands in the open, so no wall or roof can get in front of it. */
+  /* written in the station's own frame, turned into world coordinates below */
+  const FL = SY + .6, HOME_D = {
     id:'home', name:'Salak Tinggi', zh:'沙叻丁宜', out:[SX - 7, SY, 1011.6, Math.PI],
-    gate:[SX + 1.15, SY + .6, 1030],
-    go:[[SX + 1.15, SY + .6, 1026.6], [SX + 1.15, SY + .6, 1029.3], [SX + 1.15, SY + .6, 1033], [SX + 5, SY + .6, 1038], [SX + 8, SY + .6, 1038], [SX + 18, BR.y, 1038], [SX + 21, BR.y, 1039.5],
-      [SX + 21, BR.y, SZ + 8], [SX + 18, BR.y, SZ + 8], [SX + 6, PY, SZ + 8], [SX + 2, PY, SZ + 6.2], [SX - 6, PY, SZ + 5.2]],
-    back:[[SX - 6, PY, SZ - 4.6], [SX + 2, PY, SZ - 7], [SX + 6, PY, SZ - 8], [SX + 18, BR.y, SZ - 8], [SX + 21, BR.y, SZ - 8], [SX + 21, BR.y, 1039.5], [SX + 18, BR.y, 1038],
-      [SX + 8, SY + .6, 1038], [SX + 4, SY + .6, 1035], [SX + 1.15, SY + .6, 1032], [SX + 1.15, SY + .6, 1027], [SX, SY + .6, 1019.5], [SX, SY, 1016], [SX - 7, SY, 1011.6]],
-    dep:{path:PATH_W[2], at:T(SX - 6, SZ)}, arr:{path:PATH_E[1], at:T(SX - 6, SZ)},
-    waitH:Math.PI,
-    cams:{gate:[[SX - 5.5, SY + 3.6, 1024.5], [SX + 1.5, SY + 1.2, 1031]], wait:[[SX - 31.5, PY + 2.1, SZ + 10.4], [SX - 2, PY + 1.4, SZ + 3.5]],
-      door:[[SX - 10.4, PY + 2.3, SZ + 9.5], [SX - 5.4, PY + 1.5, SZ + 3.2]], arrive:[[SX - 18, PY + 2.6, SZ - 9.5], [SX - 6, PY + 1.6, SZ - 3]]},
-    pass:PATH_W[3],
+    go:[[SX + 1.15, FL, 1025.4], [SX + 1.15, FL, 1029.3], [SX + 1.15, FL, 1032.6], [SX + 3.4, FL, 1036.2]],
+    plat:[[SX + 4.6, PY, SZ + 7.9], [SX + 1.5, PY, SZ + 6.5], [SX - 6, PY, SZ + 5.4]],
+    off:[[SX - 6, PY, SZ - 4.8], [SX - 2.4, PY, SZ - 7]], exit:[[SX, FL, 1024.4], [SX, FL, 1019.6], [SX, SY, 1016.6], [SX - 7, SY, 1011.6]],
+    dep:{path:PATH_W[2], at:T(SX - 6, SZ)}, arr:{path:PATH_E[1], at:T(SX - 6, SZ)}, waitH:Math.PI,
+    cams:{gate:[[SX - 3.6, FL + 1.3, 1038.4], [SX + 1.6, FL + 1.7, 1026], [SX - 2.6, FL + 1.7, 1038.9], [SX + 2.6, FL + 1.5, 1031]],
+      plat:[[SX - 10.2, PY + 2.9, SZ + 4.9], [SX + 3, PY + 1.2, SZ + 7.2], [SX - 11.4, PY + 2.2, SZ + 5.1], [SX - 4, PY + 1.35, SZ + 5.7]],
+      arrive:[[SX - 12, PY + .95, SZ + 5.9], [SX + 6, PY + 1.9, SZ + 2.8], [SX - 12.6, PY + 1.4, SZ + 6.1], [SX - 2, PY + 1.5, SZ + 3.3]],
+      door:[[SX - 11.4, PY + 1.6, SZ + 6.5], [SX - 5.8, PY + 1.35, SZ + 3.9], [SX - 10.8, PY + 1.6, SZ + 6.4], [SX - 5.8, PY + 1.35, SZ + 3.3]],
+      off:[[SX - 11.8, PY + 1.4, SZ - 5.5], [SX - 5.4, PY + 1.3, SZ - 4.2], [SX - 11, PY + 1.5, SZ - 5.7], [SX - 3.6, PY + 1.3, SZ - 5.6]],
+      exit:[[SX + 2.6, SY + 1.5, 1010.4], [SX - .1, SY + 2.5, 1019.5], [SX - 3.4, SY + 1.7, 1005.4], [SX - 5.8, SY + 1.9, 1013]]},
+    pass:PATH_W[3], doorFx(k){ g(() => window.XStation && XStation.doors(k)); },
     gateFx(k){ const G = ST.gate; if (!G) return; G.L.position.x = -.55 - .5 * k; G.R.position.x = .55 + .5 * k; G.L.rotation.y = -k * 1.2; G.R.rotation.y = k * 1.2; }
   };
-  /* the lowest roof over a world spot at the station (hall ceiling, footbridge roof, platform canopies), for the walk-through camera */
-  function homeCeil(x, z){
-    const [dx, dz] = TI(x, z), C = CONC;
-    if (dx > C.x0 && dx < C.x1 && dz > C.z0 && dz < C.z1) return SY + C.h - .5;
-    if (dx > BR.x0 - .5 && dx < BR.x1 + .5 && dz >= C.z1 && dz < BR.z1) return BR.y + 2.9;
-    if (dx > PX0 && dx < PX1 && !(dx > SX + 5 && dx < SX + 25) && PLAT.some(([a, c]) => dz > a - 1 && dz < c + 1)) return PY + 3.8;
-    return Infinity;
-  }
-  const HOME = Object.assign({}, HOME_D, {ceil:homeCeil,
-    out:[...PW(HOME_D.out[0], HOME_D.out[1], HOME_D.out[2]), TH(HOME_D.out[3])], gate:PW(...HOME_D.gate), waitH:TH(HOME_D.waitH),
-    go:HOME_D.go.map(p => PW(...p)), back:HOME_D.back.map(p => PW(...p)),
-    cams:Object.fromEntries(Object.entries(HOME_D.cams).map(([k, [a, c]]) => [k, [PW(...a), PW(...c)]]))
-  });
+  const HOME = Object.assign({}, HOME_D, {out:[...PW(HOME_D.out[0], HOME_D.out[1], HOME_D.out[2]), TH(HOME_D.out[3])], waitH:TH(HOME_D.waitH),
+    cams:Object.fromEntries(Object.entries(HOME_D.cams).map(([k, v]) => [k, v.map(p => PW(...p))]))}); for (const k of ['go', 'plat', 'off', 'exit']) HOME[k] = HOME_D[k].map(p => PW(...p));
 
   /* ================= XTrain: destinations, the cutscene director, being away ================= */
   const XT = {dests:[], inside:null, keep:null};
@@ -746,42 +779,37 @@ body.tr-on .topbar{visibility:hidden}
     p.d = new THREE.Vector3(.25, .95, .3).normalize(); p.bg.set('#bcd6e8'); p.top.set('#5d9ade'); p.hs.set('#e9e6df'); p.hg.set('#7d776c'); p.sc.set('#fff1dc');
     return Object.assign(p, {hi:.6, si:.4, glow:.6, win:0, lamp:0, stars:0, moon:0, cloud:.6});
   })();
-  const LIT = {on:false, rain:0};
-  function indoorLight(on){
-    if (on === LIT.on) return; LIT.on = on;
-    if (on){ LIT.rain = wx.target; wx.target = 0; wx.rain = 0; tgt = ERL_LIGHT; }
+  /* a destination can bring its own light: {d: towards the sun, si, hi, colours …}; without shadows (smooth graphics) the sun would shine through the roof, so it is turned down */
+  function lightFor(o){
+    if (!o) return ERL_LIGHT;
+    const p = Object.assign({}, ERL_LIGHT); for (const f of P3_COL) p[f] = ERL_LIGHT[f].clone(); p.d = new THREE.Vector3(...o.d).normalize();
+    for (const k in o) if (k !== 'd'){ if (P3_COL.includes(k)) p[k].set(o[k]); else p[k] = o[k]; } if (!(XQ.cfg.shadow > 0)) p.si = Math.min(p.si, .12); return p;
+  }
+  const LIT = {on:false, rain:0, p:null};
+  function indoorLight(on, o){
+    if (!on && !LIT.on) return;
+    if (on){ if (!LIT.on){ LIT.rain = wx.target; wx.target = 0; wx.rain = 0; } LIT.p = tgt = lightFor(o); }
     else { const b = document.querySelector('[data-t][aria-pressed="true"]'); tgt = (b && P3[b.dataset.t]) || P3.day; wx.target = LIT.rain; }
-    applyTime(1);
+    LIT.on = on; applyTime(1);
   }
   /* every frame while indoors: a time button or a shower started meanwhile only takes effect on the way out */
   function indoorHold(){
     if (!LIT.on) return;
-    if (tgt !== ERL_LIGHT){ tgt = ERL_LIGHT; applyTime(1); }
+    if (tgt !== LIT.p){ tgt = LIT.p; applyTime(1); }
     if (wx.target > 0){ LIT.rain = wx.target; wx.target = 0; } wx.rain = 0;
   }
 
-  /* ---------- the cutscene ---------- */
-  const PH = {gate:2.4, wait:4.8, arrive:6, open:.8, board:1.2, close:1.9, depart:3.4, ride:4.6, black:1.1};
-  let NW_VIS = true;
-  function puppet(x, y, z, h, walking, dt){
+  /* ---------- the cutscene: about 15 s from the fare gate to the next station, every part one shot ---------- */
+  const PH = {gate:2.4, plat:2.6, arrive:2.6, open:.45, board:.85, ride:3.3, black:.8, off:1.3};
+  function puppet(x, y, z, h, v, dt){
     nw.x = x; nw.y = y; nw.z = z; if (h != null) nw.h = h; nw.air = false; nw.state = 'idle';
-    nw.spd = walking ? 3 : 0; if (walking) nw.walkT += dt * 9;
+    nw.spd = v || 0; if (v) nw.walkT += dt * v * 3;
     NW.root.position.set(x, y, z); NW.root.rotation.y = nw.h;
   }
-  function shot(cam, dt, snap){
-    /* a new phase cuts to its shot (panning between shots swept the camera through the canopy columns) */
-    const [p, t] = cam, k = snap || CS.t <= dt + 1e-6 || CS.camP.distanceTo(_v.set(p[0], p[1], p[2])) > 40 ? 1 : 1 - Math.exp(-dt * 4);
-    CS.camP.lerp(_v.set(p[0], p[1], p[2]), k); CS.camT.lerp(_v.set(t[0], t[1], t[2]), k);
-  }
-  const _v = new THREE.Vector3();
-  /* the walk-through camera: close behind and only a little above 奶娃, and never higher than the roof over the spot it is in
-     (it used to ride 3.6 m up, which put it on top of the footbridge roof, looking down at it, once 奶娃 was up on the 7.4 m bridge) */
-  function follow(dt, snap){
-    const h = nw.h, k = snap || CS.camP.distanceTo(_v.set(nw.x, nw.y, nw.z)) > 40 ? 1 : 1 - Math.exp(-dt * 3);
-    const S = CS.ph === 'out' ? CS.B : CS.A, x = nw.x - Math.sin(h) * 4.2, z = nw.z - Math.cos(h) * 4.2;
-    const ceil = S && S.ceil ? S.ceil(x, z) : Infinity, y = Math.min(nw.y + 1.9, ceil - .35);
-    CS.camP.lerp(_v.set(x, y, z), k); CS.camP.y = Math.min(CS.camP.y, ceil - .35); CS.camT.lerp(_v.set(nw.x, nw.y + 1.15, nw.z), k);
-  }
+  const _v = new THREE.Vector3(), ez = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+  /* a shot [camera, look at, camera, look at] at u 0..1 */
+  function shot(c, u){ const k = ez(u), a = c[0], t = c[1], b = c[2] || a, w = c[3] || t; CS.camP.set(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k); CS.camT.set(t[0] + (w[0] - t[0]) * k, t[1] + (w[1] - t[1]) * k, t[2] + (w[2] - t[2]) * k); }
+  const lenOf = p => { let l = 0; for (let i = 1; i < p.length; i++) l += Math.hypot(p[i][0] - p[i - 1][0], p[i][2] - p[i - 1][2]); return l; };
   /* walk along a path at speed v; true once at the end */
   function walk(path, dt, v){
     let left = v * dt, x = nw.x, y = nw.y, z = nw.z, h = null;
@@ -792,15 +820,23 @@ body.tr-on .topbar{visibility:hidden}
       x += (b[0] - x) * t; y += (b[1] - y) * t; z += (b[2] - z) * t;
       left -= step; if (step >= d - 1e-6) CS.seg++;
     }
-    if (h != null) nw.h += Math.atan2(Math.sin(h - nw.h), Math.cos(h - nw.h)) * Math.min(1, dt * 10);
-    puppet(x, y, z, null, h != null, dt);
+    if (h != null) nw.h += Math.atan2(Math.sin(h - nw.h), Math.cos(h - nw.h)) * Math.min(1, dt * 8);
+    puppet(x, y, z, null, h != null ? v : 0, dt);
     return CS.seg >= path.length - 1;
   }
+  const turn = (h, dt) => { nw.h += Math.atan2(Math.sin(h - nw.h), Math.cos(h - nw.h)) * Math.min(1, dt * 6); puppet(nw.x, nw.y, nw.z, null, 0, dt); };
+  /* stand at the start of a path, facing along it */
+  function at(p){ CS.seg = 0; puppet(p[0][0], p[0][1], p[0][2], Math.atan2(p[1][0] - p[0][0], p[1][2] - p[0][2]), 0, 0); }
+  function phase(ph, txt){ CS.ph = ph; CS.t = 0; if (txt != null) bar(CS.title, txt); }
   function stationTrain(S, which, lv){
     const D = S[which], tr = CS.tr || (CS.tr = makeTrain(lv || 'transit'));
     const path = D.path, stop = frontFor(Array.isArray(D.at) ? path.sAt(D.at[0], D.at[1]) : path.sAtX(D.at));
     return {tr, path, stop};
   }
+  /* the station hall keeps its own warm light under whatever sky is outside (night, rain) */
+  /* on a platform 奶娃 (who takes no shadows) stands in the shade: more sky, less sun */
+  const platLight = A => { if (A === HOME){ const c = cur; hallLight(true, c.hi * 1.45, c.si * .55, '#' + c.hs.getHexString(), '#' + c.hg.getHexString()); } else if (A.light) indoorLight(true, A.light); };
+  const hallLight = (on, hi, si, hs, hg) => { if (on){ const c = cur; indoorLight(true, {d:[c.d.x, c.d.y, c.d.z], hi:hi || .92, si:si == null ? Math.min(1.6, c.si) : si, hs:hs || '#fff4e6', hg:hg || '#d2c8ba', sc:'#' + c.sc.getHexString(), bg:'#' + c.bg.getHexString(), top:'#' + c.top.getHexString(), stars:c.stars, moon:c.moon, cloud:c.cloud, lamp:c.lamp, win:c.win, fn:c.fn, ff:c.ff, glow:c.glow}); } else indoorLight(false); };
   function hud(on){
     document.body.classList.toggle('tr-on', on); skipEl.hidden = !on; if (!on){ bar(); doorEl.hidden = true; }
   }
@@ -810,64 +846,62 @@ body.tr-on .topbar{visibility:hidden}
     if (mode !== 'naiwa') setMode('naiwa');
     const fare = out ? dest.fare : (XT.inside ? XT.inside.fare : dest.fare);
     if (money < fare){ toast('车费不够', `坐到 ${out ? dest.name : 'Salak Tinggi'} 要 RM ${fare.toFixed(2)}`, 2200); return; }
-    Object.assign(CS, {on:true, ph:'gate', t:0, dest, out, A:out ? HOME : dest.station, B:out ? null : HOME, seg:0, pressed:false, swapped:false, skip:false, fare, charged:false, pass:null, passS:null, passDone:false, honk:false});
+    Object.assign(CS, {on:true, dest, out, A:out ? HOME : dest.station, B:out ? null : HOME, seg:0, pressed:false, swapped:false, skip:false, fare, charged:false, pass:null, passS:null, honk:false, title:out ? `${HOME.name} → ${dest.name}` : `${dest.station.name} → Salak Tinggi`});
     if (AMB.cur){ AMB.cur.tr.root.visible = false; AMB.cur = null; AMB.next = 20; }
     if (!XT.keep) XT.keep = {dist:camDist, pitch:camPitch};
     gx.paused = true; for (const k in keys) keys[k] = false; engineUpdate(0, 0, false);
     window.XINDOOR = 'erl'; window.XINDOOR_AT = {x:DOOR.x, z:DOOR.z, h:Math.PI, name:'Salak Tinggi 站'};
     homeMark.visible = false; homeLbl.dead = true;
-    hud(true); NW.root.visible = true;
-    const A = CS.A; puppet(A.go[0][0], A.go[0][1], A.go[0][2], Math.atan2(A.go[1][0] - A.go[0][0], A.go[1][2] - A.go[0][2]), false, 0);
-    shot(A.cams.gate, 0, true); camera.fov = 60; camera.updateProjectionMatrix();
-    bar(out ? `${HOME.name} → ${dest.name}` : `${dest.station.name} → Salak Tinggi`, '刷卡进站');
+    if (out){ g(() => XStation.ready()); hallLight(true); }
+    hud(true); NW.root.visible = true; at(CS.A.go); phase('gate', '刷卡进站');
+    shot(CS.A.cams.gate, 0); camera.fov = 50; camera.updateProjectionMatrix(); fadeTo(1, '', ''); setTimeout(() => { if (CS.on && CS.ph === 'gate') fadeTo(0); }, 60);
   }
   function charge(){
     if (CS.charged) return; CS.charged = true;
     money = Math.max(0, Math.round((money - CS.fare) * 100) / 100); moneyChanged();
     moneyEl.classList.remove('gx-bump'); void moneyEl.offsetWidth; moneyEl.classList.add('gx-bump');
     tone('sine', 1568, 1568, .09, .12); tone('sine', 2093, 2093, .12, .1, .1);
-    toast(`嘀——刷卡进站 −RM ${CS.fare.toFixed(2)}`, `钱包还剩 ${fmtRM(money)}`, 2200);
+    toast(`嘀——刷卡进站 −RM ${CS.fare.toFixed(2)}`, `钱包还剩 ${fmtRM(money)}`, 1700);
   }
   const chime = () => { [880, 698, 587].forEach((f, i) => tone('triangle', f, f, .38, .12, i * .42)); };
   function pressDoor(){
     if (!CS.on || CS.ph !== 'door' || CS.pressed) return;
-    CS.pressed = true; doorEl.hidden = true; tone('square', 1200, 1200, .06, .08); tone('triangle', 660, 990, .25, .1, .08);
-    CS.ph = 'open'; CS.t = 0;
+    CS.pressed = true; doorEl.hidden = true; tone('square', 1200, 1200, .06, .08); tone('triangle', 660, 990, .25, .1, .08); noise(.5, .05, 900);
+    phase('open', '上车');
   }
   function skip(){
     if (!CS.on) return;
-    if (CS.ph === 'out'){ finish(); return; }
+    if (CS.ph === 'off' || CS.ph === 'exit'){ finish(); return; }
     if (CS.ph === 'black'){ CS.skip = true; return; }
-    charge(); CS.skip = true; CS.ph = 'black'; CS.t = 0; doorEl.hidden = true;
+    charge(); CS.skip = true; phase('black'); doorEl.hidden = true;
   }
   /* swap the world during the black: build or release the destination, and stand the arriving train at the far platform */
   function swap(){
-    CS.swapped = true; rideFree();
+    CS.swapped = true; rideFree(); camera.fov = 50; camera.updateProjectionMatrix();
     if (CS.pass){ CS.pass.root.visible = false; }
     if (CS.out){
       const d = CS.dest;
       if (!d.built){ d.station = d.build(KIT) || d.station; d.built = true; }
-      XT.inside = d; CS.B = d.station; farClip(true); indoorLight(true);
+      XT.inside = d; CS.B = d.station; farClip(true); indoorLight(true, d.light);
       g(() => d.onArrive && d.onArrive());
     } else {
       const d = XT.inside; XT.inside = null;
       if (d){ g(() => d.onLeave && d.onLeave()); if (d.release) g(() => d.release()); d.built = false; d.station = null; }
-      CS.B = HOME; farClip(false); indoorLight(false);
+      CS.B = HOME; farClip(false); indoorLight(false); g(() => XStation.ready());
     }
     const B = CS.B, T = stationTrain(B, 'arr');
-    placeTrain(T.tr, T.path, T.stop); const side = sideTo(T.tr, B.back[0][0], B.back[0][2]);
+    platLight(B); placeTrain(T.tr, T.path, T.stop); const side = sideTo(T.tr, B.off[0][0], B.off[0][2]);
     for (const s of [1, -1]) setDoor(T.tr, s, s === side ? 1 : 0);
-    CS.doorSide = side; CS.path = B.back; CS.seg = 0;
-    const [dx, dz] = doorWorld(T.tr, side, -.6);
-    puppet(dx, B.back[0][1], dz, Math.atan2(B.back[0][0] - dx, B.back[0][2] - dz), false, 0);
-    NW.root.visible = true; nw.state = 'idle';
-    shot(B.cams.arrive || B.cams.door, 0, true);
+    CS.doorSide = side; CS.seg = 0;
+    const [dx, dz] = doorWorld(T.tr, side, -.9);
+    puppet(dx, B.off[0][1], dz, Math.atan2(B.off[0][0] - dx, B.off[0][2] - dz), 0, 0); CS.seg = -1;
+    NW.root.visible = true; shot(B.cams.off, 0);
   }
   function finish(){
-    const B = CS.B || HOME, here = XT.inside;
-    CS.on = false; CS.ph = ''; hud(false); fadeTo(0);
+    const B = CS.B || HOME, here = XT.inside; if (here) indoorLight(true, here.light); else indoorLight(false);
+    CS.on = false; CS.ph = ''; hud(false); fadeTo(0); B.doorFx && B.doorFx(0); B.gateFx(0);
     if (CS.tr) CS.tr.root.visible = false; if (CS.pass) CS.pass.root.visible = false; rideFree();
-    const [x, y, z, h] = B.out; puppet(x, y, z, h, false, 0); nw.y = groundAt(x, z) > y - .5 ? groundAt(x, z) : y; nw.spd = 0; NW.root.visible = true;
+    const [x, y, z, h] = B.out; puppet(x, y, z, h, 0, 0); nw.y = groundAt(x, z) > y - .5 ? groundAt(x, z) : y; nw.spd = 0; NW.root.visible = true;
     camYaw = h + Math.PI; gx.paused = false;
     if (here){
       window.XINDOOR = 'erl'; window.XINDOOR_AT = {x:DOOR.x, z:DOOR.z, h:Math.PI, name:'Salak Tinggi 站'};
@@ -880,85 +914,80 @@ body.tr-on .topbar{visibility:hidden}
       toast('回到 Salak Tinggi 站', '出站往北上公路，一路开回学校', 2400);
     }
   }
+  /* an Ekspres tears past behind the glass while you come down to the platform */
+  function passStep(dt, A){
+    if (!A.pass) return;
+    if (!CS.pass){ CS.pass = makeTrainOnce('ekspres'); CS.passS = A.pass.sAt(...T(SX - 6, SZ)) - 46 * .95; }
+    if (CS.passS == null) return; CS.passS += 46 * dt; placeTrain(CS.pass, A.pass, Math.min(A.pass.L, CS.passS));
+    if (!CS.honk){ CS.honk = true; tone('square', 494, 490, .45, .05); tone('square', 392, 388, .6, .05, .5); noise(1.6, .13, 420); }
+    if (CS.passS > A.pass.sAt(...T(SX - 6, SZ)) + 300){ CS.pass.root.visible = false; CS.passS = null; }
+  }
   function trFrame(dt){
     if (!CS.on) return;
     if (mode !== 'naiwa' || g(() => titleOpen, false)){ abort(); return; }
     gx.paused = true;
-    CS.t += dt; const A = CS.A, t = CS.t;
-    switch (CS.ph){
+    CS.t += dt; let half = 60;
+    /* when a part ends, the next one is set up in the same frame (second pass, no time passing), so no frame shows the new place through the old camera */
+    for (let pass = 0, was = ''; pass < 2 && CS.on && was !== CS.ph; pass++, dt = 0){ was = CS.ph; const A = CS.A, t = CS.t; switch (CS.ph){
       case 'gate': {
-        if (t > .8){ charge(); A.gateFx(Math.min(1, (t - .8) / .35)); }
-        if (t > .9) walk(A.go, dt, 2.2); else puppet(nw.x, nw.y, nw.z, null, false, dt);
-        shot(A.cams.gate, dt);
-        if (CS.seg >= 2){ CS.ph = 'walk'; CS.t = 0; bar(barEl.querySelector('span').textContent, '上天桥去站台'); }
+        if (t > .5) charge(); A.gateFx(ez((t - .5) / .35) * (1 - ez((t - 1.8) / .4)));
+        walk(A.go, dt, lenOf(A.go) / PH.gate); shot(A.cams.gate, t / PH.gate);
+        if (t >= PH.gate){ if (CS.out) hallLight(false); platLight(A); at(A.plat); phase('plat', '去站台等车'); }
         break; }
-      case 'walk': {
-        A.gateFx(Math.max(0, 1 - t / .5));
-        const done = walk(A.go, dt, 4.2); follow(dt, t < dt * 1.5);
-        if (done){ CS.ph = 'wait'; CS.t = 0; }
-        break; }
-      case 'wait': {
-        nw.h += Math.atan2(Math.sin(A.waitH - nw.h), Math.cos(A.waitH - nw.h)) * Math.min(1, dt * 6);
-        puppet(nw.x, nw.y, nw.z, null, false, dt); shot(A.cams.wait, dt);
-        const left = Math.max(0, PH.wait + PH.arrive * .6 - t); bar(barEl.querySelector('span').textContent, `下一班 ${LIVERY.transit.name} · 0:${String(Math.ceil(left)).padStart(2, '0')}`);
-        if (A.pass && CS.passS == null && !CS.passDone && t > .2){ CS.pass = makeTrainOnce('ekspres'); CS.passS = A.pass.sAt(nw.x, nw.z) - 46 * 3.4; CS.passEnd = A.pass.sAt(nw.x, nw.z) + 420; }
-        if (CS.pass && CS.passS != null){ CS.passS += 46 * dt; placeTrain(CS.pass, A.pass, Math.min(A.pass.L, CS.passS));
-          const p = A.pass.at(Math.min(A.pass.L, CS.passS)); if (!CS.honk && Math.hypot(p.x - nw.x, p.z - nw.z) < 160){ CS.honk = true; tone('square', 494, 490, .45, .06); tone('square', 392, 388, .6, .06, .5); noise(1.4, .12, 420); }
-          if (CS.passS > CS.passEnd){ CS.pass.root.visible = false; CS.passS = null; CS.passDone = true; } }
-        if (t >= PH.wait){ CS.ph = 'arrive'; CS.t = 0; const T = stationTrain(A, 'dep'); CS.T = T; placeTrain(T.tr, T.path, T.stop - 75); for (const s of [1, -1]) setDoor(T.tr, s, 0); }
+      case 'plat': {
+        if (walk(A.plat, dt, lenOf(A.plat) / (PH.plat - .4))) turn(A.waitH, dt);
+        shot(A.cams.plat, t / PH.plat); passStep(dt, A);
+        if (t >= PH.plat){ phase('arrive', '列车进站'); const T = CS.T = stationTrain(A, 'dep'); placeTrain(T.tr, T.path, T.stop - 62); for (const s of [1, -1]) setDoor(T.tr, s, 0); noise(2.6, .1, 300); tone('sine', 220, 70, 2.6, .05); }
         break; }
       case 'arrive': {
-        const T = CS.T, k = Math.min(1, t / PH.arrive), s = T.stop - 75 * (1 - k) * (1 - k);
-        placeTrain(T.tr, T.path, s); shot(A.cams.wait, dt);
-        if (CS.pass && CS.passS != null){ CS.passS += 46 * dt; placeTrain(CS.pass, A.pass, Math.min(A.pass.L, CS.passS)); if (CS.passS > CS.passEnd){ CS.pass.root.visible = false; CS.passS = null; CS.passDone = true; } }
-        bar(barEl.querySelector('span').textContent, k < 1 ? '列车进站' : '');
-        if (k >= 1){ CS.ph = 'door'; CS.t = 0; CS.doorSide = sideTo(T.tr, nw.x, nw.z); doorEl.hidden = false; bar(barEl.querySelector('span').textContent, '车门要按按钮才开'); }
+        const T = CS.T, k = Math.min(1, t / PH.arrive); turn(A.waitH, dt); placeTrain(T.tr, T.path, T.stop - 62 * Math.pow(1 - k, 2)); shot(A.cams.arrive, t / PH.arrive); passStep(dt, A);
+        if (k >= 1){ CS.doorSide = sideTo(T.tr, nw.x, nw.z); doorEl.hidden = false; phase('door', '车门要按按钮才开'); }
         break; }
       case 'door': {
-        shot(A.cams.door, dt); const d = CS.T.tr.doors[CS.doorSide]; if (d) d.btn.material.color.set((t * 2) % 1 < .5 ? '#39e07a' : '#0f4f2a');
-        if (t > 12) pressDoor();
+        turn(A.waitH, dt); shot(A.cams.door, t / 3); const d = CS.T.tr.doors[CS.doorSide]; if (d) d.btn.material.color.set((t * 2.4) % 1 < .5 ? '#39e07a' : '#0f4f2a');
+        CS.doorT = Math.min(1, t / 3); if (t > 3.2) pressDoor();
         break; }
-      case 'open': { setDoor(CS.T.tr, CS.doorSide, Math.min(1, t / PH.open)); shot(A.cams.door, dt); if (t >= PH.open){ CS.ph = 'board'; CS.t = 0; const [dx, dz] = doorWorld(CS.T.tr, CS.doorSide, -.8); CS.path = [[nw.x, nw.y, nw.z], [dx, nw.y, dz]]; CS.seg = 0; } break; }
+      case 'open': { setDoor(CS.T.tr, CS.doorSide, ez(t / PH.open)); turn(A.waitH, dt); shot(A.cams.door, CS.doorT); if (t >= PH.open){ const [dx, dz] = doorWorld(CS.T.tr, CS.doorSide, -.9); CS.path = [[nw.x, nw.y, nw.z], [dx, nw.y, dz]]; CS.seg = 0; phase('board'); chime(); } break; }
       case 'board': {
-        walk(CS.path, dt, 2.4); shot(A.cams.door, dt);
-        if (t >= PH.board){ CS.ph = 'close'; CS.t = 0; NW.root.visible = false; chime(); bar(barEl.querySelector('span').textContent, '车门即将关闭，请勿靠近车门'); toast('车门即将关闭', 'Pintu akan ditutup · Doors closing', 1800); }
-        break; }
-      case 'close': { setDoor(CS.T.tr, CS.doorSide, t < .9 ? 1 : Math.max(0, 1 - (t - .9) / .7)); shot(A.cams.door, dt); if (t >= PH.close){ CS.ph = 'depart'; CS.t = 0; CS.v = 0; bar(barEl.querySelector('span').textContent, '开车'); } break; }
-      case 'depart': {
-        CS.v = Math.min(18, (CS.v || 0) + 2.2 * dt); placeTrain(CS.T.tr, CS.T.path, CS.T.tr.s + CS.v * dt); shot(A.cams.wait, dt);
-        if (t >= PH.depart){ CS.ph = 'ride'; CS.t = 0; CS.T.tr.root.visible = false; startRide(); }
+        walk(CS.path, dt, lenOf(CS.path) / (PH.board - .1)); shot(A.cams.door, CS.doorT);
+        if (t >= PH.board){ phase('ride', ''); CS.T.tr.root.visible = false; startRide(); }
         break; }
       case 'ride': {
-        rideStep(dt, 26 + 6 * Math.min(1, t)); const X = RIDE.x, Z = RIDE.z;
-        puppet(X - 1.2, .16, Z - 1.02, 0, false, dt); nw.state = 'sit';
-        shot([[X + 3.4, 1.75, Z + .95], [X - 2.2, 1.15, Z - 1.1]], dt);
-        bar(barEl.querySelector('span').textContent, `${CS.out ? CS.dest.name : 'Salak Tinggi'} · ${Math.max(1, Math.ceil((CS.out ? CS.dest.mins : CS.dest.mins) * (1 - t / PH.ride)))} 分钟`);
-        if (t >= PH.ride){ CS.ph = 'black'; CS.t = 0; }
+        const u = t / PH.ride, v = 10 + 26 * ez(t / 1.6), X = RIDE.x, Z = RIDE.z, S = RIDE.me; half = 14;
+        rideStep(dt, v); puppet(X + S[0], -.06, Z + S[1], S[2] * Math.PI / 2 - .5 * ez((t - .9) / .8), 0, dt); nw.state = 'sit';
+        const j = Math.sin(t * 9) * .006 + Math.sin(t * 23) * .003;
+        shot([[X + S[0] + 2.15, 1.6 + j, Z + .42], [X + S[0] + .1, 1.22, Z - 1.35], [X + S[0] + 2.1, 1.5 + j, Z + .3], [X + S[0] + .5, 1.26, Z - 1.6]], u);   /* from the aisle, between the two facing seats */
+        bar(CS.title, `下一站 · ${Math.max(1, Math.ceil(CS.dest.mins * (1 - u)))} 分钟`);
+        if (t >= PH.ride) phase('black');
         break; }
       case 'black': {
-        if (RIDE.g) rideStep(dt, 30);
+        if (RIDE.g) rideStep(dt, 36);
         const name = CS.out ? CS.dest.name : 'Salak Tinggi 沙叻丁宜';
-        fadeTo(Math.min(1, t / .35), CS.skip ? name : '到站了', CS.skip ? '' : name);
+        fadeTo(Math.min(1, t / .3), CS.skip ? name : '到站了', CS.skip ? '' : name);
         if (t >= .4 && !CS.swapped){ nw.state = 'idle'; swap(); }
-        if (t >= PH.black && CS.swapped){ if (CS.skip){ finish(); return; } CS.ph = 'out'; CS.t = 0; fadeTo(0); bar(CS.out ? `${CS.dest.name} 到了` : '回到 Salak Tinggi', '下车出站'); }
+        if (t >= PH.black && CS.swapped){ if (CS.skip){ finish(); return; } phase('off', CS.out ? '到了，下车' : '下车出站'); fadeTo(0); }
         break; }
-      case 'out': {
-        const B = CS.B, done = t > .5 && walk(B.back, dt, 4); if (t < 1.5) shot(B.cams.arrive || B.cams.door, dt); else follow(dt);
-        if (t <= .5) puppet(nw.x, nw.y, nw.z, null, false, dt);
-        if (t > 1.2 && CS.tr){ setDoor(CS.tr, CS.doorSide, Math.max(0, 1 - (t - 1.2) / .7)); }
-        if (B.gateFx){ const gi = B.back.length - 4; B.gateFx(CS.seg >= gi - 1 && CS.seg <= gi + 1 ? 1 : 0); }
-        if (done) finish();
+      case 'off': {
+        const B = CS.B; walk(B.off, dt, 3.4); shot(B.cams.off, t / PH.off); half = 60;
+        if (t >= PH.off){ if (CS.tr) CS.tr.root.visible = false; at(B.exit); if (CS.out) indoorLight(true, CS.dest.light); else { indoorLight(false); hallLight(true); } phase('exit'); }
         break; }
-    }
+      case 'exit': {
+        const B = CS.B, L = lenOf(B.exit), T = L / 4.6; B.doorFx && B.doorFx(ez(t / .5)); shot(B.cams.exit, t / T);
+        if (walk(B.exit, dt, 4.6)) finish();
+        break; }
+    } }
+    if (!CS.on) return;
     /* camera */
+    { const tall = camera.aspect < .9, fv = tall ? 64 : 50;   /* a phone held upright sees a narrow strip: a wider lens, turned towards 奶娃 */
+      if (Math.abs(camera.fov - fv) > .01){ camera.fov = fv; camera.updateProjectionMatrix(); }
+      if (tall && CS.ph !== 'black') CS.camT.lerp(_v.set(nw.x, nw.y + 1.25, nw.z), CS.ph === 'door' || CS.ph === 'open' || CS.ph === 'board' ? .5 : .85); }
     camera.position.copy(CS.camP); camera.lookAt(CS.camT);
-    fitShadow(Math.round(CS.camT.x / 20) * 20, Math.round(CS.camT.z / 20) * 20, 120);
+    fitShadow(Math.round(CS.camT.x / 4) * 4, Math.round(CS.camT.z / 4) * 4, half);
   }
   const passTr = {};
   function makeTrainOnce(lv){ const tr = passTr[lv] || (passTr[lv] = makeTrain(lv)); tr.root.visible = true; return tr; }
   function startRide(){
-    rideBuild(CS.out ? CS.dest.station0 || CS.dest.name : 'Salak Tinggi'); farClip(true); indoorLight(true);
-    /* returning: let the far scene go already, the ride hides the switch */
+    rideBuild(CS.out ? CS.dest.station0 || CS.dest.name : 'Salak Tinggi'); farClip(true); indoorLight(true, XQ.cfg.shadow > 0 ? RIDE.light : Object.assign({}, RIDE.light, {hi:1.3})); if (CS.pass) CS.pass.root.visible = false;
     NW.root.visible = true; tone('sine', 120, 90, 2.2, .05); noise(2.4, .05, 300);
   }
   function abort(){
@@ -1055,6 +1084,8 @@ body.tr-on .topbar{visibility:hidden}
   window.XTrain = {
     register, kit:KIT, HOME, station:{x:PLACE.x, z:PLACE.z, y:SY, rot:PLACE.rot, door:DOOR, tunnels:END},
     get inside(){ return XT.inside ? XT.inside.id : null; }, get on(){ return CS.on; }, get phase(){ return CS.ph; }, get dests(){ return XT.dests.map(d => d.id); },
+    /* the close-up version of the station (js/89-station.js) */
+    site:{SX, SZ, SY, PY, FL, CONC, BR, PLAT, PX0, PX1, ST, root:ST_IN, DOOR, T},
     /* tests and the console */
     go(id){ const d = destOf(id || 'klia'); if (!d || d.soon) return false; if (XT.inside) return false; if (mode !== 'naiwa') setMode('naiwa'); if (driving) leaveCar(); nw.x = DOOR.x; nw.z = DOOR.z - 1; nw.y = SY; start(d, true); return true; },
     back(){ if (!XT.inside || CS.on) return false; start(XT.inside, false); return true; },

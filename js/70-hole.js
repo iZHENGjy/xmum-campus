@@ -62,7 +62,7 @@ const hole = HOLES[0];
 const HS = {on:false, t:0, total:1, nextT:0, cd:0, cdN:0, camD:40, lx:0, lz:0, puT:0, tick:0, late:false, place:1, ate:{}, biggest:null, died:0, npcN:0};
 const eats = [], falling = [];
 let gulpT = 0;
-const HOLE_BOUND = {x0:-595, x1:595, z0:-270, z1:258};
+const HOLE_BOUND = {x0:-590, x1:555, z0:-385, z1:252};
 const holeLive = () => HS.on && HS.cd <= 0;
 const holeLate = () => HS.t < 60;
 const holeInLake = (x, z) => lakes.some(L => inPoly(x, z, L));
@@ -187,8 +187,8 @@ function holePlacePU(near){
   for (let k = 0; k < 40; k++){
     let x, z;
     if (near){ const a = rnd() * Math.PI * 2, d = 40 + rnd() * 110; x = hole.x + Math.cos(a) * d; z = hole.z + Math.sin(a) * d; }
-    else { x = -560 + rnd() * 1120; z = -245 + rnd() * 480; }
-    if (x < -565 || x > 565 || z < -248 || z > 236 || holeInLake(x, z) || hitsBuilding(x, z, 3)) continue;
+    else { x = -560 + rnd() * 1090; z = -365 + rnd() * 600; }
+    if (x < -565 || x > 535 || z < -368 || z > 236 || holeInLake(x, z) || hitsBuilding(x, z, 3)) continue;
     if (HOLES.some(h => h.alive && Math.hypot(h.x - x, h.z - z) < h.r + 20)) continue;
     if (holePUs.some(p => p.on && Math.hypot(p.x - x, p.z - z) < 60)) continue;
     return [x, z];
@@ -252,13 +252,14 @@ function buildEats(){
   eats.length = 0;
   for (const set of knockSets) set.spots.forEach((o, i) => {
     if (o.hidden) return;
-    const r = set.kind === 'lamp' ? .5 : set.kind === 'bench' ? 1 : set.kind === 'bin' ? .4 : (set === knockSets[0] ? 1.6 : 2.5) * o.s;
+    const r = set.kind === 'lamp' ? .5 : set.kind === 'bench' ? 1 : set.kind === 'bin' ? .4 : set.kind === 'park' ? 2 : (set === knockSets[0] ? 1.6 : 2.5) * o.s;
     eats.push({k:'inst', set, i, x:o.x, z:o.z, r, a:Math.PI * r * r * (set.kind === 'tree' ? 1.6 : 1.2)});
   });
   for (const st of structures){
     if (!st.cols.length) continue;
     const [cx, cz] = structCenter(st); let r = 0, a = 0;
     for (const c of st.cols){ const e = c.t ? c.r : Math.hypot(c.hx, c.hz); r = Math.max(r, Math.hypot(c.cx - cx, c.cz - cz) + e); a += c.t ? Math.PI * c.r * c.r : 4 * c.hx * c.hz; }
+    if (st.eatR) r = st.eatR;   /* a rebuilt block with long thin wings keeps the size it had before (js/09-dzone.js) */
     if (r > 150) continue;
     eats.push({k:'st', st, x:cx, z:cz, r:r * .72, a:a * 1.3, name:st.info && st.info.name});
   }
@@ -287,7 +288,7 @@ const holeArea = h => Math.PI * Math.pow(2.5 + .55 * Math.pow(h.mass, .4), 2);
 /* a random open spot (not in the lake, not next to another hole); Math.random, not the seeded world rnd(), so every round and every respawn differs */
 function placeHole(h){
   for (let k = 0; k < 80; k++){
-    const x = -520 + Math.random() * 1040, z = -240 + Math.random() * 470;
+    const x = -520 + Math.random() * 1030, z = -350 + Math.random() * 570;
     if (holeInLake(x, z)) continue;
     if (HOLES.some(o => o !== h && o.alive && Math.hypot(o.x - x, o.z - z) < 140 + o.r)) continue;
     h.x = x; h.z = z; return;
@@ -649,9 +650,13 @@ function updateHole(dt, T){
   const lk = 1 - Math.exp(-dt * 2.5);
   HS.lx += (hole.vx * .45 - HS.lx) * lk; HS.lz += (hole.vz * .45 - HS.lz) * lk;
   const dist = HS.camD, pitch = 1.18, cxp = hole.x + HS.lx, czp = hole.z + HS.lz;
-  camPos.set(cxp + Math.sin(camYaw) * dist * Math.cos(pitch), dist * Math.sin(pitch), czp + Math.cos(camYaw) * dist * Math.cos(pitch));
+  /* the follow is eased, the angle is not: a drag turns the picture at once (easing the finished position made it trail and cut the corner) */
+  camPos.set(cxp, dist * Math.sin(pitch), czp);
   if (camShake > .01){ camPos.x += (rnd() - .5) * camShake; camPos.z += (rnd() - .5) * camShake; camPos.y += (rnd() - .5) * camShake * .5; camShake *= Math.exp(-dt * 6); }
-  camera.position.lerp(camPos, 1 - Math.exp(-dt * 8)); camLook.set(cxp, 0, czp); camera.lookAt(camLook);
+  const ek = 1 - Math.exp(-dt * 8), E = HS.eye || (HS.eye = {on:false, x:0, y:0, z:0, d:0}), ed = dist * Math.cos(pitch), es = Math.sin(camYaw), ec = Math.cos(camYaw);
+  if (!E.on || camera.position.distanceToSquared(E.at) > 1e-6){ E.on = true; E.at = E.at || new THREE.Vector3(); E.d = ed; E.x = camera.position.x - es * ed; E.y = camera.position.y; E.z = camera.position.z - ec * ed; }   /* start from wherever the camera is */
+  E.x += (camPos.x - E.x) * ek; E.y += (camPos.y - E.y) * ek; E.z += (camPos.z - E.z) * ek; E.d += (ed - E.d) * ek;
+  camera.position.set(E.x + es * E.d, E.y, E.z + ec * E.d); E.at.copy(camera.position); camLook.set(cxp, 0, czp); camera.lookAt(camLook);
   fitShadow(Math.round(hole.x / 20) * 20, Math.round(hole.z / 20) * 20, Math.min(400, 140 + hole.r * 4));
   const tt = Math.ceil(HS.t);
   $('#htime').textContent = Math.floor(tt / 60) + ':' + String(tt % 60).padStart(2, '0');

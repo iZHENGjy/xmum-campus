@@ -118,7 +118,7 @@ try {
 const scWrite = () => { try { localStorage.setItem(SC_KEY, JSON.stringify(Object.assign({cfg:SCX.cfg}, SCX.save))); } catch(e){} };
 
 /* ---------- the plaza ---------- */
-const scRoot = new THREE.Group(); scRoot.position.set(SC_X, 0, SC_Z); scRoot.rotation.y = SC_ROT; scene.add(scRoot);
+const scRoot = new THREE.Group(); scRoot.position.set(SC_X, AUDI_Y, SC_Z); AZ.lifted.push({g:scRoot, y:AUDI_Y}); scRoot.rotation.y = SC_ROT; scene.add(scRoot);
 const scTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = ANISO; return t; };
 /* the carpet sits a little above the forecourt's setts and wins the depth test against them (their offset is -10 / -40) */
 const scCarpet = M('#8e1d22', {roughness:.95, polygonOffset:true, polygonOffsetFactor:-14, polygonOffsetUnits:-56});
@@ -455,7 +455,7 @@ function scBuild(s, e){
 /* ---------- the 奶娃 on the booths: their own look, a car-show pose ---------- */
 /* arm angles as in js/30-naiwa.js animNaiwa (left arm; the right one mirrors z). near = the arm on the car's side */
 const SC_ARM = {
-  rest:{sx:-.32, sz:.36, ex:-1.22, ez:-.32},
+  rest:NW_REST,
   hip:{sx:.05, sz:.95, ex:-.35, ez:-1.3},          /* elbows out, hands on the hips (clear of even the chubbiest belly) */
   up:{sx:-.1, sz:2.75, ex:-.3, ez:0},
   wave:{sx:-.35, sz:2.45, ex:-1.75, ez:-.2},
@@ -572,6 +572,7 @@ function scRefresh(){
 }
 /* I made the display: a toast when I get a better place than last time, and the achievement for the front three */
 function scCheckMine(){
+  if (window.XCh1End && XCh1End.first()) return;   /* a new player's first minutes: the Myvi alone put them on the last booth, not worth a toast. It comes after chapter 1 */
   if (!owned.size) return;   /* no car yet (a new player in chapter 1): no 「你上了豪车展台 · 总资产 RM 0」 over 小满's welcome; it comes with the first car.
                                 (it used to ask XQuest.carLocked(), which is always false since the story locks were removed) */
   const i = SCX.list.findIndex(e => e && e.mine); if (i < 0) return;

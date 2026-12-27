@@ -42,8 +42,8 @@ function opRoute(ax, az, bx, bz){
 /* called by js/50-missions.js: an order that leaves or enters the campus gets a route-based time limit and a pay multiplier */
 function outCross(pk, to){
   if (opZone(pk.x, pk.z) === opZone(to.x, to.z)) return null;
-  const route = opRoute(pk.x, pk.z, to.x, to.z);
-  return {route, limit:Math.round(route / 18 + 20), mult:Math.round((1.2 + route / 3000) * 20) / 20};
+  const route = drivenM(pk.x, pk.z, to.x, to.z) || opRoute(pk.x, pk.z, to.x, to.z);
+  return {route, limit:Math.round(route / 17 + 21), mult:Math.round((1.3 + route / 3000) * 20) / 20};
 }
 /* a start ring with its label: true while the player stands in it (after leaving it once, if it was just used) */
 function opSpot(color, s, x, z, text, r){
@@ -269,7 +269,7 @@ function dtUpdate(dt, px, pz, sp, free){
   if (DT.st === 'win'){
     const d = Math.hypot(px - DT.wx, pz - DT.wz);
     DT.B.rearm = false; opRing(DT.B, true, px, pz);
-    missionEl.textContent = `去窗口取餐 · ${Math.round(d)} 米 · ${j.m.name}`;   /* phones show only the first dozen characters of this line, so every status leads with what matters */
+    missionEl.textContent = '把车开到窗口取餐'; missionEl.sub = j.m.name;
     if (d > 110){ dtEnd(); sfx.fail(); toast('这单取消了', '开太远了，回得来速重新点', 2400); return; }
     if (d < 3.6){
       if (!driving) opMsg = '回车上，把车开到窗口旁边';
@@ -285,7 +285,8 @@ function dtUpdate(dt, px, pz, sp, free){
   j.t -= dt; opDest.visible = true;
   const d = Math.hypot(px - j.to.x, pz - j.to.z);
   if (driving){ if (driving.air) j.air = driving.airT; else { if (j.air > .7) dtSpill(.05 * j.air, '落地太猛'); j.air = 0; } }
-  missionEl.textContent = j.stolen ? `被抢了 ${Math.max(0, Math.ceil(j.t))} 秒 · 追上小偷拿回来` : `${Math.max(0, Math.ceil(j.t))} 秒 · 餐品 ${Math.round(j.intact * 100)}% · ${j.night ? '夜宵' : '得来速'} → ${j.to.name} · ${Math.round(d)} 米`;
+  missionEl.textContent = j.stolen ? '追上小偷，把外卖抢回来' : `把${j.night ? '夜宵' : '得来速'}送到${j.to.name}`;
+  missionEl.sub = `${Math.max(0, Math.ceil(j.t))} 秒` + (j.stolen ? '' : ` · 餐品 ${Math.round(j.intact * 100)}%`);
   missionEl.classList.toggle('urgent', j.t < 12 || !!j.stolen);
   if (d < 6 && j.stolen) opMsg = '外卖还在小偷手里，先追回来';
   else if (d < 6){
@@ -611,7 +612,7 @@ const thFig = (() => {
   g.add(bike); g.scale.setScalar(1.3); g.visible = false; scene.add(g);
   return {g, body, legs, arms, bike, bag};
 })();
-const thLbl = addLabel('小偷', 0, 0, 0, true); thLbl.dead = true;
+const thLbl = addLabel('小偷', 0, 0, 0, true); thLbl.dead = thLbl.abs = true;
 const thFree = (x, z, r) => !hitsBuilding(x, z, r) && !outOfMap(x, z, r) && !lakes.some(L => inPoly(x, z, L));
 function thLos(ax, az, bx, bz, r){
   const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 4);
@@ -836,7 +837,7 @@ function thUpdate(dt, px, pz, sp, free){
   if (T.st !== 'run') return;
   T.t -= dt;
   if (!ord){
-    missionEl.textContent = `${Math.max(0, Math.ceil(T.t))} 秒 · 抓小偷 · 悬赏 RM ${T.bounty} · ${T.who.name} · ${Math.round(dP)} 米`;
+    missionEl.textContent = '抓住前面的外卖小偷'; missionEl.sub = `${Math.max(0, Math.ceil(T.t))} 秒 · 悬赏 RM ${T.bounty}`;
     missionEl.classList.toggle('urgent', T.t < 12);
     if (!T.said && dP < 30 && !driving && !T.down){ T.said = true; if (typeof WG !== 'undefined') toast('小偷：追不上追不上～', TOUCH ? '点「水枪」淋他，他会踉跄' : '按 E 用水枪淋他，他会踉跄', 2000); }
   }

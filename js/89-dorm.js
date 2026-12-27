@@ -488,7 +488,7 @@ function dmLeaveWorld(){
   if (DORM.keep){ camDist = DORM.keep.dist; camPitch = DORM.keep.pitch; }
   if (d){ nw.x = d.x + Math.sin(d.h) * 2; nw.z = d.z + Math.cos(d.h) * 2; nw.h = d.h; camYaw = d.h + Math.PI; }
   nw.y = groundAt(nw.x, nw.z); nw.air = false; if (nw.state !== 'idle') nw.state = 'idle';
-  document.body.classList.remove('dm-in'); missionEl.classList.remove('dm-urgent'); DORM.near = null; DORM.hold = 0; dmF(''); dmUiHide();
+  document.body.classList.remove('dm-in'); DORM.near = null; DORM.hold = 0; dmF(''); dmUiHide();
 }
 const dmBagItems = () => DORM.run.bag.filter(Boolean);
 const dmBagValue = () => dmBagItems().reduce((s, it) => s + it.v, 0);
@@ -967,9 +967,10 @@ function dmUpdate(dt, px, pz){
   if (run.lblT <= 0){ run.lblT = .2; for (const l of dmLbls) l.dead = !l.on || Math.hypot(nw.x - l.pos.x, nw.z - l.pos.z) > 13;
     for (const e of L.exits){ const t = e.name + (e.kind === 'fire' ? ' · 会响警报' : dmLocked(e) ? ' · 锁着' : ' · 撤离') + (DM_EXIT_PAY[e.kind] ? ` · 多卖 ${dmPct(e.kind)}%` : ''); if (e.fx.lbl.el.textContent !== t) e.fx.lbl.el.textContent = t; e.fx.lbl.dead = Math.hypot(nw.x - e.x, nw.z - e.z) > 22; } }
   const T = performance.now() / 300; for (const e of dmExitFx) if (e.ring.visible) e.ring.scale.setScalar(1 + Math.sin(T) * .08);
-  const m = Math.floor(left / 60), s = Math.floor(left % 60), txt = `门禁 ${m}:${String(s).padStart(2, '0')} · 背包 ${dmBagItems().length}/${DM_SLOTS} · RM ${dmBagValue()}`;
-  if (missionEl.textContent !== txt) missionEl.textContent = txt;
-  missionEl.classList.toggle('dm-urgent', left < 30);
+  const got = dmBagItems().length;
+  /* the time left is on the dorm's own clock (#dmClock) */
+  missionEl.textContent = got ? '带着东西从出口撤离' : '翻柜子找东西，再从出口撤离'; missionEl.sub = `背包 ${got}/${DM_SLOTS} · RM ${dmBagValue()}`;
+  missionEl.classList.toggle('urgent', left < 30);
 }
 
 /* ---------- the floor plan replaces the campus minimap while you are inside ---------- */

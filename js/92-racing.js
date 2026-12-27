@@ -13,9 +13,14 @@
  * 测试：没有画面的标签页不跑动画帧，用 XRace.sim.step(秒, each) 按 60 帧 / 秒推进（见文件末尾）。
  */
 'use strict';
+/* tracks whose route has changed: the old times were on another road, so boards and ghosts go to a new place (/mini/race_campus2, /ghosts/campus2). The old ones stay in the database, unread */
+const RC_REV = {campus:2}, rcNet = T => T.id + (RC_REV[T.id] || '');
 const RC_KEY = 'xmum-race-v1', RC_MAX = 1e6, RC_DT = .1;
 const rcSave = {best:{}, ghost:{}, wins:{}, day:{}};   /* day: {track:{d:'2026-11-12', n:prize races today}} for tracks with a daily prize cap (T.dayCap) */
-(function(){ try { const d = JSON.parse(localStorage.getItem(RC_KEY) || 'null'); if (d) for (const k of ['best', 'ghost', 'wins', 'day']) if (d[k] && typeof d[k] === 'object') rcSave[k] = d[k]; } catch(e){} })();
+(function(){ try { const d = JSON.parse(localStorage.getItem(RC_KEY) || 'null'); if (d) for (const k of ['best', 'ghost', 'wins', 'day', 'rev']) if (d[k] && typeof d[k] === 'object') rcSave[k] = d[k]; } catch(e){}
+  /* a save from the old route: its times and ghost are put aside (kept as {id}_1), what was finished and won stays */
+  rcSave.rev = rcSave.rev || {}; for (const id in RC_REV) if (rcSave.rev[id] !== RC_REV[id]){ const b = rcSave.best[id], g = rcSave.ghost[id]; if (b){ rcSave.best[id + '_1'] = b; rcSave.best[id] = b.done ? {done:b.done} : {}; } if (g){ rcSave.ghost[id + '_1'] = g; delete rcSave.ghost[id]; } rcSave.rev[id] = RC_REV[id]; }
+})();
 function rcWrite(){ try { localStorage.setItem(RC_KEY, JSON.stringify(rcSave)); } catch(e){} }
 const rcFmt = t => { if (!(t >= 0) || !isFinite(t)) return '—'; const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + s.toFixed(2).padStart(5, '0'); };
 
@@ -65,10 +70,8 @@ const rcEvery = (pts, n) => pts.filter((_, i) => i % n === 0 || i === pts.length
 const RC_TRACKS = [
   /* the outer ring road; at the south-west and south-east corners it slips round the ends of the south fence (the road itself runs into it there) */
   {id:'campus', name:'校园环线', icon:'🏫', color:'#4aa3ff', laps:1, w:10, closed:true,
-    desc:'绕校园外环跑一整圈，西边路上有个黄色跳台，南边两个角要从栅栏尽头绕过去。路上停着的车开赛前会挪到路边。',
-    pts:[[192, 246.6], [-100, 246.6], [-408, 246.6], [-505, 240], [-578, 236], [-594, 214], [-586, 182]].concat(
-      [[45, 690], [40, 320], [95, 140], [240, 40], [560, 22], [1000, 25], [1500, 28], [1830, 35], [1905, 110]].map(p => P(p[0], p[1])),
-      [[555, 150], [582, 186], [595, 214], [584, 240], [550, 246.6], [400, 246.6]])},
+    desc:'沿着真实的 Jalan Sunsuria 和 Persiaran Sunsuria 绕校园外圈跑一整圈，有上坡有下坡，过西南、西北、东北三个环岛，东南角是普通弯道。路上停着的车开赛前会挪到路边。',
+    pts:CAMPUS_RING, pay:2.1},   /* the real ring road (js/08-campus.js). pay: a lap takes 1.4 × the time of the old one (which paid 1.5), so the prize per minute is the same */
   {id:'bell', name:'Bell 街区街道赛', icon:'🏙️', color:'#ff5fa2', laps:3, w:6, closed:true,
     desc:'绕 Bell Avenue 店屋跑三圈：前巷、Bell Suites、后巷，窄路急弯，小心路边的人。',
     pts:[[104, 333], [106, 313], [118, 307], [300, 307], [512, 307], [529, 318], [531, 348], [518, 367], [430, 367], [300, 363], [118, 363], [106, 357]]},
@@ -223,18 +226,18 @@ function rcGhostTimeAt(G, prog){
 const rcOnline = () => !!(window.XNet && XNet.online && window.firebase && firebase.database);
 function rcSubmit(T, time, samples, car, color){
   if (!rcOnline()) return;
-  if (T.board !== false) try { XNet.miniSubmit('race_' + T.id, RC_MAX - Math.round(time * 100)); } catch(e){}   /* board:false: the track keeps its own board (the kart track: clean laps, js/92-f1park.js) */
+  if (T.board !== false) try { XNet.miniSubmit('race_' + rcNet(T), RC_MAX - Math.round(time * 100)); } catch(e){}   /* board:false: the track keeps its own board (the kart track: clean laps, js/92-f1park.js) */
   const name = XNet.claimedName ? XNet.claimedName() : '';
   if (!name || !samples) return;
   try {
-    firebase.database().ref('ghosts/' + T.id + '/' + XNet.uid).set({name, time:Math.round(time * 1000), car, color, d:samples, ts:Date.now()})
+    firebase.database().ref('ghosts/' + rcNet(T) + '/' + XNet.uid).set({name, time:Math.round(time * 1000), car, color, d:samples, ts:Date.now()})
       .catch(e => console.warn('[race] 影线上传失败（可能服务器上已有更快的）', e && e.code));
   } catch(e){}
 }
 function rcGhostList(T){
   if (!rcOnline()) return Promise.resolve([]);
   try { return Promise.race([
-    (q => (q.limitToFirst ? q.limitToFirst(8) : q.limitToLast(8)))(firebase.database().ref('ghosts/' + T.id).orderByChild('time')).once('value').then(snap => {
+    (q => (q.limitToFirst ? q.limitToFirst(8) : q.limitToLast(8)))(firebase.database().ref('ghosts/' + rcNet(T)).orderByChild('time')).once('value').then(snap => {
       const out = []; snap.forEach(c => { const v = c.val() || {}; if (c.key !== XNet.uid && typeof v.d === 'string') out.push({uid:c.key, name:String(v.name || '?').slice(0, 16), t:(+v.time || 0) / 1000, car:v.car, color:v.color, d:v.d}); });
       return out;
     }),
@@ -245,13 +248,13 @@ function rcGhostList(T){
 if (window.XMini){
   const baseBoard = XMini.board.bind(XMini), gd = Object.getOwnPropertyDescriptor(XMini, 'games');
   XMini.board = id => {
-    const T = RC_TRACKS.find(t => 'race_' + t.id === id && t.board !== false); if (!T) return baseBoard(id);
+    const T = RC_TRACKS.find(t => 'race_' + rcNet(t) === id && t.board !== false); if (!T) return baseBoard(id);
     const what = T.closed ? '最快单圈' : '最快完赛';
     return {name:T.name, icon:T.icon, fmt:v => rcFmt((RC_MAX - (+v || 0)) / 100), what:`${T.icon} ${T.name} · ${what}（人机赛和影线 1v1 都算，道具赛不算）`,
       local:() => { const b = rcSave.best[T.id], t = b && (T.closed ? b.lap : b.run); return t ? RC_MAX - Math.round(t * 100) : 0; },
-      empty:`还没跑过「${T.name}」，去地图上找格子旗`, top:n => (window.XNet && XNet.miniTop ? XNet.miniTop('race_' + T.id, n) : Promise.resolve([]))};
+      empty:`还没跑过「${T.name}」，去地图上找格子旗`, top:n => (window.XNet && XNet.miniTop ? XNet.miniTop('race_' + rcNet(T), n) : Promise.resolve([]))};
   };
-  if (gd && gd.get) Object.defineProperty(XMini, 'games', {configurable:true, get(){ return gd.get.call(XMini).concat(RC_TRACKS.filter(t => t.board !== false).map(t => ({id:'race_' + t.id, name:t.name, icon:t.icon, board:true}))); }});
+  if (gd && gd.get) Object.defineProperty(XMini, 'games', {configurable:true, get(){ return gd.get.call(XMini).concat(RC_TRACKS.filter(t => t.board !== false).map(t => ({id:'race_' + rcNet(t), name:t.name, icon:t.icon, board:true}))); }});
 }
 
 /* ---------- race state ---------- */
@@ -718,8 +721,7 @@ function rcHud(){
     (T.closed ? `<div class="rc-row"><span>最快圈</span><b>${rcFmt(me.best)}</b></div>` : '') + gap +
     `<div class="rc-row"><span>检查点</span><b>${T.closed ? Math.min(T.ncp, me.next - (lap - 1) * T.ncp) : me.next}/${T.closed ? T.ncp : T.cps.length}</b></div>` + (warn ? `<div class="rc-warn">${warn}</div>` : '');
   if (html !== rcHudCache){ rcHudCache = html; rcHudEl.innerHTML = html; }
-  const t = `${T.name} · ${rcFmt(RC.st === 'count' ? 0 : RC.t)}` + (RC.mode !== 'ghost' ? ` · 第 ${place}/${n} 名` : '');
-  if (missionEl.textContent !== t) missionEl.textContent = t;
+  missionEl.textContent = `跟着箭头跑完${T.name}`;   /* time, place and lap are in the race's own card (#rcHud) */
 }
 
 const rcCard = document.createElement('div'); rcCard.id = 'rcCard'; rcCard.className = 'panel'; rcCard.hidden = true;
@@ -753,7 +755,7 @@ function rcCardOpen(T){
       rcGhostList(T).then(list => { if (rcCardFor !== T) return; wait.remove(); for (const o of list) add('🏁 ' + o.name, o.t, o); if (!list.length){ const li = document.createElement('li'); li.textContent = '排行榜上还没有别人的影线'; ul.appendChild(li); } });
     }
   }));
-  if (rcOnline() && window.XNet.miniTop) XNet.miniTop('race_' + T.id, 3).then(rows => {
+  if (rcOnline() && window.XNet.miniTop) XNet.miniTop('race_' + rcNet(T), 3).then(rows => {
     const ul = rcCard.querySelector('#rcTop'); if (!ul || rcCardFor !== T) return; ul.innerHTML = '';
     if (!rows.length) ul.innerHTML = '<li>还没人上榜，去当第一个</li>';
     rows.forEach((r, i) => { const li = document.createElement('li'); li.append(`${i + 1}. ${String(r.name || '?').slice(0, 16)}`); const v = document.createElement('b'); v.textContent = rcFmt((RC_MAX - r.value) / 100); li.append(v); ul.appendChild(li); });

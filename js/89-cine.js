@@ -140,7 +140,7 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
     return {N, x:0, y:0, z:0, h:0, sit:false, to:null, sp:2.4, wph:Math.random() * 6, look:0, up:0, smile:0, laughT:null, flag:null, wave:0, talk:0, yaw0:0, roll0:0, tt:Math.random() * 4};
   }
   const wdLookSafe = l => typeof wdLook === 'function' ? wdLook(l) : {};
-  function actorFree(A){ if (!A) return; if (A.flag) A.flag = null; free(A.N.root); }
+  function actorFree(A){ if (!A) return; if (A.flag) A.flag = null; if (A.bag){ free(A.bag); A.bag = null; } free(A.N.root); }
   function place(A, x, y, z, h){ A.x = x; A.y = y; A.z = z; if (h != null) A.h = h; A.to = null; }
   const walkTo = (A, x, z, sp) => { A.to = [x, z]; A.sp = sp || 2.4; };
   /* the 「XMUM 新生」 flag on a pole in the raised right hand (body units: the pole stands where the hand ends up) */
@@ -160,7 +160,35 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
   }
   const REST = typeof NW_REST !== 'undefined' ? NW_REST : {sx:-.32, sz:.36, ex:-1.22, ez:-.32};
   const SIT_DROP = typeof NW_SIT_DROP !== 'undefined' ? NW_SIT_DROP : .47;
+  /* A.live: the movement the player's own 奶娃 has (nwMove / nwSoften, js/30-naiwa.js): speeds up and slows down, weight, a soft body.
+     On top of it: up (looks up), yaw (looks aside), wave, flag, pull (a case behind the right hand), talk, laughT */
+  const _lq = {}, STILL = {hy:0, hp:0, hr:0, bx:0, by:0, bz:0};
+  function live(A, dt){
+    const N = A.N, m = A.mv || (A.mv = nwNewMove()); A.tt += dt; let want = 0, dist = 0;
+    if (A.to){ const dx = A.to[0] - A.x, dz = A.to[1] - A.z; dist = Math.hypot(dx, dz);
+      if (dist < .06) A.to = null;
+      else { want = Math.min(A.sp, Math.max(.5, dist * 2.2)); const h = Math.atan2(dx, dz); A.h += Math.atan2(Math.sin(h - A.h), Math.cos(h - A.h)) * Math.min(1, dt * 6); } }
+    A.v = (A.v || 0) + (want - (A.v || 0)) * Math.min(1, dt * 7); if (A.to){ const s = Math.min(dist, A.v * dt); A.x += (A.to[0] - A.x) / dist * s; A.z += (A.to[1] - A.z) / dist * s; }
+    else if (A.v < .4){ A.v = 0; if (A.face != null) A.h += Math.atan2(Math.sin(A.face - A.h), Math.cos(A.face - A.h)) * Math.min(1, dt * 4.5); }
+    if (A.v > .3) A.wph += dt * (3.2 + A.v * 1.9);
+    N.root.position.set(A.x, A.y - .05, A.z); N.root.rotation.y = A.h;
+    const q = _lq, lt = A.laughT != null ? A.tt - A.laughT : -1; if (lt > 2.2) A.laughT = null;
+    q.st = lt >= 0 && lt <= 2.2 ? 'laugh' : 'idle'; q.t = Math.max(0, lt); q.h = A.h; q.spd = A.v; q.walkT = A.wph; q.air = false; q.y = A.y; q.vy = 0; q.spin = q.steer = q.up = 0; q.bike = false; q.plain = false;
+    const d = nwMove(N, m, q, dt, A.tt + 7), [aL, aR] = N.arms, [eL, eR] = N.elbows, k = (n, to, r) => { A[n] = (A[n] || 0) + (to - (A[n] || 0)) * Math.min(1, dt * (r || 6)); return A[n]; };
+    const put = (o, x, y, z, w) => { o.rotation.x += (x - o.rotation.x) * w; o.rotation.y += (y - o.rotation.y) * w; o.rotation.z += (z - o.rotation.z) * w; };
+    const pl = k('_pl', A.pull ? 1 : 0), wv = k('_wv', A.wave ? 1 : 0), up = k('_up', A.up || 0, 3.2), yw = k('_yw', A.yaw || 0, 3.5);
+    if (pl > .01){ put(aR, .5 + .05 * Math.sin(A.wph), 0, -.4, pl); put(eR, -.16, 0, .1, pl); }
+    if (A.flag){ put(aR, 0, 0, -2.74 - Math.sin(A.tt * 2.2) * .07, 1); put(eR, -.12, 0, 0, 1); A.flag.rotation.y = Math.sin(A.tt * 3) * .22; }
+    if (wv > .01){ put(aL, .1, 0, 2.35, wv); put(eL, -.2, 0, .35 + Math.sin(A.tt * 9) * .5, wv); }
+    if (A.talk > 0){ A.talk -= dt; N.mouth.scale.y = Math.max(N.mouth.scale.y, .02 + Math.abs(Math.sin(A.tt * 12)) * .05); d.hp += Math.sin(A.tt * 6) * .05; }
+    if (up > .01){ N.body.rotation.x -= .1 * up; d.hp -= .42 * up; N.mouth.scale.y = Math.max(N.mouth.scale.y, .05 * up); }
+    d.hy += yw; nwSoften(N, TOUCH && A.extra ? STILL : d);   /* phones: the soft body only for the two who matter */
+    /* the case rolls after the hand and swings wide in turns */
+    if (A.bag){ const hx = A.x - Math.sin(A.h) * .75 + Math.cos(A.h) * -.55, hz = A.z - Math.cos(A.h) * .75 - Math.sin(A.h) * -.55, b = A.bag; if (b.userData.x == null){ b.userData.x = hx - Math.sin(A.h) * .8; b.userData.z = hz - Math.cos(A.h) * .8; }
+      let bx = b.userData.x - hx, bz = b.userData.z - hz; const l = Math.hypot(bx, bz) || 1; bx = b.userData.x = hx + bx / l * .8; bz = b.userData.z = hz + bz / l * .8; b.position.set(bx, 0, bz); b.rotation.set(.5, Math.atan2(hx - bx, hz - bz), 0, 'YXZ'); }
+  }
   function pose(A, dt){
+    if (A.live) return live(A, dt);
     const N = A.N, T = performance.now() / 1000; A.tt += dt;
     /* walking to a spot */
     let moving = false;
@@ -174,7 +202,7 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
     let lean = 0, roll = A.roll0 || 0, yaw = A.yaw0 || 0, lift = 0, bob = 0, mouth = .018, eye = 1, lLx = 0, lRx = 0;
     const L = Object.assign({}, REST), R = Object.assign({}, REST);
     if (A.sit){ lift = -SIT_DROP; lLx = lRx = -1.4; L.sx = R.sx = -.75; L.sz = R.sz = .22; L.ex = R.ex = -.75; L.ez = R.ez = -.3; }
-    else if (moving){ const w = A.wph; roll += Math.sin(w) * .08; lLx = Math.sin(w) * .55; lRx = -lLx; L.sx = -.25 - Math.sin(w) * .35; R.sx = -.25 + Math.sin(w) * .35; L.sz = R.sz = .38; L.ex = R.ex = -1.1; bob = Math.abs(Math.sin(w)) * .05; }
+    else if (moving){ const w = A.wph; roll += Math.sin(w) * .08; lLx = Math.sin(w) * .55; lRx = -lLx; L.sx = -.25 - Math.sin(w) * .35; R.sx = -.25 + Math.sin(w) * .35; L.sz = R.sz = .5; L.ex = R.ex = -.8; L.ez = R.ez = -.1; bob = Math.abs(Math.sin(w)) * .05; }
     else { bob = Math.sin(A.tt * 2) * .006; L.ex += Math.sin(A.tt * 2) * .03; R.ex += Math.sin(A.tt * 2) * .03; }
     if (A.look) yaw += Math.sin(A.tt * 1.7) * .8 * A.look + Math.sin(A.tt * 3.1) * .12 * A.look;
     if (A.up) lean -= .34 * A.up;
@@ -184,7 +212,7 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
       else if (t > 3) A.laughT = null;
     }
     if (A.flag){ R.sx = 0; R.sz = 2.74 + Math.sin(A.tt * 2.2) * .05; R.ex = -.12; R.ez = 0; A.flag.rotation.y = Math.sin(A.tt * 3) * .22; }
-    else if (A.wave){ const w = A.wave; R.sx = REST.sx - w * .1; R.sz = REST.sz + w * 2.1; R.ex = REST.ex + w * (.6 + Math.sin(A.tt * 9) * .45); R.ez = -.32; }
+    else if (A.wave){ const w = A.wave; R.sx = REST.sx - w * .1; R.sz = REST.sz + w * 1.85; R.ex = REST.ex + w * (.6 + Math.sin(A.tt * 9) * .45); R.ez = -.32; }
     if (A.talk > 0){ A.talk -= dt; mouth = Math.max(mouth, .02 + Math.abs(Math.sin(A.tt * 12)) * .05); }
     if (A.smile){ mouth = Math.max(mouth, .018 + .035 * A.smile); eye = 1 - .5 * A.smile; }
     const blink = ((A.tt + 1.3) % 3.7) < .12 ? .1 : 1;
@@ -205,7 +233,6 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
   function skies(){
     if (SKY.fly) return SKY;
     SKY.fly = preset(P3.day, P3.day, 0, {fn:650, ff:1550, win:0, lamp:0, stars:0, moon:0});
-    SKY.hall = preset(P3.day, P3.day, 0, {fn:650, ff:1550, win:0, lamp:0, stars:0, moon:0, hi:.85, si:.75});
     SKY.west = preset(P3.day, P3.dusk, .55, {fn:420, ff:1350, win:0, lamp:0, stars:0, moon:0, glow:1.3}); SKY.west.d = V(-.85, .42, -.3).normalize();
     return SKY;
   }
@@ -268,11 +295,27 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
     if (typeof oilPalmGeo !== 'undefined'){
       oilPalmGeo.userData.keep = true;
       const sp = LOWQ() ? 19 : TOUCH ? 16 : 14, pts = [], r = mkRng(77);
-      for (const s of [-1, 1]) for (let z = 80; z < 300; z += 12) for (let x = FX - 900 + ((z / 12) % 2) * sp / 2; x < FX + 900; x += sp) if (r() < .94) pts.push([x + (r() - .5) * 2, FZ + s * z + (r() - .5) * 2, .85 + r() * .35, r() * 6.28]);
+      for (const s of [-1, 1]) for (let z = 80; z < 300; z += 12) for (let x = FX - 900 + ((z / 12) % 2) * sp / 2; x < FX + 900; x += sp) if (r() < .94 && !(s < 0 && z < 168 && x > FX - 90 && x < FX + 580)) pts.push([x + (r() - .5) * 2, FZ + s * z + (r() - .5) * 2, .85 + r() * .35, r() * 6.28]);
       const im = new THREE.InstancedMesh(oilPalmGeo, new THREE.MeshStandardMaterial({vertexColors:true, side:THREE.DoubleSide, roughness:.85}), pts.length);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3();
       pts.forEach(([x, z, s, a], i) => { m4.compose(_a.set(x, 0, z), q.setFromAxisAngle(UP, a), sv.setScalar(s)); im.setMatrixAt(i, m4); });
       im.frustumCulled = false; gr.add(im);
+    }
+    /* the airport itself, beside the runway, behind the plane as it comes in: a long glass terminal with a white roof, the control tower, a parked fire engine, and lights along both edges */
+    {
+      const t = K().KB(), bx = (x0, y0, z0, x1, y1, z1, c) => K().kBox(t, FX + x0, y0, FZ + z0, FX + x1, y1, FZ + z1, c, '');
+      K().kFlat(t, FX - 640, FZ - 150, FX + 60, FZ - 40, .13, '#55585c');
+      bx(-560, 0, -150, -60, 5, -112, '#d9d4c8'); bx(-560, 5, -148, -60, 14, -114, '#3f6f8c'); bx(-564, 13.6, -154, -56, 16, -104, '#f3f0e8');
+      for (let x = -560; x <= -60; x += 20) bx(x - .5, 0, -112.4, x + .5, 14, -111, '#f3f0e8');
+      for (let x = -520; x < -60; x += 100){ bx(x, 4, -112, x + 5, 8, -84, '#e6e1d5'); bx(x + 1, 0, -86, x + 4, 4, -84, '#8d9298'); }   /* boarding bridges */
+      bx(-26, 0, -100, -16, 34, -90, '#e9e4d9'); bx(-30, 34, -104, -12, 36, -86, '#c4502a'); bx(-29, 36, -103, -13, 41, -87, '#2c4a5c'); bx(-31, 41, -105, -11, 42.5, -85, '#f3f0e8'); bx(-21.4, 42.5, -95.4, -20.6, 50, -94.6, '#c4502a');
+      bx(-70, 1, -52, -61, 3.6, -49, '#c8302a'); bx(-61, 1, -52, -58, 4.2, -49, '#e8e4da'); bx(-69, .1, -52.2, -59, 1, -48.8, '#1d1e21');
+      /* the taxiway the camera stands on, with its yellow line */
+      K().kFlat(t, FX - 600, FZ + 25.4, FX + 1390, FZ + 44, .13, '#6d7073'); K().kFlat(t, FX - 600, FZ + 33.6, FX + 1390, FZ + 34.1, .16, '#e8b62c');
+      for (let x = -600; x < 1390; x += 12) K().kFlat(t, FX + x, FZ + 25.4, FX + x + .25, FZ + 44, .15, '#5c5f62');
+      gr.add(kitMesh(t, {roughness:.8}));
+      const lt = K().KB(); for (let x = -580; x < 1380; x += 30) for (const s of [-1, 1]) K().kBox(lt, FX + x - .16, .16, FZ + s * 24.6 - .16, FX + x + .16, .62, FZ + s * 24.6 + .16, '#fff0c4', '');
+      gr.add(kitMesh(lt, {emissive:'#ffe9b0', emissiveIntensity:.8}));
     }
     /* low clouds below the cruising cabin, on the window side: they give the view out of the window some depth */
     const cg = [], cr = mkRng(9);
@@ -290,12 +333,16 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
     const NAVY = '#24345a', NAVY2 = '#2e4472', YEL = '#f6c63c';
     k.kQuad(b, [-L, .02, W], [L, .02, W], [L, .02, -W], [-L, .02, -W], '#5e6676');
     k.kQuad(b, [-L, .03, .5], [L, .03, .5], [L, .03, -.5], [-L, .03, -.5], '#8d6f3b');
-    k.kQuad(b, [-L, H, -W], [L, H, -W], [L, H, W], [-L, H, W], '#f3efe6');
-    k.kBox(b, -L, H - .08, -.25, L, H - .03, .25, '#fff6d8', '');
+    /* ceiling, light strip and overhead bins: their own mesh with more light of its own (faces looking down only got the green bounce off the grass) */
+    const up = k.KB();
+    k.kQuad(up, [-L, H, -W], [L, H, -W], [L, H, W], [-L, H, W], '#8f8d87');
+    k.kBox(up, -L, H - .08, -.25, L, H - .03, .25, '#ffffff', '');
     for (const s of [1, -1]){
       /* overhead bins and their yellow lip */
-      k.kBox(b, -L, 2.78, s > 0 ? 2.25 : -W, L, H, s > 0 ? W : -2.25, '#ece7dc', '');
+      k.kBox(up, -L, 2.78, s > 0 ? 2.25 : -W, L, H, s > 0 ? W : -2.25, '#8a867e', '');
       k.kBox(b, -L, 2.76, s > 0 ? 2.2 : -2.3, L, 2.84, s > 0 ? 2.3 : -2.2, YEL, '');
+      for (let x = -6.25; x < L; x += 2.5){ k.kBox(up, x - .015, 2.86, s * 2.25 - .012, x + .015, H - .02, s * 2.25 + .012, '#3a3833', ''); k.kBox(up, x + 1.05, 2.9, s * 2.25 - .03, x + 1.45, 2.97, s * 2.25 + .03, '#4a4842', '');   /* bin doors and their latches */
+        k.kBox(up, x + 1.0, 2.755, s * 2.9 - .16, x + 1.5, 2.79, s * 2.9 + .16, '#4a4842', ''); k.kBox(up, x + 1.18, 2.745, s * 2.9 - .06, x + 1.32, 2.78, s * 2.9 + .06, '#ffffff', ''); }
       /* seats: rows facing +x, two either side of the aisle */
       for (const rx of [-5, -2.5, 0, 2.5, 5]) for (const z of [1.4, 2.65]){
         const zz = s * z, z0 = zz - .5, z1 = zz + .5;
@@ -308,7 +355,7 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
     }
     /* the end walls: the galley curtain behind, a bulkhead with a flight-info screen ahead */
     k.kSign(b, 'x', -L, -W, W, 0, H, 1, null, '#d8d2c6'); k.kSign(b, 'x', L, -W, W, 0, H, -1, null, '#e4ded2');
-    const cab = kitMesh(b, {roughness:.7, emissive:'#3a3934', emissiveIntensity:1}); gr.add(cab);
+    const cab = kitMesh(b, {roughness:.7, emissive:'#3a3934', emissiveIntensity:1}); gr.add(cab, kitMesh(up, {roughness:.8, emissive:'#7d7a72', emissiveIntensity:1}));
     /* side walls with oval windows (cut out of a canvas, alpha-tested) */
     const WIN = [-4.2, -1.6, 1.0, 3.5, 6.0];
     const wallTex = canvasTex(1024, 256, (c, w, h) => {
@@ -338,6 +385,18 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
     const cup = new THREE.Mesh(new THREE.CylinderGeometry(.1, .08, .26, 12, 1, true), new THREE.MeshStandardMaterial({color:'#e8f2f6', transparent:true, opacity:.45, roughness:.1, side:THREE.DoubleSide, depthWrite:false}));
     const juice = new THREE.Mesh(new THREE.CylinderGeometry(.088, .075, .18, 12), new THREE.MeshStandardMaterial({color:'#ff9a1f', roughness:.3, emissive:'#5a2a00'}));
     cup.position.set(1.55, 1.17, 2.75); juice.position.set(1.55, 1.13, 2.75); cup.renderOrder = 2; gr.add(juice, cup);
+    /* other students on the same flight: heads over the seat backs ahead and across the aisle, one asleep against the window */
+    const PG = [], who = (x, z, c, hair, tilt) => {
+      const at = g2 => g2.rotateX(tilt || 0).translate(x + .02, .58, z);
+      PG.push(geoTint(at(new THREE.SphereGeometry(1, 16, 12).scale(.42, .72, .44).translate(0, .62, 0)), c), geoTint(at(new THREE.SphereGeometry(1, 16, 12).scale(.33, .44, .34).translate(0, 1.42, 0)), c));
+      for (const s of [-1, 1]) PG.push(geoTint(at(new THREE.SphereGeometry(.045, 8, 6).translate(.29, 1.5, s * .13)), '#1c1c1e'), geoTint(at(new THREE.SphereGeometry(1, 10, 8).scale(.32, .13, .13).translate(.3, .2, s * .2)), c));
+      if (hair) PG.push(geoTint(at(new THREE.SphereGeometry(1, 14, 8, 0, 6.29, 0, 1.45).scale(.36, .38, .37).translate(-.03, 1.55, 0)), hair));
+    };
+    who(2.5, 2.65, '#f2b8c6', '#2b2622'); who(2.5, -1.4, '#f4f1ea', '#5a3a26'); who(-2.5, 2.65, '#f0a15e', '#2b2622', .14); who(5, 1.4, '#9ed0c4', '#2b2622'); who(-2.5, 1.4, '#f4f1ea', '#2b2622'); who(5, -2.65, '#ffd23a', null);
+    gr.add(new THREE.Mesh(geoMerge(PG.map(x => x.index ? x.toNonIndexed() : x)), new THREE.MeshStandardMaterial({vertexColors:true, roughness:.75, emissive:'#2a2926'})));
+    /* headrest covers with the airline's stripe, and a magazine in each seat pocket */
+    const hb = K().KB(); for (const rx of [-5, -2.5, 0, 2.5, 5]) for (const z of [-2.65, -1.4, 1.4, 2.65]){ K().kBox(hb, rx - .68, 1.2, z - .3, rx - .62, 1.5, z + .3, '#1b2848', ''); K().kBox(hb, rx - .7, 1.32, z - .17, rx - .66, 1.62, z + .1, (rx * 2 + z * 4) % 3 > 0 ? '#f3f0e8' : '#c4502a', ''); }
+    gr.add(kitMesh(hb, {roughness:.8, emissive:'#2a2926'}));
     return {gr, seat:[0.02, .58, 2.65]};
   }
   /* the airliner for the landing: a clone of the yellow 奶娃航空 plane (shared geometry and materials) with landing gear of its own */
@@ -361,55 +420,8 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
   }
 
   /* ================= 临时场景二：KLIA 到达大厅（开场 ④、结尾 ①） ================= */
-  const HX = 2600, HZ = -5600;
-  function buildHall(){
-    const gr = mine(new THREE.Group()); scene.add(gr); const k = K(), b = k.KB(), X = x => HX + x, Z = z => HZ + z;
-    const A = k.kAtlas(1024, 256), R = A.R, rg = {};
-    rg.arr = R(0, 0, 512, 96); k.kBoard(A, rg.arr, '#24272d', [{t:'到达 Arrivals  ·  Ketibaan', s:40, c:'#ffd23a', y:.4, w:900}, {t:'KLIA 吉隆坡国际机场', s:22, c:'#ffffff', y:.82, w:600}]);
-    rg.wel = R(512, 0, 512, 96); k.kBoard(A, rg.wel, '#5b2a86', [{t:'Selamat Datang ke Malaysia', s:36, c:'#ffffff', y:.4, w:800}, {t:'欢迎来到马来西亚', s:26, c:'#ffd23a', y:.8, w:800}]);
-    rg.exit = R(0, 96, 384, 80); k.kBoard(A, rg.exit, '#1f7a43', [{t:'出口 Exit · 巴士 Bus  →', s:32, c:'#ffffff', y:.52, w:800}]);
-    rg.belt = R(384, 96, 256, 80); k.kBoard(A, rg.belt, '#24272d', [{t:'行李转盘 5', s:30, c:'#ffd23a', y:.4, w:800}, {t:'XM 2026 · 吉隆坡', s:18, c:'#ffffff', y:.8, w:600}]);
-    A.done();
-    /* floor: light granite tiles */
-    const ft = canvasTex(128, 128, (c) => { for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++){ c.fillStyle = (i + j) % 2 ? '#c9c2b5' : '#d6d0c4'; c.fillRect(i * 64, j * 64, 64, 64); }
-      c.fillStyle = '#a49c8f'; c.fillRect(0, 0, 128, 1.5); c.fillRect(0, 64, 128, 1.5); c.fillRect(0, 0, 1.5, 128); c.fillRect(64, 0, 1.5, 128); }, [80 / 6, 44 / 6]);
-    const fl = new THREE.Mesh(new THREE.PlaneGeometry(80, 44), new THREE.MeshStandardMaterial({map:ft, roughness:.45, metalness:.05}));
-    fl.rotation.x = -Math.PI / 2; fl.position.set(X(0), .02, Z(0)); fl.receiveShadow = SHADOW(); gr.add(fl);
-    const WH = '#f3f1ec';
-    k.kSign(b, 'z', Z(-18), X(-40), X(40), 0, 14, 1, null, '#e9e4da');          /* back wall */
-    k.kSign(b, 'x', X(-40), Z(-22), Z(22), 0, 14, 1, null, '#e9e4da');          /* west wall */
-    k.kSign(b, 'z', Z(22), X(-40), X(40), 0, 14, -1, null, '#e2ddd2');
-    k.kQuad(b, [X(-40), 14, Z(-22)], [X(40), 14, Z(-22)], [X(40), 14, Z(22)], [X(-40), 14, Z(22)], '#efe7d8');
-    k.kSign(b, 'z', Z(-17.96), X(-12), X(12), 8.2, 12.2, 1, rg.arr, '#ffffff');
-    k.kSign(b, 'z', Z(-17.95), X(-36), X(-16), 5.2, 8.9, 1, rg.wel, '#ffffff');
-    k.kBox(b, X(16), 4.6, Z(-12.1), X(28), 6.2, Z(-11.9), '#1f7a43', ''); k.kSign(b, 'z', Z(-11.88), X(16.1), X(27.9), 4.65, 6.15, 1, rg.exit, '#ffffff');
-    /* the east end: glass doors out to where the bus waits */
-    for (let z = -18; z <= 22; z += 4) k.kBox(b, X(39.8), 0, Z(z - .12), X(40.2), 14, Z(z + .12), '#c9ccd0');
-    /* columns with a wide capital, like the KLIA umbrellas */
-    const cl = [];
-    for (const cx of [-24, -8, 8, 24]) for (const cz of [-8, 21]){
-      cl.push(geoTint(new THREE.CylinderGeometry(1.6, .6, 12, 14, 1, true).translate(X(cx), 6, Z(cz)), '#d8d4cc'));
-      cl.push(geoTint(new THREE.CylinderGeometry(4.2, 1.6, 2, 14, 1, true).translate(X(cx), 13, Z(cz)), '#e2ddd3')); }
-    const cm = new THREE.Mesh(geoMerge(cl), new THREE.MeshStandardMaterial({vertexColors:true, roughness:.5, emissive:'#3a3834', side:THREE.DoubleSide})); gr.add(cm);
-    /* skylight strips */
-    const sk = k.KB(); for (const z of [-12, 0, 12]) k.kQuad(sk, [X(-40), 13.9, Z(z + 1)], [X(40), 13.9, Z(z + 1)], [X(40), 13.9, Z(z - 1)], [X(-40), 13.9, Z(z - 1)], '#ffffff');
-    gr.add(new THREE.Mesh(k.kGeo(sk), new THREE.MeshBasicMaterial({color:'#fffbea', side:THREE.DoubleSide})));
-    /* baggage carousel 5 with suitcases, its sign on a post */
-    { const x0 = -34, x1 = -18, z0 = -11, z1 = -5;
-      k.kBox(b, X(x0), 0, Z(z0), X(x1), .7, Z(z1), '#4a4f57'); k.kFlat(b, X(x0 + .4), Z(z0 + .4), X(x1 - .4), Z(z1 - .4), .72, '#2b2f36');
-      k.kBox(b, X(x0 + 1.4), .7, Z(z0 + 2), X(x1 - 1.4), 1.0, Z(z1 - 2), '#8d929a');
-      const BAG = ['#c0392b', '#2c3e50', '#16a085', '#8e44ad', '#f39c12', '#2980b9', '#d35400'], r = mkRng(31);
-      for (let i = 0; i < 9; i++){ const x = x0 + 1 + r() * (x1 - x0 - 2), z = r() < .5 ? z0 + .9 : z1 - .9; k.kBox(b, X(x - .5), .72, Z(z - .35), X(x + .5), 1.45, Z(z + .35), BAG[i % BAG.length]); }
-      k.kBox(b, X(x1 + .6), 0, Z(z0 - .1), X(x1 + .8), 4.4, Z(z0 + .1), '#9ba1a8');
-      k.kBox(b, X(x1 - 1.6), 4.4, Z(z0 - .15), X(x1 + 3), 5.8, Z(z0 + .15), '#24272d', ''); k.kSign(b, 'z', Z(z0 + .16), X(x1 - 1.55), X(x1 + 2.95), 4.45, 5.75, 1, rg.belt, '#ffffff'); }
-    /* a row of seats and some parked luggage trolleys */
-    for (let i = 0; i < 6; i++){ const x = -6 + i * 1.7; k.kBox(b, X(x), .45, Z(-15.4), X(x + 1.5), .55, Z(-14.6), '#2b2f36'); k.kBox(b, X(x), .55, Z(-15.5), X(x + 1.5), 1.2, Z(-15.3), '#2b2f36'); }
-    for (let i = 0; i < 4; i++){ const x = 30 + i * 1.2; k.kBox(b, X(x), .3, Z(-14), X(x + .8), .4, Z(-12.8), '#9aa0a6'); k.kBox(b, X(x), .4, Z(-14), X(x + .06), 1.4, Z(-13.9), '#9aa0a6'); }
-    const hall = new THREE.Mesh(k.kGeo(b), new THREE.MeshStandardMaterial({vertexColors:true, map:A.tex, roughness:.7, emissive:'#aaa499', emissiveIntensity:1}));
-    hall.receiveShadow = SHADOW(); gr.add(hall);
-    A.tex.cineMine = true; A.glow.dispose();
-    return {gr};
-  }
+  /* 建在 js/89-hall.js（XHall.build） */
+  const HX0 = () => XHall.OX, HZ0 = () => XHall.OZ;
 
   /* ================= 临时场景三：高速公路上的校巴（开场 ⑤、结尾 ②） ================= */
   const BX = -2600, BZ = -5600, BUS_V = 22;
@@ -506,8 +518,10 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
   function inWorld(){ farSet(false); lightSet(null); }
 
   /* ---------- 开场 ---------- */
-  function introShots(){
-    const S = skies();
+  function introShots(o){
+    const S = skies(), woke = !!(o && o.woke);   /* woke: the giant dream just ended (js/89-giant-intro.js), the cabin is where he wakes up */
+    /* the landing's lens: on an upright phone long at first (or the plane is a dot), wider as it rolls past */
+    const LF = t => camera.aspect < 1 ? 19 + 15 * ease((t - 3.8) / 2.6) : 46 - 8 * ease((t - 1) / 5);
     const cabinAt = () => C.set.fly.cabin.gr.position;
     const CL = (x, y, z) => _b.set(x, y, z).add(cabinAt());   /* cabin-local to world */
     return [
@@ -519,7 +533,8 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
           inSet(S.fly); fov(52);
           tone('sine', 880, 880, .5, .08); tone('sine', 660, 660, .7, .07, .45);
         },
-        cues:[[.6, () => cap('奶娃航空 XM 2026 · 飞往吉隆坡\nNAIWA AIR · KUL', 3800)], [5, () => think('第一次一个人出远门……', 3600)]],
+        cues:woke ? [[.3, () => think('……！', 1300)], [1.8, () => think('原来是做梦……睡前不该一直看 A3 的照片。', 3200)], [5.4, () => cap('奶娃航空 XM 2026 · 飞往吉隆坡\nNAIWA AIR · KUL', 3400)]]
+          : [[.6, () => cap('奶娃航空 XM 2026 · 飞往吉隆坡\nNAIWA AIR · KUL', 3800)], [5, () => think('第一次一个人出远门……', 3600)]],
         step(t, dt){
           const F = C.set.fly; C.flyX += 55 * dt; F.cabin.gr.position.x = C.flyX;
           const k = ease(t / 9), P = C.A.me; P.yaw0 = -.35 * ease((t - 2) / 2);   /* turns to look out of the window */
@@ -537,8 +552,8 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
       { /* ③ 降落 */ dur:9, enter(){
           const F = C.set.fly; F.cabin.gr.visible = false; F.clouds.visible = false; hideActors();
           if (F.plane){ F.plane.root.visible = true; F.plane.root.rotation.set(0, Math.PI / 2, 0); }
-          C.px = FX - 520; C.pv = 97; fov(46); C.td = false;
-          camTo(V(FX + 175, 2.2, FZ + 36), V(FX - 520, 52, FZ));
+          C.px = FX - 520; C.pv = 97; fov(LF(0)); C.td = false;
+          camTo(V(FX + 175, 1.7, FZ + 27), V(FX - 520, 52, FZ));
           g(() => noise(2.6, .05, 260));
         },
         cues:[[6.2, () => cap('吉隆坡国际机场 KLIA\n当地时间 15:40 · 32°C', 2600)]],
@@ -549,33 +564,36 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
           else { C.pv = Math.max(55, C.pv - 16 * dt); C.px += C.pv * dt; y = 4.5; if (!C.td){ C.td = true; g(() => { noise(1.4, .16, 380); tone('sawtooth', 160, 70, .6, .05); }); } }
           P.root.position.set(C.px, y, FZ); P.root.rotation.x = -(t < 6.6 ? .06 + .05 * ease((t - 4.5) / 2) : Math.max(0, .11 - (t - 6.6) * .12));
           for (const l of P.legs) l.scale.y = .15 + .85 * ease(t / 1.4);
-          camTo(V(FX + 175, 2.2, FZ + 36), _a.set(C.px - 6, y - 1, FZ).clone(), t < .05 ? 1 : camK(dt, 5));
-          fov(46 - 8 * ease((t - 1) / 5));
+          camTo(V(FX + 175, 1.7, FZ + 27), _a.set(C.px - 6, y - 1 + Math.abs(FX + 175 - C.px) * .045, FZ).clone(), t < .05 ? 1 : camK(dt, 5));
+          fov(LF(t));
         } },
-      { /* ④ 到达大厅 */ dur:13, enter(){
-          freeSet('fly'); const H = need('hall', buildHall); inSet(S.hall); fov(54); hideActors();
-          const hx = x => HX + x, hz = z => HZ + z;
-          const T0 = C.A.teacher || (C.A.teacher = actor({skin:'classic', outfit:'shirt', face:'glasses'}));
-          place(T0, hx(4), 0, hz(-2), 0); giveFlagOnce(T0); T0.face = 0;
-          const looks = [{skin:'orange', back:'bag'}, {skin:'pink', head:'buns'}, {skin:'white', face:'glasses', back:'bag'}];
-          looks.forEach((l, i) => { const k = 'f' + i; if (!C.A[k]) C.A[k] = actor(l); });
-          const P = C.A.me; scene.add(P.N.root); P.sit = false; P.yaw0 = 0; P.roll0 = 0; P.laughT = null;
-          const starts = [[-20, -3], [-23, 1], [-17, 3], [-21, -6]], ends = [[-1.5, 2.6], [1, 4.2], [4, 4.8], [6.6, 3.6]];
-          ['me', 'f0', 'f1', 'f2'].forEach((k, i) => { const A = C.A[k]; place(A, hx(starts[i][0]), 0, hz(starts[i][1]), Math.PI / 2); A.face = Math.PI; A.goal = [hx(ends[i][0]), hz(ends[i][1])]; });
+      { /* ④ 到达大厅（js/89-hall.js）：一个镜头不切。自动门打开，他拖着箱子出来 → 停住抬头 → 镜头绕到背后，整个大厅出来 → 老师举旗喊人，他跟过去 */ dur:14, enter(){
+          freeSet('fly'); const H = need('hall', XHall.build); mine(H.gr); inSet(S.arrive || (S.arrive = XHall.sky(preset, P3.day))); hideActors();
+          const at = H.at, T0 = C.A.teacher || (C.A.teacher = actor({skin:'classic', outfit:'shirt', face:'glasses', neck:'badge'}));
+          place(T0, at(8)[0], 0, at(0, .5)[1], -2.45); giveFlagOnce(T0); T0.face = -2.45; T0.live = true;
+          [{skin:'orange', back:'bag'}, {skin:'pink', head:'buns'}, {skin:'white', face:'glasses', back:'bag'}].forEach((l, i) => { const k = 'f' + i; if (!C.A[k]) C.A[k] = actor(l); });
+          const P = C.A.me; scene.add(P.N.root); P.sit = false; P.yaw0 = P.roll0 = 0; P.laughT = null;
+          [['me', 0, -23.4, 0], ['f0', 2.4, -28.6, 2], ['f1', 1.3, -32, 7], ['f2', 2.9, -34, 3]].forEach(([k, x, z, c]) => { const A = C.A[k], [wx_, wz_] = at(x, z); place(A, wx_, 0, wz_, 0); A.live = true; A.pull = 1; A.face = null; A.up = A.yaw = 0; A.v = 0; A.extra = k !== 'me';
+            if (!A.bag){ const b = A.bag = mine(new THREE.Mesh(XHall.caseGeo(), new THREE.MeshStandardMaterial({color:XHall.CASES[c], vertexColors:true, roughness:.45}))); b.castShadow = SHADOW(); scene.add(b); } A.bag.userData.x = null; });
           show('teacher', 'me', 'f0', 'f1', 'f2');
-          C.H = H;
+          const go = at(0, -9.2); walkTo(P, go[0], go[1], 3.7); C.H = H; H.k = 0;
+          g(() => { noise(1.1, .05, 900); tone('sine', 1047, 1047, .5, .05, .2); tone('sine', 784, 784, .8, .05, .62); });
         },
-        cues:[[.4, () => cap('KLIA · 到达大厅\nArrivals Hall', 3000)], [.5, () => ['me', 'f0', 'f1', 'f2'].forEach((k, i) => { const A = C.A[k]; A.wait = i * .35; })],
-          [2.2, () => { C.A.teacher.talk = 4.2; sub('XMUM 的新同学到这边集合！大巴在外面等。', '带队老师', 4600); }],
-          [7.4, () => { const T0 = C.A.teacher; walkTo(T0, HX + 34, HZ + 2, 2.6); T0.face = null; ['me', 'f0', 'f1', 'f2'].forEach((k, i) => { const A = C.A[k]; A.face = null; A.wait = .3 + i * .25; A.goal = [HX + 30 - i * 2.2, HZ + 2.5 + (i % 2 ? 2 : -.6)]; A.goSp = 2.5; }); }]],
+        cues:[[1.2, () => cap('KLIA · 到达大厅\nBalai Ketibaan', 2600)],
+...[['f0', 6.2, 4.2, 1, 3.7], ['f1', 1.6, -20, .6, 2.6], ['f1', 7, -4.2, 5.2, 3.7], ['f2', 2.6, -21, .9, 2.3], ['f2', 4.6, -8.6, 6.4, 4.1], ['f2', 10.4, 2.7, 9.4, 4.1]].sort((a, b) => a[3] - b[3]).map(([k, x, z, at, sp]) => [at, () => { const p = C.H.at(x, z); walkTo(C.A[k], p[0], p[1], sp); }]),
+          [4.3, () => { C.A.me.up = 1; C.A.me.yaw = .5; }], [5.6, () => { C.A.me.yaw = -.45; think('好大……', 2000); }],
+          [7.6, () => { C.A.teacher.talk = 3.4; C.A.teacher.wave = 1; sub('XMUM 的新同学到这边集合！大巴在外面等。', '带队老师', 4400); C.A.me.up = 0; C.A.me.yaw = 0; }],
+          [8.2, () => { const p = C.H.at(4.6, -1.9); walkTo(C.A.me, p[0], p[1], 3.7); C.A.me.face = .9; C.A.teacher.face = -1.75; for (const k of ['f0', 'f1', 'f2']) C.A[k].face = Math.atan2(HX0() + 8 - C.A[k].x, HZ0() + .5 - C.A[k].z); }]],
         step(t, dt){
-          for (const k of ['me', 'f0', 'f1', 'f2']){ const A = C.A[k]; if (A.goal && (A.wait -= dt) <= 0){ walkTo(A, A.goal[0], A.goal[1], A.goSp || 3); A.goal = null; } }
-          const mid = t < 7.4 ? 0 : ease((t - 7.4) / 5.6);
-          const p = V(HX - 4 + 22 * mid, 3.5 - .4 * mid, HZ + 12.5 - 1 * mid), q = V(HX + .5 + 24 * mid, 2.5, HZ - 1);
-          camTo(p, q, t < .05 ? 1 : camK(dt, 2.4));
+          const H = C.H, P = C.A.me; if (!H) return; H.update(dt); H.k += ((t > .75 && t < 9 ? 1 : 0) - H.k) * Math.min(1, dt * 2.6); H.doors(H.k);
+          const px = P.x - H.gr.position.x, pz = P.z - H.gr.position.z, turn = ease((t - 3.9) / 3.6), rise = ease((t - 7.9) / 4.9);
+          /* round him from the front to behind, by the west; then on with him to the teacher, turning until the sunlit glass is behind the group */
+          const mix = (a, b) => a + (b - a) * rise, out = 1 - ease((t - 1.5) / 1.9), a = mix(-.22 * (1 - out) - 2.68 * turn, -1.62), r = mix(6.6 + 1.2 * turn + 3.5 * out, 10), cx = mix(px, 6), cz = mix(Math.max(pz, -15.6 - out), .2), h = mix(1.55 + 1.05 * turn, 2.5);
+          const p = V(cx + Math.sin(a) * r, h, cz + Math.cos(a) * r), q = V(mix(px + 2.7 * turn, 7.8), mix(1.75 + 1.1 * turn + 1.05 * out, 2.5), mix(Math.max(pz, -18) + 5.2 * turn, .75));
+          camTo(p.add(H.gr.position), q.add(H.gr.position), t < .05 ? 1 : camK(dt, 7)); fov(42 + 12 * turn - 7 * rise);
         } },
       { /* ⑤ 大巴 */ dur:11, enter(){
-          freeSet('hall'); for (const k of ['teacher', 'f0', 'f1', 'f2']) freeActor(k);
+          freeSet('hall'); C.H = null; for (const k of ['teacher', 'f0', 'f1', 'f2']) freeActor(k); { const P = C.A.me; P.live = false; if (P.bag){ free(P.bag); P.bag = null; } }
           const B = need('bus', buildBus); inSet(S.west); fov(50); hideActors();
           const P = C.A.me; const [x, y, z] = busSeat(.5, .4); B.gr.add(P.N.root); place(P, x, y, z, Math.PI / 2); P.sit = true; P.face = null; P.yaw0 = .55; P.roll0 = 0; show('me');
           g(() => noise(3.5, .03, 180));
@@ -599,6 +617,25 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
         } }
     ];
   }
+  /* the opening a new player gets (about 15 s, 2026-12-23): the cabin, the landing, the gate. Half the players leave within 2.3 minutes and the
+     whole film took one of them, before they could touch anything. 「重看开场」 in the diary still plays all six shots (playIntro(true)) */
+  function introQuick(o){
+    const [cabin, , land, , , gate] = introShots(o), woke = !!(o && o.woke);
+    /* the same shot, from second `from` on, played in `dur` seconds */
+    const quick = (s, dur, from, cues) => { const k = (s.dur - from) / dur; return Object.assign({}, s, {dur, cues, step:(t, dt) => s.step(from + t * k, dt * k)}); };
+    /* woke (after the giant dream, 2026-12-25): he has already played 20 s, so the way to 小满 is shorter still, about 11 s: a cabin to wake up in, the wheels
+       touching down, the gate. The quick fades in, too: the dips to black were the dark bits people noticed */
+    if (woke) return [
+      Object.assign(quick(cabin, 3.6, 0, [[.15, () => think('……！', 800)], [.8, () => think('原来是做梦……睡前不该一直看 A3 的照片。', 2700)], [2.2, () => cap('奶娃航空 XM 2026 · 飞往吉隆坡\nNAIWA AIR · KUL', 1300)]]), {fadeIn:.5}),
+      Object.assign(quick(land, 2.6, 5.8, [[.2, () => cap('吉隆坡国际机场 KLIA\n当地时间 15:40 · 32°C', 2200)]]), {fadeIn:.25}),
+      Object.assign({}, gate, {enter(){ freeSet('fly'); gate.enter(); }, dur:3.8, fadeIn:.45, cues:[[.4, () => cap('XMUM · 南门\n厦门大学马来西亚分校', 2800)]], step:(t, dt) => gate.step(t * gate.dur / 3.8, dt)})
+    ];
+    return [
+      quick(cabin, 4.6, 0, [[.4, () => cap('奶娃航空 XM 2026 · 飞往吉隆坡\nNAIWA AIR · KUL', 1900)], [2, () => think('第一次一个人出远门……', 2400)]]),
+      quick(land, 4.6, 4.3, [[1.7, () => cap('吉隆坡国际机场 KLIA\n当地时间 15:40 · 32°C', 2100)]]),
+      Object.assign({}, gate, {enter(){ freeSet('fly'); gate.enter(); }, dur:5.4, cues:[[.8, () => cap('XMUM · 南门\n厦门大学马来西亚分校', 3000)]], step:(t, dt) => gate.step(t * gate.dur / 5.4, dt)})
+    ];
+  }
   function giveFlagOnce(A){ if (!A.flag) giveFlag(A); }
   function dropFlag(A){ if (A && A.flag){ free(A.flag.parent); A.flag = null; } }
 
@@ -606,26 +643,25 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
   function endingShots(){
     const S = skies(), fresh = g(() => (NW.look && NW.look.skin === 'orange') ? 'pink' : 'orange', 'orange');
     return [
-      { /* ① 半年后，到达大厅：举小旗的是你 */ dur:14, fadeIn:1, enter(){
-          const H = need('hall', buildHall); inSet(S.hall); fov(54); hideActors();
-          const hx = x => HX + x, hz = z => HZ + z;
-          const P = C.A.me || (C.A.me = actor(g(() => NW.look, null))); scene.add(P.N.root); place(P, hx(4), 0, hz(-2), 0); giveFlagOnce(P); P.face = 0; P.sit = false;
-          const F = C.A.fresh || (C.A.fresh = actor({skin:fresh, back:'bag'})); place(F, hx(-17), 0, hz(-3), Math.PI / 2); F.look = 0;
-          walkTo(F, hx(-6), hz(1.5), 1.6); show('me', 'fresh');
+      { /* ① 当天下午的事（对话已经在火车站，这里往回放），同一个到达大厅：举小旗的是你。从你背后看着自动门，门开，他拖着箱子出来，愣住抬头（和你当时一样），你喊他，他小跑过来，镜头转到两个人和玻璃墙 */ dur:14, fadeIn:1, enter(){
+          const H = need('hall', XHall.build); mine(H.gr); inSet(S.arrive || (S.arrive = XHall.sky(preset, P3.day))); hideActors(); C.H = H; H.k = 0; const at = H.at;
+          const P = C.A.me || (C.A.me = actor(g(() => NW.look, null))); scene.add(P.N.root); place(P, ...((q => [q[0], 0, q[1]])(at(3.7, -7.6))), Math.PI + .25); giveFlagOnce(P); P.face = Math.PI + .25; P.sit = false; P.live = true; P.up = P.yaw = P.pull = 0;
+          const F = C.A.fresh || (C.A.fresh = actor({skin:fresh, back:'bag'})); const [fx, fz] = at(-1.2, -25.5); place(F, fx, 0, fz, 0); F.live = true; F.pull = 1; F.face = null; F.up = F.yaw = 0; F.v = 0;
+          if (!F.bag){ const b = F.bag = mine(new THREE.Mesh(XHall.caseGeo(), new THREE.MeshStandardMaterial({color:XHall.CASES[3], vertexColors:true, roughness:.45}))); b.castShadow = SHADOW(); scene.add(b); } F.bag.userData.x = null;
+          const go = at(-1.2, -15); walkTo(F, go[0], go[1], 3.2); show('me', 'fresh');
         },
-        cues:[[.4, () => cap('半年后 · KLIA 到达大厅\nArrivals Hall', 3200)], [3.6, () => { C.A.fresh.look = 1; }],
-          [5, () => { C.A.me.talk = 3.6; sub('XMUM 的新同学到这边集合！大巴在外面等。', '我', 4200); }],
-          [8.6, () => { const F = C.A.fresh; F.look = 0; walkTo(F, HX + 1.8, HZ + 1.6, 2.6); F.face = Math.atan2(4 - 1.8, -2 - 1.6); }],
-          [11.4, () => { const P = C.A.me, F = C.A.fresh; P.face = null; F.face = null; walkTo(P, HX + 32, HZ + 1, 2.6); setTimeout(() => C.on && C.A.fresh && walkTo(C.A.fresh, HX + 30, HZ + 3, 2.6), 400); }]],
+        cues:[[.6, () => cap('那天下午 · KLIA 到达大厅\nArrivals Hall', 3200)], [4, () => { C.A.fresh.up = 1; C.A.fresh.yaw = -.4; }], [5, () => { C.A.fresh.yaw = .4; }],
+          [6, () => { const P = C.A.me; P.talk = 3.4; P.wave = 1; sub('XMUM 的新同学到这边集合！跟我去坐小火车。', '我', 4400); C.A.fresh.up = C.A.fresh.yaw = 0; }],
+          [6.9, () => { const F = C.A.fresh, q = C.H.at(.9, -10.7); walkTo(F, q[0], q[1], 4); F.face = .75; }], [8.6, () => { C.A.me.face = -2.2; C.A.me.wave = 0; }], [10.4, () => { C.A.fresh.laughT = C.A.fresh.tt; }]],
         step(t, dt){
-          const late = t < 11 ? 0 : ease((t - 11) / 3);
-          const p = t < 8 ? V(HX - 7 + 4 * ease(t / 8), 3.4, HZ + 11.5) : V(HX - 3 + 10 * late, 3.4 - .4 * ease((t - 8) / 3), HZ + 11.5 - 1.5 * late);
-          const q = t < 8 ? V(HX - 4 + 3.5 * ease(t / 8), 2.1, HZ - 1) : V(HX - .5 + 16 * late, 2.2, HZ);
-          camTo(p, q, t < .05 ? 1 : camK(dt, 2.2));
+          const H = C.H; if (!H) return; H.update(dt); H.k += ((t > 1.1 && t < 9 ? 1 : 0) - H.k) * Math.min(1, dt * 2.6); H.doors(H.k);
+          const u = ease(t / 6), k = ease((t - 6.6) / 5), mx = (a, b) => a + (b - a) * k;
+          const p = V(mx(3.5 - .7 * u, -8.2), mx(2.5 - .25 * u, 2.1), mx(.2 - 1.3 * u, -11.6)), q = V(mx(.6, 3.2), mx(2.3, 2.3), mx(-16, -8));
+          camTo(p.add(H.gr.position), q.add(H.gr.position), t < .05 ? 1 : camK(dt, 6)); fov(44 + 6 * k);
         } },
       { /* ② 同一辆大巴，坐窗边的换成了他 */ dur:12, enter(){
-          freeSet('hall'); const B = need('bus', buildBus); inSet(S.west); fov(50); hideActors();
-          const F = C.A.fresh, P = C.A.me; dropFlag(P);
+          freeSet('hall'); C.H = null; const B = need('bus', buildBus); inSet(S.west); fov(50); hideActors();
+          const F = C.A.fresh, P = C.A.me; dropFlag(P); F.live = P.live = false; P.wave = 0; if (F.bag){ free(F.bag); F.bag = null; }
           const [fx, fy, fz] = busSeat(.5, .4), [px, py, pz] = busSeat(-.5, .4);
           B.gr.add(F.N.root, P.N.root); place(F, fx, fy, fz, Math.PI / 2); F.sit = true; F.yaw0 = .55; F.look = 0; F.face = null;
           place(P, px, py, pz, Math.PI / 2); P.sit = true; P.yaw0 = .35; P.face = null; show('me', 'fresh');
@@ -640,13 +676,13 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
         } },
       { /* ③ 南门：交给小满学姐，客机从头顶飞过，抬头笑一下 */ dur:15, enter(){
           freeSet('bus'); inWorld(); fov(56); hideActors(); NW.root.visible = false;
-          const GX = 96, GZ = 242, gy = g(() => groundAt(GX, GZ), 0);
+          const [GX, GZ] = campusNew(96, 242), gy = g(() => groundAt(GX, GZ), 0);
           const P = C.A.me, F = C.A.fresh; dropFlag(P);
           scene.add(P.N.root, F.N.root); P.sit = F.sit = false; P.smile = 0; P.yaw0 = F.yaw0 = 0; P.roll0 = F.roll0 = 0; P.laughT = F.laughT = null;
           place(P, GX - 1.6, gy, GZ + 1.6, Math.PI); P.face = Math.PI;
           place(F, GX + 1, gy, GZ + 6, Math.PI); walkTo(F, GX + 2.6, GZ + 1.2, 2); F.face = Math.PI / 2;
           /* 小满学姐: the one standing at the name stone, or one of our own if she is not built right now */
-          const xm = g(() => XQD.npcs.xiaoman, null), at = [101, 238.5, 0];   /* her spot at the main gate (js/89-quest-data.js); in chapter 7 her live .at points at the ERL station, so not read here */
+          const xm = g(() => XQD.npcs.xiaoman, null), at = campusAt([101, 238.5, 0]);   /* her spot at the main gate (js/89-quest-data.js); in chapter 7 her live .at points at the ERL station, so not read here */
           const real = scene.children.find(o => o.isGroup && o.visible && o !== P.N.root && Math.hypot(o.position.x - at[0], o.position.z - at[1]) < .6 && o.children.length && o.scale.x > 1.2);
           if (!real){ const X = C.A.xm || (C.A.xm = actor(Object.assign({shape:xm && xm.shape}, xm && xm.look || {skin:'classic', outfit:'shirt', neck:'badge', head:'buns'}))); place(X, at[0], g(() => groundAt(at[0], at[1]), 0), at[1], -Math.PI / 2); X.face = -Math.PI / 2; X.wave = 1; show('xm'); }
           show('me', 'fresh');
@@ -697,8 +733,8 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
       { /* ① 大一的最后一天：大家站在 A3 台阶前，你走过来 */ dur:13, fadeIn:1.1, enter(){ hideActors(); fov(52); cast(true); },
         cues:[[.4, () => cap('大一的最后一天 · 期末考完了\nA3 大台阶', 3400)],
           [3.6, () => { const A = C.A.am; if (A){ A.laughT = A.tt; A.wave = 1; } say('am', '来了来了！考完了，今晚谁都别想走 lah！', 3400); }],
-          [7.2, () => say('jj', '这学期欠你三顿饭，今天先还一顿。', 3000)],
-          [10.2, () => say('lz', '暑假也来跑单，别让我等。', 2600)]],
+          [7.2, () => say('jj', '上学期欠你三顿饭，今天先还一顿。', 3000)],
+          [10.2, () => say('lz', '回家多吃点。吃完早点回来跑单。', 2600)]],
         step(t, dt){
           const P = C.A.me; if (C.A.am) C.A.am.wave = Math.max(0, C.A.am.wave - dt * .4);
           if (P && !P.to) P.face = Math.PI;
@@ -706,9 +742,9 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
           camTo(V(AX + 9 - 6 * k, y + 5.2 - 1.4 * k, AZ + 21 - 6 * k), V(AX, y + 1.8, AZ - 1.5 + 1.5 * k), t < .05 ? 1 : camK(dt, 2));
         } },
       { /* ② 小满：一年前；Ben：暑假来车队；阿豆：明年还带我吗 */ dur:11, cut:true, enter(){ cast(false); fov(46); },
-        cues:[[.3, () => { const X = C.A.xm; if (X) X.face = Math.atan2(C.A.me.x - X.x, C.A.me.z - X.z); say('xm', '一年前你站在南门，钱包里就几十块。', 3400); }],
+        cues:[[.3, () => { const X = C.A.xm; if (X) X.face = Math.atan2(C.A.me.x - X.x, C.A.me.z - X.z); say('xm', '一年前你站在南门，钱包还是空的。', 3400); }],
           [3.8, () => { C.A.me.smile = 1; think('现在……好像什么都有了。', 2600); }],
-          [6.4, () => say('bn', '暑假来车队帮忙。真正的雪邦，等你去跑。', 2600)],
+          [6.4, () => say('bn', '下学期来车队帮忙。真正的雪邦，等你去跑。', 2600)],
           [9.0, () => say('ad', '学长，明年你还带我吗？', 2000)]],
         step(t, dt){
           const X = C.A.xm, P = C.A.me, y = gy(AX, AZ);
@@ -720,7 +756,7 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
           cast(false); fov(56); const P = C.A.me; P.smile = 0; P.face = Math.PI;
           planeOver(AX, AZ + 45, 5, Math.PI * .5);   /* south of the plaza: open sky (the A3 colonnade fills the sky to the north) */
         },
-        cues:[[.8, () => g(() => noise(4.5, .05, 220))], [3.2, () => think('这一次，我不想家了。', 3200)],
+        cues:[[.8, () => g(() => noise(4.5, .05, 220))], [2.8, () => think('明天就坐这班飞机回家了。……怎么有点舍不得。', 3800)],
           [7.0, () => { titleEl.innerHTML = '大一 · 完<small style="display:block;font-size:.42em;letter-spacing:.3em;margin-top:.5em;font-weight:700">大二见</small>'; titleEl.classList.add('on'); }]],
         step(t, dt){
           const P = C.A.me, A = AIR(), y = gy(AX, AZ);
@@ -906,7 +942,7 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
           guests.forEach(([k, id], i) => { const A = C.A[k] || (C.A[k] = actor(lookOf(id))); scene.add(A.N.root); place(A, RX + 2.7, 0, RZ + RD + 2 + i * .1, Math.PI); A.sit = false; A.face = null; A.wait = 1.2 + i * 3.1; A.goSeat = i + 1; });
           R.door.rotation.y = -1.6; R.cake.visible = false;
         },
-        cues:[[1.6, () => say('am', '寿星公！炸鸡到了 lah！', 2800)], [4.6, () => say('jj', '生日快乐！我背了一晚上的书，就等这一口！', 3000)],
+        cues:[[1.6, () => say('am', '寿星公！炸鸡到了 lah！', 2800)], [4.6, () => say('jj', '生日快乐！我饿了一整天，就等这一口！', 3000)],
           [7.8, () => say('lz', '……路过。顺便。', 2600)], [8.6, () => laughAll(['am', 'jj', 'me'])],
           [10.9, () => say('xm', '我来晚啦！这么小的寝室，你们居然塞得下这么多人？', 3400)], [14.4, () => think('原来一个人在外面，也可以这么热闹。', 2800)]],
         step(t, dt){
@@ -919,7 +955,7 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
         } },
       { /* ③ 绕着桌子转一圈，锅冒着热气，一人一句 */ dur:15, cut:true, enter(){ fov(52); cast(); },
         cues:[[.8, () => say('lz', '肉片下锅，数到十就捞，别煮老了。', 3000)], [4.2, () => say('jj', '辣锅那边是谁的筷子？我的丸子呢！', 3000)], [5.4, () => laughAll(['am', 'xm'])],
-          [7.6, () => say('am', '炸鸡配拉茶，马来西亚最强组合 lah。', 3000)], [10.8, () => say('xm', '刚来的时候你还问我 A3 在哪，现在都会请大家吃火锅了。', 3600)]],
+          [7.6, () => say('am', '炸鸡配拉茶，马来西亚最强组合 lah。', 3000)], [10.8, () => say('xm', '第一单还是我坐副驾陪你送的，现在都能在宿舍摆一桌了。', 3600)]],
         step(t, dt){
           roomStep(C.set.room, dt);
           const a = .9 + t / 15 * 2.1, r = 4.1;
@@ -1203,7 +1239,7 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
     if (typeof mode !== 'undefined' && mode !== 'naiwa') return false;
     if (g(() => titleOpen, false) || !K() || typeof makeNaiwa !== 'function') return false;
     begin('film'); C.id = id; C.onDone = typeof o.onDone === 'function' ? o.onDone : null;
-    C.shots = id === 'intro' ? introShots() : id === 'ending' ? endingShots() : id === 'year1' ? yearShots() : id === 'f1' ? f1Shots() : id === 'library' ? libraryShots() : birthdayShots();
+    C.shots = id === 'intro' ? (o.quick ? introQuick(o) : introShots(o)) : id === 'ending' ? endingShots() : id === 'year1' ? yearShots() : id === 'f1' ? f1Shots() : id === 'library' ? libraryShots() : birthdayShots();
     /* straight to black (no fade from the game), then the first shot fades in */
     NW.root.visible = false; fadeEl.style.transition = 'none'; fade(1); void fadeEl.offsetWidth; fadeEl.style.transition = '';
     C.i = -1; C.next = 0; C.ph = 'out'; C.ft = 0;
@@ -1215,6 +1251,7 @@ body.cine > *:not(canvas):not(.cine-ui):not(script):not(style):not(dialog):not(#
   }
   function frameFilm(dt){
     C.dt = dt;
+    if (C.id === 'intro' && C.i < 3 && C.shots.length > 4 && (C.warm = (C.warm || 0) + dt) > .5){ C.warm = 0; XHall.warm(); }
     if (C.ph === 'out'){
       /* fading to black: the next shot (or the end) once it is dark */
       C.ft += dt; const s = C.shots[C.i];

@@ -327,7 +327,7 @@
       <p>方程式赛车在这里买，F1 前后翼、光头胎、碳陶刹车这些赛道件也只在这里装。赛车只能在汽车游乐园（一园、二园卡丁车场）里开，开不上公路，叫车也叫不来。普通车回 XMUM 车行改，照样能上赛道跑。</p>
       <div class="pd-acts">${own ? `
         <button class="pd-act" type="button" data-s="drive"><b>开赛车出去</b><em>停在车库门口</em><small>方程式赛车摆到维修区车道上，直接坐进去</small></button>
-        <button class="pd-act" type="button" data-s="tune"><b>改装赛车</b><em>赛道件 ${f1Fitted()}/5</em><small>前翼、前后翼套件、光头胎、碳陶刹车、轻量化、排位赛模式。施工要等，和车行一样</small></button>` : `
+        <button class="pd-act" type="button" data-s="tune"><b>改装赛车</b><em>赛道件 ${f1Fitted()}/5</em><small>前翼、前后翼套件、光头胎、碳陶刹车、轻量化、排位赛模式。付钱马上装好</small></button>` : `
         <button class="pd-act" type="button" data-s="buy"${money < RC_PRICE ? ' disabled' : ''}><b>买方程式赛车</b><em>${fmtRM(RC_PRICE)}</em><small>${money < RC_PRICE ? `还差 ${fmtRM(RC_PRICE - money)}` : '开轮赛车，赛道上比任何跑车都抓地；只能在园区里开'}</small></button>`}
       </div>
       <p class="pd-mats">材料：碳纤维布 ${m.cfc} · 赛车胎胶料 ${m.rcomp} · 风洞数据 ${m.wtd}（找车队经理 Ken 接活拿，每样活每天最多 3 次）</p>`;

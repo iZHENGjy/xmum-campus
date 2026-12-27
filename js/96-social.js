@@ -311,11 +311,11 @@ body.wd-open #socStat,body.wd-open #socMenu,body.wd-open #socCard,body.wd-open #
   actSoc.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ac(); sheetEl.hidden ? openSheet() : closeSheet(); });
 
   /* hint over the player you can talk to; it is a button, so on a phone you just tap it */
-  const hintL = addLabel('', 0, -999, 0, false); hintL.dead = true;
+  const hintL = addLabel('', 0, -999, 0, false); hintL.dead = hintL.abs = true;
   hintL.el.className = 'lbl soc-hint'; hintL.el.setAttribute('role', 'button');
   hintL.el.innerHTML = TOUCH ? '点我互动' : '<kbd>F</kbd>互动';
   hintL.el.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); ac(); if (S.target) openMenu(S.target); });
-  const itL = addLabel('👻', 0, -999, 0, false); itL.dead = true; itL.el.className = 'lbl soc-it';
+  const itL = addLabel('👻', 0, -999, 0, false); itL.dead = itL.abs = true; itL.el.className = 'lbl soc-it';
 
   /* ---------- 菜单 ---------- */
   function menuOpts(p){
@@ -422,7 +422,7 @@ body.wd-open #socStat,body.wd-open #socMenu,body.wd-open #socCard,body.wd-open #
   }
   function showBubble(uid, kind, i){
     let B = S.bubbles.get(uid);
-    if (!B){ const L = addLabel('', 0, -999, 0, false); L.dead = true; B = {L, until:0}; S.bubbles.set(uid, B); }
+    if (!B){ const L = addLabel('', 0, -999, 0, false); L.dead = L.abs = true; B = {L, until:0}; S.bubbles.set(uid, B); }
     const emo = kind === 'e';
     B.L.el.className = 'lbl soc-bub' + (emo ? ' emo' : '');
     B.L.el.textContent = emo ? (EMOTES[i] || EMOTES[0]).icon : PHRASES[i] || '…';
@@ -448,7 +448,7 @@ body.wd-open #socStat,body.wd-open #socMenu,body.wd-open #socCard,body.wd-open #
     for (let i = 0; i < _bubList.length; i++) _bubList[i][1].L.dead = i >= cap;
   }
   /* poses for an emote on any 奶娃 (yours or a ghost): arms, elbows, body; k fades it in and out */
-  const REST = {sx:-.32, sz:.36, ex:-1.22, ez:-.32};
+  const REST = NW_REST;
   function pose(n, id, t){
     if (!n || !n.arms) return;
     const k = Math.min(1, t / .25) * Math.max(0, Math.min(1, (EMO_DUR - t) / .3));
@@ -638,7 +638,6 @@ body.wd-open #socStat,body.wd-open #socMenu,body.wd-open #socCard,body.wd-open #
     if (typeof engineStart === 'function' && (!engine || R.ek !== c.kind)){ if (engine) engineStop(); engineStart(c.kind); R.ek = engine ? c.kind : ''; }
     nw.x = cp.x + cs * s[0] + sn * s[2]; nw.z = cp.z - sn * s[0] + cs * s[2]; nw.y = cp.y + s[1]; nw.h = h;
     nw.state = 'sit'; nw.air = false; nw.spd = 0; nw.vy = 0; nw.bike = !!(c.T && c.T.bike);
-    if (camYawHold <= 0) camYaw += wrapA(h + Math.PI - camYaw) * Math.min(1, dt * 3);
   }
   /* driver: drop passengers who left, went quiet, or never sat down */
   function paxTick(){
@@ -897,7 +896,7 @@ body.wd-open #socStat,body.wd-open #socMenu,body.wd-open #socCard,body.wd-open #
     if (!S.on || TOUCH) return '';          // phones: the hint button, the 互动 button and the status bar say it; the prompt line would cover the buttons
     const D = S.duel;
     if (D && D.phase === 'run' && D.g === 'tag'){ if (pnow() < D.frozen) return '被抓了，等一下…'; return D.it === XNet.uid ? `你是鬼！碰到 ${D.oppName} 就换他当鬼（你跑得快一点）` : `别被 ${D.oppName} 碰到！`; }
-    if (D && D.phase === 'run' && D.g === 'race') return `开到 ${D.target.name} 的金色光圈 · 指南针指着`;
+    if (D && D.phase === 'run' && D.g === 'race') return `开到 ${D.target.name} 的金色光圈 · 跟着箭头`;
     if (D && D.phase === 'run' && D.g === 'stunt') return '漂移、飞跃、撞树都算分，连起来翻倍';
     if (S.ride) return TOUCH ? `坐在 ${S.ride.name} 的车上 · 点「下车」下车` : `坐在 ${S.ride.name} 的车上 · F 下车 · Z 表情 · V 喊话`;
     if (!menuEl.hidden) return TOUCH ? '点一项 · 点「关」收起' : '按数字选一项 · X 关';

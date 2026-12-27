@@ -38,6 +38,7 @@ function showAch(){
   tone('triangle', 784, 784, .14, .14); tone('triangle', 988, 988, .14, .14, .12); tone('triangle', 1319, 1319, .4, .16, .24);
   clearTimeout(achT); achT = setTimeout(() => { el.classList.remove('show'); achT = setTimeout(() => { achQ.shift(); if (achQ.length) showAch(); else el.hidden = true; }, 350); }, 2600);
 }
+/* bought in the 改装车间 (「性能」page, js/93-tuning-ui.js); every car you own has them */
 const UPG = [
   {k:'eng',  name:'引擎', desc:'极速 +7%、加速 +14% / 级', cost:[150, 400, 900]},
   {k:'grip', name:'轮胎', desc:'抓地 +10%、转向 +5% / 级', cost:[120, 320, 750]},
@@ -85,8 +86,8 @@ function placeRoadblock(tx, tz, vx, vz){
     const h = Math.atan2(dx, dz) + Math.PI / 2, off = Math.min(2.6, sg.h * .45);
     const spots = [[x - dz * off, z + dx * off], [x + dz * off, z - dx * off]];
     if (spots.some(([px, pz]) => carBlocked(blockers[0], px, pz, h) || lakes.some(Lk => inPoly(px, pz, Lk)) || Math.hypot(px - tx, pz - tz) < 60)) continue;
-    blockers.forEach((c, i) => { const [px, pz] = spots[i]; Object.assign(c, {x:px, z:pz, h, vx:0, vz:0, y:0, vy:0, air:false, lastVy:0, pitch:0, steer:0, active:true, hp:100, wrecked:false});
-      c.paint.color.set(c.color0); c.root.visible = true; c.root.position.set(px, 0, pz); c.root.rotation.set(0, h, 0); if (!cars.includes(c)) cars.push(c); });
+    blockers.forEach((c, i) => { const [px, pz] = spots[i]; const py = groundAt(px, pz); Object.assign(c, {x:px, z:pz, h, vx:0, vz:0, y:py, vy:0, air:false, lastVy:0, pitch:0, steer:0, active:true, hp:100, wrecked:false});
+      c.paint.color.set(c.color0); c.root.visible = true; c.root.position.set(px, py, pz); c.root.rotation.set(0, h, 0); if (!cars.includes(c)) cars.push(c); });
     return true;
   }
   return false;
@@ -99,8 +100,8 @@ function spawnChaser(tx, tz){
     if (d < 70 || d > 140) continue;
     const h = Math.atan2(tx - x, tz - z);
     if (carBlocked(c, x, z, h)) continue;
-    Object.assign(c, {x, z, h, vx:0, vz:0, y:0, vy:0, air:false, lastVy:0, pitch:0, steer:0, stuck:0, lowT:0, active:true});
-    c.root.visible = true; c.root.position.set(x, 0, z); c.root.rotation.set(0, h, 0); cars.push(c); return;
+    const y = groundAt(x, z); Object.assign(c, {x, z, h, vx:0, vz:0, y, vy:0, air:false, lastVy:0, pitch:0, steer:0, stuck:0, lowT:0, active:true});
+    c.root.visible = true; c.root.position.set(x, y, z); c.root.rotation.set(0, h, 0); cars.push(c); return;
   }
 }
 function chaseInput(c, tx, tz, dt){
@@ -115,9 +116,11 @@ function busted(){
   heat = 0; calmT = 0; bustT = 0; lastStars = 0; chasePeak = 0; despawnChasers();
   sess.bust++; prog.life.bust++; gx.onBust(); unlock('busted');
   if (driving) leaveCar();
-  nw.x = 110; nw.z = 204; nw.y = 0; nw.state = 'idle'; nw.h = Math.PI; camYaw = 0;
+  [nw.x, nw.z] = campusNew(110, 204); nw.y = groundAt(nw.x, nw.z); nw.state = 'idle'; nw.h = Math.PI; camYaw = 0;
   sfx.fail(); toast('被保安抓住了', fine > .005 ? `罚款 RM ${fine.toFixed(2)}，警戒解除` : '没钱罚，警告一次，警戒解除', 2800);
 }
+/* how fast the patrol cars go at 1–5 stars (times CAR_T.patrol). At 112 km/h from the first star on nobody ever got away by driving; now two stars can be outrun by driving well, five can not */
+const COP_PACE = [.8, .8, .86, .95, 1.1, 1.22], COP_LOSE = 110, COP_LOSE_WOODS = 60;   /* metres from the nearest patrol car at which they lose you (js/ui-guide.js says the numbers) */
 function updateChase(dt){
   /* hiding indoors (a classroom, the dorm: indoorNow() in js/40-vehicles.js): the patrol cars wait at that building's door and cannot arrest you */
   const indoor = indoorNow() && indoorDoor();
@@ -150,7 +153,7 @@ function updateChase(dt){
   spawnCd -= dt;
   if (active.length < Math.min(4, stars) && spawnCd <= 0){ spawnChaser(tx, tz); spawnCd = 2.5 - .4 * lv; }
   let minD = 1e9;
-  const boost = (stars >= 4 ? 1.22 : 1) + (stars >= 3 ? .04 * lv : 0);
+  const boost = COP_PACE[stars] + (stars >= 3 ? .04 * lv : 0);
   const pvx = driving ? driving.vx : 0, pvz = driving ? driving.vz : 0, psp = Math.hypot(pvx, pvz);
   for (let ci = 0; ci < active.length; ci++){
     const c = active[ci];
@@ -177,7 +180,7 @@ function updateChase(dt){
     const mySp = driving ? Math.hypot(driving.vx, driving.vz) : 0;
     if (!indoor && minD < (driving ? 5.5 : 3.2) && mySp < 4) bustT += dt * (driving ? 1 : 1.6); else bustT = Math.max(0, bustT - dt);
     if (bustT > 1.5){ busted(); return; }
-    if (indoor || minD > (inForest ? 70 : 150)){ calmT += dt * (inForest ? 1.6 : 1); if (calmT > 6){ calmT = 0; heat = Math.floor(heat) - 1 + .5; if (heat < 1){
+    if (indoor || minD > (inForest ? COP_LOSE_WOODS : COP_LOSE)){ calmT += dt * (inForest ? 1.6 : 1); if (calmT > 5){ calmT = 0; heat = Math.floor(heat) - 1 + .5; if (heat < 1){
       heat = 0; despawnChasers(); const loot = window.XParts ? XParts.reward('escape', chasePeak >= 4 ? 0 : chasePeak === 3 ? 1 : chasePeak === 2 ? 2 : 3, `甩掉 ${chasePeak} 星保安`) : [];   /* 改装零件, js/93-tuning-ui.js */
       toast('甩掉了保安', (chasePeak >= 4 ? `从 ${chasePeak} 星警戒里溜了` : '警戒解除') + (loot.length ? ' · 改装：' + XParts.text(loot) : '')); sfx.ding(); if (chasePeak >= 4) unlock('escape4'); chasePeak = 0; } } }
     else calmT = 0;
@@ -250,8 +253,9 @@ const SHOP = [
   {kind:'rr',    name:'劳斯来斯',     desc:'又长又稳又抗撞，奶娃坐进去像老板', price:3000, color:'#2b2b2e'}
 ];
 const owned = new Set(); let myCar = null;
+/* achSaved too: a save before every file has registered its achievements (the bay refund in js/93-tuning-ui.js) must not drop the late ones */
 function saveGame(){ try { localStorage.setItem('xmum-gta-v1', JSON.stringify({money, owned:[...owned], stunt:stunt.total, my:myCar ? myCar.kind : null,
-  up:prog.up, ach:prog.ach, best:prog.best, life:prog.life, daily:prog.daily})); } catch(e){} }
+  up:prog.up, ach:Object.assign({}, achSaved, prog.ach), best:prog.best, life:prog.life, daily:prog.daily})); } catch(e){} }
 const fmtRM = v => 'RM ' + (v >= 100 ? Math.floor(v).toLocaleString() : v.toFixed(2));   /* HUD wallet: no decimals once it is 100+ */
 function moneyChanged(){ moneyEl.textContent = fmtRM(money); saveGame(); }
 /* ---------- 总资产 (net worth) = cash + everything bought, at the price it cost new ----------
@@ -317,13 +321,6 @@ function renderShop(){
       : `<button class="btn" disabled>RM ${it.price.toLocaleString()} · 还差 ${Math.ceil(it.price - money).toLocaleString()}</button>`;
     return `<div class="car">${carIcon(it)}<div class="ci"><b>${it.name}</b><span>${it.desc}</span>
       <div class="st"><label>极速 ${Math.round(T.maxV * 3.6)}</label>${statBar(T.maxV / 80)}<label>加速</label>${statBar(T.acc / 30)}<label>操控</label>${statBar(T.grip * T.steer / 5.2)}<label>抗撞</label>${statBar(1 / (T.armor || 1) / 1.7)}</div></div>${btn}</div>`;
-  }).join('') + '<div class="gx-uh"><b>改装店</b><span>只对你自己的车生效，买过就一直有效</span></div>' + UPG.map(u => {
-    const lv = prog.up[u.k], max = lv >= u.cost.length, price = max ? 0 : u.cost[lv];
-    const pips = u.cost.map((_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('');
-    const btn = max ? '<button class="btn" disabled>已满级</button>'
-      : money >= price ? `<button class="btn buy" data-up="${u.k}">升到 ${lv + 1} 级 · RM ${price}</button>`
-      : `<button class="btn" disabled>RM ${price} · 还差 ${Math.ceil(price - money)}</button>`;
-    return `<div class="car gx-up"><div class="gx-ui">${upIcon(u)}<div class="gx-pips" role="img" aria-label="${lv} / ${u.cost.length} 级">${pips}</div></div><div class="ci"><b>${u.name}</b><span>${u.desc}</span></div>${btn}</div>`;
   }).join('') + `<div class="gx-uh"><b>水枪工坊</b><span>步行时按 E 开枪 · 对手强度：${PVE_NAME[pveLevel()]}（水枪越强、成就越多，保安和猴子越难缠）</span></div>` + WUPG.map(u => {
     const lv = prog.up[u.k], max = lv >= u.cost.length, price = max ? 0 : u.cost[lv];
     const pips = u.cost.map((_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('');
@@ -343,31 +340,18 @@ $('#shopList').addEventListener('click', e => {
     if (SHOP.every(s => owned.has(s.kind))) unlock('allcars');
   } else if (b.dataset.sum){ closeShop(); summon(b.dataset.sum); }
   else if (b.dataset.up){
-    const water = WUPG.some(x => x.k === b.dataset.up);
-    const u = (water ? WUPG : UPG).find(x => x.k === b.dataset.up), lv = prog.up[u.k]; if (lv >= u.cost.length || money < u.cost[lv]) return;
-    money -= u.cost[lv]; prog.up[u.k]++; if (myCar) myCar.T = tunedT(myCar.kind); moneyChanged();
-    if (water && typeof wgRefresh === 'function') wgRefresh(true);
+    const u = WUPG.find(x => x.k === b.dataset.up), lv = u ? prog.up[u.k] : 0; if (!u || lv >= u.cost.length || money < u.cost[lv]) return;
+    money -= u.cost[lv]; prog.up[u.k]++; moneyChanged();
+    if (typeof wgRefresh === 'function') wgRefresh(true);
     renderShop();
-    sfx.sparkle(); toast(`${u.name}升到 ${lv + 1} 级`, water ? '水枪已经换上了，下车按 E 试试' : myCar ? '你的车已经换上了' : '买辆车就能用上', 2000);
-    if (!water && prog.up[u.k] >= u.cost.length) unlock('tuned');
-    if (water){ unlock('wg1'); if (WUPG.every(x => prog.up[x.k] >= x.cost.length)) unlock('wgmax'); }
+    sfx.sparkle(); toast(`${u.name}升到 ${lv + 1} 级`, '水枪已经换上了，下车按 E 试试', 2000);
+    unlock('wg1'); if (WUPG.every(x => prog.up[x.k] >= x.cost.length)) unlock('wgmax');
   }
 });
 function openShop(){ if (mode !== 'naiwa') return; renderShop(); $('#shop').hidden = false; }
 function closeShop(){ $('#shop').hidden = true; }
 $('#shopx').addEventListener('click', closeShop);
 $('#garageBtn').addEventListener('click', () => { ac(); $('#shop').hidden ? openShop() : closeShop(); });
-/* showroom turntable on the south lawn */
-const SHOWROOM = [42, 196];
-clearArea(SHOWROOM[0], SHOWROOM[1], 10, 10);
-const showCar = (() => {
-  const [x, z] = SHOWROOM;
-  const deck = new THREE.Mesh(new THREE.CylinderGeometry(6, 6.3, .35, 48), M('#f1ede4', {roughness:.5})); deck.position.set(x, .17, z); deck.receiveShadow = true; scene.add(deck);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(6.15, .12, 8, 64), goldMat); ring.rotation.x = Math.PI / 2; ring.position.set(x, .36, z); scene.add(ring);
-  const c = makeCar('rr', '#2b2b2e', x, z, 0); cars.splice(cars.indexOf(c), 1); c.root.position.y = .35;
-  addCircle(x, z, 6.4); addLabel('XMUM 车行', x, 5.5, z);
-  return c;
-})();
 (function load(){
   try {
     const d = JSON.parse(localStorage.getItem('xmum-gta-v1') || 'null'); if (!d) return;
@@ -378,6 +362,6 @@ const showCar = (() => {
     if (d.life) for (const k in prog.life) prog.life[k] = +d.life[k] || 0;
     if (typeof d.daily === 'string') prog.daily = d.daily;
     moneyEl.textContent = fmtRM(money); $('#stunt').textContent = stunt.total.toLocaleString();
-    if (d.my && owned.has(d.my)){ const [x, z, h] = spotNear(110, 204, d.my); spawnMine(d.my, x, z, h); }
+    if (d.my && owned.has(d.my)){ const [x, z, h] = spotNear(...campusNew(110, 204), d.my); spawnMine(d.my, x, z, h); }
   } catch(e){}
 })();

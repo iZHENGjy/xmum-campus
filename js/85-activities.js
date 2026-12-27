@@ -4,7 +4,7 @@
 const gxRingGeo = new THREE.CylinderGeometry(6, 6, 3.4, 48, 1, true); gxRingGeo.translate(0, 1.7, 0);
 const gxGlow = (color, op) => new THREE.MeshBasicMaterial({color, transparent:true, opacity:op, side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending});
 function gxMarker(color, s){
-  const g = new THREE.Group(), ring = new THREE.Mesh(gxRingGeo, gxGlow(color, .5)), beam = new THREE.Mesh(beamGeo, gxGlow(color, .22));
+  const g = new THREE.Group(), ring = new THREE.Mesh(gxRingGeo, glowNear(gxGlow(color, .5))), beam = new THREE.Mesh(beamGeo, glowNear(gxGlow(color, .22)));
   beam.scale.set(1.6, 1, 1.6); g.add(ring, beam); g.scale.setScalar(s || 1); g.visible = false; scene.add(g); g.userData.ring = ring; return g;
 }
 const gxPx = arr => arr.map(p => P(p[0], p[1]));
@@ -12,14 +12,14 @@ const GX_MEDAL = ['金牌', '银牌', '铜牌'];
 const GX_MORE = [];   /* extra records for the pause panel: {id, name, fmt} (js/87-classroom.js adds 抢救期末卷) */
 /* par times come from an autopilot run: a stock sedan lands around bronze/silver, a tuned sports car can take gold */
 const GX_ACTS = [
-  {id:'lake', type:'race', name:'环湖赛', color:'#4aa3ff', start:P(1180, 508),
-    cps:gxPx([[1400, 516], [1580, 520], [1580, 340], [1420, 262], [1250, 262], [1000, 258], [1010, 335], [1100, 352], [1140, 420], [1180, 508]]),
-    medal:[40, 50, 62], limit:90, pay:[70, 45, 25], intro:'绕两片湖跑一圈，按顺序穿过蓝圈'},
-  {id:'early8', type:'race', name:'早八冲刺', color:'#4aa3ff', start:P(900, 262), cps:gxPx([[1180, 680]]), clock:true,
+  {id:'lake', type:'race', name:'环湖赛', color:'#4aa3ff', start:[133, -37],   /* the lakeside walk south of the lakes, the road past B1 and the LY halls, and back down the west walk: driven in the same time as the old lap */
+    cps:[[233, -10], [345, -22], [359, -90], [309, -177], [198, -215], [103, -224], [44, -200], [-6, -178], [-23, -140], [42, -70], [133, -37]],
+    medal:[42, 51, 63], limit:90, pay:[70, 45, 25], intro:'绕两片湖跑一圈，按顺序穿过蓝圈'},
+  {id:'early8', type:'race', name:'早八冲刺', color:'#4aa3ff', start:[-44, -259], cps:gxPx([[1180, 680]]), clock:true,
     medal:[36, 44, 52], limit:60, pay:[60, 40, 25], intro:'07:59 从 LY 宿舍出发，08:00 前冲到 A3，路线自己找'},
   {id:'drift', type:'drift', name:'田径场漂移', color:'#c46bff', start:[FIELD.x - 30, FIELD.z], dur:40,
     medal:[4500, 3000, 1500], pay:[70, 45, 25], intro:'40 秒内在田径场里漂移攒分，按住空格甩尾'},
-  {id:'jump', type:'jump', name:'飞跃挑战', color:'#ffc93c', start:[150, 190], dur:60,
+  {id:'jump', type:'jump', name:'飞跃挑战', color:'#ffc93c', start:[316, 201], dur:60,
     medal:[55, 40, 25], pay:[60, 40, 20], intro:'60 秒内冲任意黄色跳台，飞得最远的一跳算成绩'}
 ];
 for (const a of GX_ACTS){ a.mark = gxMarker(a.color, 1); a.mark.position.set(a.start[0], .1, a.start[1]); a.lbl = addLabel(a.name, a.start[0], 7.5, a.start[1], true); }
@@ -67,7 +67,7 @@ function gxPaxSpot(px, pz){
   for (let k = 0; k < 60; k++){
     const sg = roadSegs[(rnd() * roadSegs.length) | 0], t = rnd();
     const x = sg.a[0] + (sg.b[0] - sg.a[0]) * t, z = sg.a[1] + (sg.b[1] - sg.a[1]) * t, d = Math.hypot(x - px, z - pz);
-    if (d < 70 || d > 230 || Math.abs(x) > 585 || z < -265 || z > 210) continue;
+    if (d < 70 || d > 230 || Math.abs(x) > 600 || z < -545 || z > 236) continue;
     if (hitsBuilding(x, z, 4) || lakes.some(L => inPoly(x, z, L))) continue;
     if (PICKUPS.some(p => Math.hypot(p.x - x, p.z - z) < 25) || GX_ACTS.some(a => Math.hypot(a.start[0] - x, a.start[1] - z) < 25)) continue;
     return [x, z];
@@ -106,7 +106,7 @@ function gxUpdateTaxi(dt, px, pz, sp){
       if (sp > 5){ gxPromptMsg = '慢下来停稳，让同学上车'; return; }
       /* where to: decided when the passenger is first asked, so the card can say it (js/89-offers.js); skipping sends this one away */
       if (!T.ask){ const opts = DESTS.filter(o => { const dd = Math.hypot(o.x - x, o.z - z); return dd > 150 && dd < 600; }); T.ask = opts[(rnd() * opts.length) | 0]; if (!T.ask){ T.pk = null; return; } }
-      const to = T.ask, dist = Math.hypot(to.x - x, to.z - z), limit = Math.round(dist / 11 + 15);
+      const to = T.ask, dist = orderM(x, z, to.x, to.z), limit = Math.round(dist / 9.5 + 17);
       const board = () => {
         if (T.on || !T.pk) return;
         Object.assign(T, {on:true, to, dist, rating:T.type.rate, driftT:0, ask:null});
@@ -116,7 +116,7 @@ function gxUpdateTaxi(dt, px, pz, sp){
         toast(T.type.name + '上车了：去 ' + to.name, T.type.hello + ` · 限时 ${T.limit} 秒`, 3000);
       };
       if (typeof offerJob !== 'function') board();
-      else offerJob('taxi', () => ({icon:'🙋', title:'顺风车 · ' + T.type.name, desc:'「' + T.type.hello + '」', accept:'载上，去 ' + to.name, time:limit, dist, pay:'按评价给钱',
+      else offerJob('taxi', () => ({icon:'🙋', title:'顺风车 · ' + T.type.name, desc:'「' + T.type.hello + '」', accept:'载上，去 ' + to.name, time:limit, dist:dist * DETOUR, pay:'按评价给钱',
         risk:{hurry:'赶时间：越快到越好', sick:'晕车：别急刹、别漂移、别撞', vlog:'想看特技：飞跃和漂移加分'}[T.type.k] || '', onAccept:board, onDecline:() => { T.pk = null; T.ask = null; T.spawnCd = 5; }}));
     }
     return;
@@ -125,7 +125,7 @@ function gxUpdateTaxi(dt, px, pz, sp){
   gxPaxFig.visible = gxPaxMark.visible = false; gxPaxLbl.dead = true;
   T.t -= dt; gxDestMark.visible = true;
   const d = Math.hypot(px - T.to.x, pz - T.to.z);
-  missionEl.textContent = `${Math.max(0, Math.ceil(T.t))} 秒 · 送${T.type.name.replace('的同学', '同学')}去 ${T.to.name} · ${'★'.repeat(Math.round(T.rating))}`;
+  missionEl.textContent = `送${T.type.name.replace('的同学', '同学')}去 ${T.to.name}`; missionEl.sub = `${Math.max(0, Math.ceil(T.t))} 秒 · ${'★'.repeat(Math.round(T.rating))}`;
   missionEl.classList.toggle('urgent', T.t < 10);
   if (driving && driving.slip > 5 && sp > 10){
     T.driftT += dt;
@@ -138,7 +138,7 @@ function gxUpdateTaxi(dt, px, pz, sp){
       const pay = (15 + T.dist * .06 + Math.max(0, T.t) * hurry) * (.4 + .12 * r);
       T.on = false; T.pk = null; T.spawnCd = 3; gxDestMark.visible = false; sess.taxi++; prog.life.taxi++;
       earn(pay); sfx.ding();
-      for (let i = 0; i < 8; i++) spawnPart('heart', T.to.x + (rnd() - .5) * 4, 2 + rnd() * 2, T.to.z + (rnd() - .5) * 4, .9, {vy:2.5, life:1.4, op:1, color:'#ff6fa3'});
+      for (let i = 0; i < 8; i++) spawnPart('heart', T.to.x + (rnd() - .5) * 4, groundAt(T.to.x, T.to.z) + 2 + rnd() * 2, T.to.z + (rnd() - .5) * 4, .9, {vy:2.5, life:1.4, op:1, color:'#ff6fa3'});
       /* 改装零件（js/93-tuning-ui.js）：按评价给；连续三单五星有几率出弹射起步配方 */
       T.five = r >= 5 ? (T.five || 0) + 1 : 0;
       const loot = window.XParts ? XParts.reward('taxi', r >= 5 ? 0 : r >= 4 ? 1 : r >= 3 ? 2 : 3, '顺风车') : [];
@@ -221,9 +221,9 @@ function gxUpdateAct(dt, px, pz, sp){
     const left = a.limit - gxA.t;
     if (a.clock){
       const s = 7 * 3600 + 59 * 60 + Math.floor(gxA.t), p2 = v => String(v).padStart(2, '0');
-      missionEl.textContent = `${p2(Math.floor(s / 3600))}:${p2(Math.floor(s % 3600 / 60))}:${p2(s % 60)} · ${a.name} · 还有 ${Math.round(d)} 米`;
+      missionEl.textContent = '八点前冲到教室'; missionEl.sub = `${p2(Math.floor(s / 3600))}:${p2(Math.floor(s % 3600 / 60))}:${p2(s % 60)}`;
     }
-    else missionEl.textContent = `${gxFmt(gxA.t)} · ${gxA.cp + 1}/${a.cps.length} ${a.name} · 金牌线 ${gxFmt(a.medal[0])}`;
+    else { missionEl.textContent = `跟着箭头跑完${a.name}`; missionEl.sub = `${gxFmt(gxA.t)} · ${gxA.cp + 1}/${a.cps.length} · 金牌线 ${gxFmt(a.medal[0])}`; }
     missionEl.classList.toggle('urgent', left < 10);
     if (left <= 0) gxFail(a.clock ? '早八迟到了' : a.name + ' · 超时', a.clock ? '08:00 了还没进教室，点名没赶上' : '回到起点光圈可以再来');
     return;
@@ -234,9 +234,9 @@ function gxUpdateAct(dt, px, pz, sp){
     if (inZone){ if (driving && !driving.air && driving.slip > 4 && sp > 8) gxA.score += driving.slip * dt * 10; }
     else gxPromptMsg = '回到田径场里漂移才算分';
     const nx = gxA.score >= a.medal[0] ? '金牌到手' : `下一档 ${a.medal.slice().reverse().find(m => m > gxA.score).toLocaleString()}`;
-    missionEl.textContent = `${Math.ceil(left)} 秒 · 漂移 ${Math.round(gxA.score).toLocaleString()} 分 · ${nx}`;
+    missionEl.textContent = '在田径场里漂移攒分'; missionEl.sub = `${Math.ceil(left)} 秒 · ${Math.round(gxA.score).toLocaleString()} 分 · ${nx}`;
   } else if (a.type === 'jump'){
-    missionEl.textContent = `${Math.ceil(left)} 秒 · 最远 ${Math.round(gxA.score)} 米 · 金牌 ${a.medal[0]} 米`;
+    missionEl.textContent = '冲上黄色跳台，飞得越远越好'; missionEl.sub = `${Math.ceil(left)} 秒 · 最远 ${Math.round(gxA.score)} 米 · 金牌 ${a.medal[0]} 米`;
   }
   missionEl.classList.toggle('urgent', left < 8);
   if (left <= 0 && !(a.type === 'jump' && driving && driving.air)) gxFinish(gxA.score);
@@ -307,10 +307,8 @@ if (gxPauseEl){
   $('#gxpGo').addEventListener('click', () => gxSetPause(false));
   $('#gxpx').addEventListener('click', () => gxSetPause(false));
   $('#gxpQuit').addEventListener('click', () => { gxAbandon(); gxSetPause(false); });
-  $('#gxpShop').addEventListener('click', () => { gxSetPause(false); openShop(); });
 }
 { const pb = $('#gxPauseBtn'); if (pb) pb.addEventListener('click', () => { ac(); gxSetPause(!gx.paused); }); }
-{ const gb = $('#garageBtn'); if (gb && gb.textContent === 'XMUM 车行') gb.innerHTML = '<span class="gx-long">XMUM </span>车行'; }
 
 /* ---------- wire into the game loop ---------- */
 Object.assign(gx, {

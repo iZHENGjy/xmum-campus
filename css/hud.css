@@ -1,0 +1,161 @@
+/* XMUM 校园漫游 · 奶娃模式的屏幕（js/ui-hud.js、js/ui-goal.js）。最后加载。
+   常驻的只有：目标条、钱包和车速、暂停、小地图、右下三个按钮。别的都在「暂停」里。
+   #gstat 是一层透明的壳：电脑和手机横屏时靠右一列，目标条单独在顶上正中；手机竖屏时铺满宽度，左边钱和目标条，右边暂停和小地图。
+   --hud-b（js/ui-hud.js 量出来的）：顶上这些东西的下沿，要排在它们下面的提示、卡片都用它。 */
+:root{--hud-b:72px}
+body[data-mode="naiwa"] .topbar{display:none}
+
+#gstat{position:fixed;z-index:6;top:calc(var(--safe-t) + 12px);right:calc(var(--safe-r) + var(--edge));display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}
+#gstat[hidden]{display:none}
+#gstat>*{pointer-events:auto}
+#gstat .h-row{display:flex;align-items:stretch;gap:8px}
+.h-num{display:flex;align-items:center;gap:10px;min-height:40px;box-sizing:border-box;padding:0 14px;border-radius:999px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.h-num b{font-family:var(--display);font-size:16px}
+#gstat #money{color:var(--gold)}
+#speed{padding-left:10px;border-left:1px solid var(--line)}
+body:not(.rd-car) #speed{display:none}
+.h-pause{display:flex;align-items:center;gap:6px;min-height:40px;padding:0 14px 0 11px;border-radius:999px;border:1px solid var(--line);background:var(--panel-solid);color:var(--ink);cursor:pointer;box-shadow:0 6px 24px var(--shadow);touch-action:manipulation}
+.h-pause svg{width:15px;height:15px}
+.h-pause b{font-family:var(--display);font-size:14px}
+.h-pause:hover,.h-pause:focus-visible{border-color:var(--tile)}
+body[data-mode="naiwa"] #gstat #mini{order:2;width:150px;height:150px;border-width:3px}
+#gstat .h-more{order:3;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}
+.h-chip{display:flex;align-items:center;gap:7px;padding:4px 12px;border-radius:999px;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.h-chip[hidden]{display:none}
+.h-chip i{font-style:normal;font-size:12px;color:var(--muted)}
+#hStar{border-color:var(--tile)}
+
+/* ---------- 目标条 ---------- */
+#gstat #compass{position:fixed;left:50%;top:calc(var(--safe-t) + 12px);bottom:auto;transform:translateX(-50%);display:flex;align-items:center;gap:10px;box-sizing:border-box;max-width:min(460px,calc(100vw - 2 * 256px));min-height:44px;
+  padding:6px 18px 7px 12px;border-radius:var(--r-lg);color:var(--ink);font:inherit;text-align:left;cursor:pointer;white-space:normal;touch-action:manipulation}
+#gstat #compass[hidden],#gstat #compass.g-none{display:none}
+#compass svg{flex:none;width:28px;height:28px}
+#compass.g-noarrow svg{display:none}
+#compass.g-noarrow{padding-left:16px}
+#compass .g-tx{display:grid;min-width:0;gap:1px}
+#compass b{font-size:15px;line-height:1.35;font-weight:700;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#compass small{font-size:12.5px;line-height:1.35;color:var(--muted);font-variant-numeric:tabular-nums}
+#compass small:empty{display:none}
+#compass:hover,#compass:focus-visible{border-color:var(--tile)}
+#compass.g-hot{border-color:var(--tile);box-shadow:0 0 0 1px var(--tile),0 6px 24px var(--shadow)}
+#compass.g-new{animation:gNew .9s ease-out}
+@keyframes gNew{0%{box-shadow:0 0 0 4px var(--tile)}100%{box-shadow:0 0 0 0 transparent}}
+
+/* ---------- 右下按钮：右边一列是最常按的（上下车、跳 / 漂移），左边是喇叭 / 大笑和「更多」 ---------- */
+#acts button[hidden]{display:none}
+body[data-mode="naiwa"] #acts{grid-template-columns:repeat(2,auto)}
+#acts #act-r{order:1;grid-column:1}
+#acts #act-f{order:2;grid-column:2}
+#acts #act-more{order:3;grid-column:1}
+#acts #act-n{order:3;grid-column:1}
+#acts #act-sp{order:4;grid-column:2}
+#acts #act-soc,#acts #act-w{grid-column:1/-1}
+#acts #act-soc{order:-2}
+body.h-q #acts #act-q{grid-column:1;order:-1}
+body.h-q.h-w #acts #act-w{grid-column:2}
+@media (max-width:760px) and (min-height:521px){ body.h-soc #prompt{bottom:calc(var(--safe-b) + 262px)} }
+body.rd-car #acts:not(:has(#act-n:not([hidden]))) #act-sp{grid-column:1/-1}   /* 开车时漂移按得最多：没装氮气就占满一行 */
+@media (pointer:fine){
+  body[data-mode="naiwa"]:not(.arc-in) #acts{grid-template-columns:none;grid-auto-flow:column}
+  body[data-mode="naiwa"]:not(.arc-in) #acts>button{grid-column:auto!important;grid-row:2}
+  body[data-mode="naiwa"]:not(.arc-in) #acts>#gnBtn{order:0}
+}
+#acts #act-w,#acts #act-q,#acts #act-soc{display:none}
+body.h-w #acts #act-w,body.h-q #acts #act-q,body.h-soc #acts #act-soc:not([hidden]){display:flex}
+body.arc-in #acts>button:not(.mg-b){display:none}
+body.arc-in #acts #act-w,body.arc-in #acts #act-q,body.arc-in #acts #act-soc{display:none}
+#acts #act-more b{font-size:14px;font-weight:500;color:var(--muted)}
+#acts #act-more[aria-expanded="true"] b{color:var(--on-accent)}
+#acts #act-more[aria-expanded="true"]{background:var(--tile)}
+
+/* 剧情里的手机通知：别盖住暂停和车速 */
+#qphone{z-index:6;right:auto;left:calc(var(--safe-l) + 12px);transform:translateX(calc(-100% - 24px))}
+#qphone.in{transform:none}
+@media (max-width:760px) and (min-height:521px), (max-width:560px){ body.naiwa #qphone{top:calc(var(--hud-b) + 8px)} }
+
+/* 要让位的时候 */
+body.q-talking #compass,body.q-talking #radio{visibility:hidden}
+@media (max-width:760px) and (min-height:521px), (max-width:560px){ body.h-news #radio{visibility:hidden} }   /* 竖屏只有这一块地方：消息和提示在的时候，电台条先让开 */
+body.titled #gstat,body.wd-open #gstat,body.sp-run #gstat,body.cine #gstat,body.tr-on #gstat{display:none!important}
+
+/* 车载电台：上车、换台后露面几秒 */
+#radio .rd-strip{transition:opacity .4s,visibility .4s}
+#radio.rd-rest .rd-strip{opacity:0;visibility:hidden}
+
+/* ---------- 暂停菜单 ---------- */
+#gxpause[hidden]{display:none}
+#gxpause{width:min(640px,calc(100% - 32px));max-height:min(94vh,720px)}
+#gxpause .shop-h{align-items:center;margin-bottom:10px}
+.pm-back{border:0;background:var(--chip);color:var(--ink);width:36px;height:36px;border-radius:50%;font-size:22px;line-height:1;cursor:pointer;padding:0 2px 3px 0}
+.pm-back[hidden]{display:none}
+.pm-page{overflow:auto;min-height:0;margin:0 -6px;padding:2px 6px 6px;overscroll-behavior:contain}
+.pm-page[hidden]{display:none}
+.pm-page h3{font-family:var(--display);font-size:14px;margin:12px 0 6px;color:var(--muted)}
+.pm-page .hrow{margin:0}
+.pm-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.pm-b{position:relative;display:flex;align-items:center;gap:8px;min-height:44px;min-width:0;padding:6px 11px;border-radius:var(--r-md);border:1px solid var(--line);background:var(--card-bg);color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer;touch-action:manipulation}
+.pm-b[hidden]{display:none}
+.pm-b:hover,.pm-b:focus-visible{border-color:var(--tile)}
+.pm-b i{font-style:normal;font-size:17px;line-height:1;flex:none;width:20px;text-align:center}
+.pm-b b{font-weight:600;flex:1 1 auto;min-width:0}
+.pm-b small{flex:none;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pm-b small:empty{display:none}
+.pm-b[aria-disabled="true"]{opacity:.55;cursor:default}
+.pm-b.tn-ready{border-color:var(--ok)}
+.pm-b.tn-ready::after{content:"可提车";position:absolute;top:-8px;right:6px;padding:0 6px;border-radius:999px;background:var(--ok);color:#fff;font-size:10px;line-height:16px}
+html[lang="en"] .pm-b.tn-ready::after{content:"Ready"}
+.pm-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:7px}
+#gxpause .crow{flex-wrap:wrap;justify-content:flex-start;gap:8px;position:static}
+#gxpause .seg{background:var(--chip)}
+#gxpause #pmModes .seg,#gxpause .seg-time{display:flex}
+#gxpause .seg button{height:38px;padding:0 14px;font-size:14px}
+#gxpause .seg-time button{padding:0 11px;font-size:13px}
+#gxpause .menu{height:42px;padding:0 14px}
+#gxpause .menu span{display:inline}
+#gxpause #todBtn,#gxpause #frBtn,#gxpause #m-naiwa{display:none!important}
+#gxpause .chips{display:flex;gap:6px;margin-top:12px}
+#gxpause .chips span{font-size:13px;padding:5px 12px}
+#gxpause .prog{font-size:14px}
+#gxpause #gxpBody{overflow:visible;margin:0;padding:0}
+@media (max-width:560px){
+  .pm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #gxpause{max-height:calc(100% - 24px - var(--safe-t) - var(--safe-b));width:calc(100% - 20px)}
+  #gxpause .seg-time button{padding:0 9px}
+}
+
+/* ---------- 手机竖屏（和窄窗口）：左上钱和车速，下面目标条；右上暂停，下面小地图 ---------- */
+@media (max-width:760px) and (min-height:521px), (max-width:560px){
+  #gstat{left:calc(var(--safe-l) + var(--edge));display:grid;grid-template-columns:minmax(0,1fr) 96px;grid-template-rows:auto auto 1fr;gap:8px 10px;align-items:start}
+  #gstat .h-row{display:contents}
+  .h-num,.h-pause{min-height:38px}
+  .h-num{grid-column:1;grid-row:1;justify-self:start}
+  .h-pause{grid-column:2;grid-row:1;justify-content:center;padding:0 8px;pointer-events:auto}
+  body[data-mode="naiwa"] #gstat #mini{grid-column:2;grid-row:2 / 4;width:96px;height:96px;border-width:2px}
+  #gstat #compass{position:static;transform:none;grid-column:1;grid-row:2;width:100%;max-width:none;padding:6px 12px 7px 10px}
+  #compass b{font-size:14.5px}
+  #gstat .h-more{grid-column:1;grid-row:3;flex-direction:row;flex-wrap:wrap}
+}
+/* ---------- 手机横屏：和电脑一样排，小一号 ---------- */
+@media (max-height:520px) and (min-width:561px){
+  #gstat,#gstat #compass{top:calc(var(--safe-t) + 8px)}
+  #gstat{gap:6px}
+  .h-num,.h-pause{min-height:34px}
+  .h-num b{font-size:14.5px}
+  body[data-mode="naiwa"] #gstat #mini{width:84px;height:84px;border-width:2px}
+  #gstat #compass{max-width:min(380px,calc(100vw - 2 * (230px + var(--safe-r))));min-height:38px;padding:4px 14px 5px 9px}
+  #compass b{font-size:13.5px}
+  #compass small{font-size:12px}
+  #compass svg{width:22px;height:22px}
+  #gxpause{max-height:calc(100% - 16px);width:min(680px,calc(100% - 32px));padding:12px 16px 10px}
+}
+
+/* ---------- 从上面挂下来的卡片和提示：排在 --hud-b 下面 ---------- */
+body #socStat{top:calc(var(--hud-b) + 8px)}
+@media (max-width:760px) and (min-height:521px), (max-width:560px){ body.h-ride #socStat{top:calc(var(--safe-t,0px) + 58px);left:12px;transform:none;max-width:calc(100% - 132px)} }   /* 坐别人的车：占目标条的位置 */
+@media (max-width:760px), (max-height:520px){
+  body #socCard,body #gxach,body #qcard,body #frPanel{top:calc(var(--hud-b) + 8px)}
+}
+@media (max-width:560px), (max-height:520px) and (min-width:561px){ body #offer:not(.mini){top:calc(var(--hud-b) + 8px)} }
+@media (min-height:521px){ body.dm-in #dmClock{top:calc(var(--hud-b) + 6px)} body.dm-in .dm-tip,body.dm-in #dmLoot,body.dm-in #dmPad{top:calc(var(--hud-b) + 48px)} }
+@media (max-height:520px) and (min-width:561px){ body.dm-in #dmClock{top:calc(var(--hud-b) + 4px)} }
+.lp-card{top:calc(var(--hud-b) + 8px);left:50%;right:auto;transform:translateX(-50%)}

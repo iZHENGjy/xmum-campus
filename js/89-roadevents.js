@@ -19,7 +19,7 @@
   if (typeof gx === 'undefined' || typeof roadSegs === 'undefined') return;
   const g = (f, d) => { try { return f(); } catch(e){ return d; } };
   const pick = a => a[(rnd() * a.length) | 0];
-  const EV = {cd:35 + rnd() * 20, cur:null, last:'', msg:'', lbl:addLabel('', 0, 0, 0, true)};
+  const EV = {cd:35 + rnd() * 20, cur:null, last:'', msg:'', lbl:addLabel('', 0, 0, 0, true)}; EV.lbl.abs = true;
   EV.lbl.dead = true;
 
   /* ---------- balance: small rewards, a daily cap in all and per type ---------- */
@@ -219,10 +219,10 @@
         }
         if (E.st === 'drop'){
           E.t2 = (E.t2 || 0) + dt; const B = looseBag(); E.x = B.position.x; E.z = B.position.z;
-          if (Mk.visible){ const h = Mk.rotation.y; E.mx += Math.sin(h) * 6 * dt; E.mz += Math.cos(h) * 6 * dt; Mk.position.set(E.mx, groundAt(E.mx, E.mz) + Math.abs(Math.sin(E.t * 16)) * .3, E.mz); if (E.t2 > 2){ Mk.visible = false; if (typeof mkLeaves === 'function') g(() => mkLeaves(E.mx, 1, E.mz, 5)); } }
+          if (Mk.visible){ const h = Mk.rotation.y; E.mx += Math.sin(h) * 6 * dt; E.mz += Math.cos(h) * 6 * dt; Mk.position.set(E.mx, groundAt(E.mx, E.mz) + Math.abs(Math.sin(E.t * 16)) * .3, E.mz); if (E.t2 > 2){ Mk.visible = false; if (typeof mkLeaves === 'function') g(() => mkLeaves(E.mx, groundAt(E.mx, E.mz) + 1, E.mz, 5)); } }
           if (Math.hypot(me.x - B.position.x, me.z - B.position.z) < (driving ? 3 : 2)){
             B.visible = false; E.st = 'done'; E.t = 0; const v = pay(8); sfx.ding(); E.label = '谢谢你！';
-            for (let i = 0; i < 6; i++) spawnPart('heart', E.vx + (rnd() - .5) * 2, 2.4 + rnd(), E.vz + (rnd() - .5) * 2, .8, {vy:2, life:1.3, op:1, color:'#ff6fa3'});
+            for (let i = 0; i < 6; i++) spawnPart('heart', E.vx + (rnd() - .5) * 2, groundAt(E.vx, E.vz) + 2.4 + rnd(), E.vz + (rnd() - .5) * 2, .8, {vy:2, life:1.3, op:1, color:'#ff6fa3'});
             toast('同学：我的包！谢谢你！', paid(v, '包里的电脑和作业都还在'), 2600); if (typeof unlock === 'function') unlock('monkey1');
           }
           return false;
@@ -269,7 +269,7 @@
         if (E.done) return E.t > 4;
         K.boxes.forEach((b, i) => {
           if (E.got[i]) return; b.rotation.y += dt;
-          if (Math.hypot(me.x - b.position.x, me.z - b.position.z) < (driving ? (sp < 14 ? 2.8 : 0) : 1.8)){ E.got[i] = true; E.n++; b.visible = false; tone('triangle', 660 + E.n * 90, 660 + E.n * 90, .12, .1); spawnPart('heart', b.position.x, 1.6, b.position.z, .6, {vy:1.6, life:.8, op:1, color:'#ff8a3d'}); }
+          if (Math.hypot(me.x - b.position.x, me.z - b.position.z) < (driving ? (sp < 14 ? 2.8 : 0) : 1.8)){ E.got[i] = true; E.n++; b.visible = false; tone('triangle', 660 + E.n * 90, 660 + E.n * 90, .12, .1); spawnPart('heart', b.position.x, b.position.y + 1.2, b.position.z, .6, {vy:1.6, life:.8, op:1, color:'#ff8a3d'}); }
         });
         if (driving && sp >= 14) E.msg = '开慢点才捡得起餐盒';
         E.label = `帮忙捡餐盒 ${E.n}/6 · ${Math.max(0, Math.ceil(45 - E.t))} 秒`;

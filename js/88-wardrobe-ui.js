@@ -7,7 +7,7 @@
 /* the pill tab rows (.wd-tabs: 衣橱, 改装车间 …) scroll sideways with the scrollbar hidden. Fingers can swipe them, a mouse could not:
    drag them with the mouse, turn the wheel to move them sideways, and fade the edge that has more tabs behind it */
 (function wdTabScroll(){
-  const ROWS = '.wd-tabs, .tn-inv';   /* the tab rows, and the 改装车间 parts bar (配 毂 漆 … 核 钛), which runs off the right edge too */
+  const ROWS = '.wd-tabs';   /* the tab rows, and the 改装车间 parts bar (配 毂 漆 … 核 钛), which runs off the right edge too */
   const edge = el => { const m = el.scrollWidth - el.clientWidth > 2, l = m && el.scrollLeft > 2, r = m && el.scrollLeft < el.scrollWidth - el.clientWidth - 2;
     el.classList.toggle('more-l', l); el.classList.toggle('more-r', r);
     const w = el.parentElement; if (w && w.classList.contains('sx-wrap')){ w.classList.toggle('sx-l', l); w.classList.toggle('sx-r', r); } };
@@ -292,7 +292,6 @@ function wardFrame(now){
   camera.position.set(t.x + Math.sin(ward.yaw) * d, t.y + t.up, t.z + Math.cos(ward.yaw) * d);
   camera.lookAt(t.x, t.y, t.z);
   fitShadow(Math.round(t.x / 20) * 20, Math.round(t.z / 20) * 20, 60);
-  if (myCar) showCar.root.rotation.y += dt * .4;
 }
 /* ---------- 喷漆车间, GTA style: drive in and the shutter comes down ----------
    开着自己的车冲进门就行：卷帘门落下（追兵丢了视线），车自动刹停，2~3 秒自动换一种漆，开门时警戒清零，按星收费（每星 RM 50）。
@@ -537,11 +536,6 @@ window.addEventListener('keydown', e => {
   row.addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (b){ ac(); wardOpen(b.dataset.w); } });
   $('#shop').insertBefore(row, $('#shopList'));
 }
-{
-  const go = $('#gxpShop'); if (go){ const b = document.createElement('button'); b.className = 'btn'; b.id = 'gxpWard'; b.textContent = '衣橱';
-    b.addEventListener('click', () => { ac(); wardOpen('naiwa'); }); go.parentNode.insertBefore(b, go); }
-}
-
 window.XWard = {
   open:wardOpen, close:wardClose, get on(){ return ward.on; },
   /* what other players should see: the saved look, plus the paint job while driving your own car */

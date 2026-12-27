@@ -125,7 +125,7 @@ function hzRender(){
   info.hidden = true; tabs.hidden = list.hidden = false;
   /* 出生点: where the game starts. One line on top, one button */
   { const home = hz.home && hzById(hz.home), here = hz.home === h.id, el = hzQ('#houseHome'); el.hidden = false;
-    el.innerHTML = `<span>🏠 出生点：<b>${here ? '就在这套房子门口' : home ? 'No. ' + home.no + ' 门口' : '校园里（车行旁边）'}</b></span><button type="button" class="btn" data-home="${here ? '' : h.id}">${here ? '改回校园' : '设成这里'}</button>`; }
+    el.innerHTML = `<span>🏠 出生点：<b>${here ? '就在这套房子门口' : home ? 'No. ' + home.no + ' 门口' : '校园里（大草坪上）'}</b></span><button type="button" class="btn" data-home="${here ? '' : h.id}">${here ? '改回校园' : '设成这里'}</button>`; }
   hzQ('#houseT').textContent = `装修 · No. ${h.no}`;
   const o = hz.own[h.id];
   tabs.innerHTML = HZ_STYLES.map(s => { const n = HZ_ITEMS.filter(it => it.st === s.id && o.it.includes(it.id)).length;
@@ -198,7 +198,7 @@ hzQ('#houseSet').addEventListener('click', e => {
 hzQ('#houseHome').addEventListener('click', e => {
   const b = e.target.closest('[data-home]'); if (!b) return; ac();
   hz.home = b.dataset.home && hz.own[b.dataset.home] ? b.dataset.home : null; hzWrite(); tone('triangle', 660, 880, .1, .07);
-  hzDone(hz.home ? '出生点设好了' : '出生点改回校园了', hz.home ? '下次打开游戏就站在这套房子门口' : '下次打开游戏在车行旁边');
+  hzDone(hz.home ? '出生点设好了' : '出生点改回校园了', hz.home ? '下次打开游戏就站在这套房子门口' : '下次打开游戏在大草坪上');
   hzRender();
 });
 hzQ('#houseAlt').addEventListener('click', () => {

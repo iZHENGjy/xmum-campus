@@ -1,5 +1,5 @@
 /* XMUM 校园漫游 · 改装车：改装道具（分稀有度）、配方、零件目录，以及把零件真正装到车上（轮毂、宽体、尾翼、霓虹、排气、姿态、越野件、摩托件）。
-   界面、施工队列、存档和道具发放在 js/93-tuning-ui.js；氮气、技能、尾焰这些开车时的效果在 js/94-tuning-drive.js；接口说明见 docs/tuning.md。
+   界面、存档和道具发放在 js/93-tuning-ui.js；氮气、技能、尾焰这些开车时的效果在 js/94-tuning-drive.js；接口说明见 docs/tuning.md。
    性能改装（TN_PERF = 1）：每件零件的 perf 字段（加速 acc、极速 maxV、抓地 grip、操控 steer）按比例加在车的数值上。
    不同车型能改的东西不一样：TN_CLASS 把车分成 c 普通车、s 跑车、u 越野、m 摩托，槽位和零件用 cls 限定车型。
    所有几何体按车型缓存、材质共用，换零件只是换几个 mesh，手机上一辆改装车多 4~6 个 draw call。
@@ -24,7 +24,7 @@ const TN_PARTS = [
   {id:'core',  name:'赛道引擎核心', ch:'核', color:'#e0543c', rar:'l', rm:120, from:'清空 Bell 路口的通缉榜（六个小偷全抓完，一定给）；教学楼潜入金牌 25%、竞速第 1 名 8%、从 4 星以上甩掉保安 5%、黑洞第 1 名 4%'}
 ];
 const TN_PART = {}; for (const p of TN_PARTS) TN_PART[p.id] = p;
-/* 改装配方：拿到一次就永久解锁对应的顶级改装（还要配稀有零件）。重复拿到的换成 1 张改装图纸 */
+/* 改装配方：拿到一次，对应的改装金币价永久打八折。重复拿到的换成 1 张改装图纸 */
 const TN_BPS = [
   {id:'bp_nitro',   name:'氮气系统配方',   ch:'氮', for:'双罐氮气、直喷赛级氮气', from:'竞速第一次在一条赛道拿冠军'},
   {id:'bp_twin',    name:'双涡轮配方',     ch:'涡', for:'双涡轮引擎', from:'教学楼潜入（任意委托金牌）'},
@@ -39,8 +39,6 @@ const TN_BPS = [
 ];
 /* 配方在总资产里一张算 RM 60（道具和配方的估值跟着改装价格一起调低了，见 docs/tuning.md「价格和车价」） */
 const TN_BP = {}; for (const b of TN_BPS){ b.rar = 'b'; b.color = TN_RAR.b.c; b.rm = 60; TN_BP[b.id] = b; }
-/* 施工时间按档：轻改几分钟、中改几十分钟、高级几小时、顶级跨天 */
-const TN_TIER = {n:'轻改', r:'中改', l:'高级', x:'顶级'};
 const TN_TIERC = {n:'普通', r:'稀有', l:'传说', x:'顶级'};
 
 /* 车型分类：c 普通车、s 跑车、u 越野、m 摩托。槽位 / 零件的 cls 写哪几类能装（不写 = 普通车和跑车） */
@@ -49,8 +47,8 @@ const TN_ALL = 'csum';
 
 /* ---------- 零件目录 ----------
    槽位顺序就是联机外观字符串里的顺序（每个槽一个 36 进制字符），只能在末尾追加，不能改顺序；槽里的零件也只能往后加。
-   每个槽的第一件是原厂件：免费、自带。min = 施工分钟数，need = 要消耗的道具，bp = 要先有的配方，rm = 金币，
-   tier = n 轻改（几分钟）/ r 中改（几十分钟）/ l 高级（几小时）/ x 顶级（跨天）。 */
+   每个槽的第一件是原厂件：免费、自带。min = 以前的施工分钟数（现在不用等，不再使用），need = 要消耗的道具，bp = 有了就打八折的配方，rm = 金币，
+   tier = n 普通 / r 稀有 / l 传说 / x 顶级。 */
 const TN_SLOTS = [
   {id:'rim',    name:'轮毂造型', tab:'wheel', cls:'csu'},
   {id:'rimc',   name:'轮毂颜色', tab:'wheel', cls:TN_ALL},
@@ -155,7 +153,7 @@ const TN_ITEMS = [
   {slot:'eng', id:'ecu', name:'进气 + 芯片调校', desc:'换高流量进气，重刷一遍发动机电脑', rm:120, need:{ecu:1}, min:8, perf:{acc:.05}},
   {slot:'eng', id:'turbo', name:'单涡轮增压', desc:'一颗大涡轮，二档以后推背感明显', rm:300, need:{turbo:2, ecu:1}, min:45, tier:'r', perf:{acc:.10, maxV:.05}},
   {slot:'eng', id:'twin', name:'双涡轮', desc:'两颗涡轮轮流顶上来，全转速都有劲', rm:600, need:{turbo:3, ecu:2, ti:1}, bp:'bp_twin', min:240, tier:'l', perf:{acc:.16, maxV:.09}},
-  {slot:'eng', id:'race', name:'赛道级引擎', desc:'整颗换成赛车用的引擎核心，顶级改装，要等差不多一天', rm:800, need:{core:1, ti:2, turbo:4, plan:2}, bp:'bp_race', min:1320, tier:'x', perf:{acc:.24, maxV:.14}},
+  {slot:'eng', id:'race', name:'赛道级引擎', desc:'整颗换成赛车用的引擎核心，顶级改装', rm:800, need:{core:1, ti:2, turbo:4, plan:2}, bp:'bp_race', min:1320, tier:'x', perf:{acc:.24, maxV:.14}},
   {slot:'tyre', id:'stock', name:'原厂轮胎'},
   {slot:'tyre', id:'street', name:'街道性能胎', desc:'软一点的胎，过弯没那么飘', rm:80, need:{rim:2, lacq:1}, min:6, perf:{grip:.05}},
   {slot:'tyre', id:'semi', name:'半热熔胎', desc:'热起来以后黏地，漂移也更好控', rm:200, need:{tyre:2}, min:30, tier:'r', perf:{grip:.10, steer:.03}},
@@ -572,15 +570,14 @@ function tnMoto(fit){
   }
   if (fit.fair === 'naked'){
     /* the cowl is gone (hidden in tnApply): a round lamp and a short fly screen on the forks */
-    put('head', geoAt(new THREE.CylinderGeometry(.09, .09, .06, 16), 0, .9, .78, Math.PI / 2));
-    put('black', geoAt(new THREE.CylinderGeometry(.11, .11, .1, 16, 1, true), 0, .9, .74, Math.PI / 2));
+    put('head', geoAt(new THREE.CylinderGeometry(.13, .13, .07, 20), 0, .86, .905, Math.PI / 2));
+    put('black', geoAt(new THREE.CylinderGeometry(.145, .08, .22, 20), 0, .86, .81, Math.PI / 2)); rbx('black', .2, .03, .06, .01, 0, .86, .68);
   } else if (fit.fair === 'wing'){
-    for (const s of [-1, 1]) for (const k of [0, 1]) rbx('aero', .16, .015, .12, .006, s * (.23 + k * .02), .74 + k * .08, .62 - k * .05, 0, 0, s * .18);
+    for (const s of [-1, 1]) for (const k of [0, 1]) rbx('aero', .16, .015, .12, .006, s * (.295 - k * .005), .78 + k * .09, .6 - k * .06, 0, 0, s * .18);
   } else if (fit.fair === 'race'){
-    rbx('glass', .34, .3, .025, .01, 0, 1.17, .74, -1.05);                 /* tall bubble screen */
-    for (const s of [-1, 1]) rbx('aero', .05, .4, .7, .02, s * .21, .62, .32, 0, s * .05);
-    rbx('aero', .32, .12, .62, .04, 0, .33, .18);                           /* carbon belly pan */
-    rbx('aero', .24, .1, .3, .03, 0, 1.06, -.78, .35);                       /* seat cowl hump */
+    put('glass', motoScreen(.09)); put('aero', motoCowl(1.02));                 /* the whole cowl in carbon (the painted one is hidden in tnApply) and a tall bubble screen */
+    rbx('aero', .26, .1, .5, .04, 0, .33, .1);                           /* carbon belly pan */
+    rbx('aero', .2, .09, .3, .04, 0, 1.08, -.68, .42);                       /* seat cowl hump */
     for (const s of [-1, 1]) rbx('aero', .14, .014, .1, .006, s * .25, .78, .6, 0, 0, s * .2);
   }
   const sc = p => p.map(v => v * MOTO_S), out = {tips:(TN_MOTO_TIPS[fit.mexh] || TN_MOTO_TIPS.stock).map(sc), tail:[sc([0, .98, -.86])]};
@@ -606,7 +603,7 @@ function tnApply(c, fit){
     /* motorbike: wheels stay on the centre line, the cowl can come off, its own exhausts and fairings */
     const mr = it('mrim'), wg = tnWheelGeo(T.r, mr.style || 'stock', mr.col || it('rimc').col, .66, 0);
     for (const w of c.wheels) w.geometry = wg;
-    for (const m of c.body.children) if (m.userData.fair) m.visible = fit.fair !== 'naked';
+    for (const m of c.body.children) if (m.userData.fair) m.visible = fit.fair !== 'naked' && fit.fair !== 'race';
     const B = tnMoto(fit);
     if (B.aero) add(c.body, B.aero, TN_MAT.carbon, false);
     if (B.black) add(c.body, B.black, TN_MAT.black);
