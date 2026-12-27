@@ -1,21 +1,43 @@
-/* XMUM 校园漫游 · 彩蛋「Ray 的奇妙小屋」（样品）
+/* XMUM 校园漫游 · 彩蛋「Ray 的奇妙小屋」
  *
  * 入口：D5 门口雨棚的柱子上挂着一块小门牌「Ray」，晚上雨棚上面三楼有一扇窗慢慢变色。地图不标、不给任务、不加光圈；
  *   走到门前按 F 敲门，敲三下门就开。
  * 屋里：搭在地图外（x 0, z -5200），第一次敲开门才生成，出门整组隐藏。没有屋顶，镜头从上往下看，挡在镜头前面的那面墙自动藏起来。
  *   东半边是普通寝室（书桌、床、窗帘、衣柜、写满公式的白板），西半边的墙和地被物理实验搞成了沙漠地图：黄土墙、拱门、木箱。
  *   Ray 戴着耳机背对着这一切打游戏，根本没发现。
- * 能玩的（样品只有三样）：
+ * 能玩的五样（机器底座上有五颗小灯，玩过一样亮一颗，除此之外不给任何提示）：
  *   1. Ray：按 F 说话，每次一句，都是「最后一把」的意思；第二次说话一定会转过来笑着指你，说他的口头禅，之后偶尔再来。
  *   2. 拆泡面：桌上那桶泡面像定时炸弹一样滴滴响。按住 F 5 秒拆掉，中途松手就喷一脸汤，Ray 也会指着你说那句口头禅。
  *   3. 重力旋钮：地球 → 月球 → 关掉，轮着切。关掉以后家具和奶娃一起飘起来，切回地球都掉回原位。
- *   西边的纸箱和三块靶子只是摆着，给以后的「薛定谔的箱子」和「水枪靶场」留的位置，现在不能玩，也没有提示。
+ *   4. 薛定谔的箱子：按 F 打开，里面是什么打开之前谁也不知道（活猫、装死的猫、又活又死的猫、空的、Ray 的实验报告），过一会儿自己合上，下次再开又不一样。
+ *   5. 水枪靶场：站到柜台前按 F，20 秒，用的就是平时那把水枪（js/87-classroom.js），子弹不限。打中食物加一分，打中戴耳机的友军扣一分。
+ * 结尾：五样都玩过，Ray 转过来说那句口头禅，扔过来一个箱子。箱子像游戏里开箱那样滚一排东西，最后一定停在「Ray 同款卷毛」（奶娃的头饰），
+ *   同时解锁隐藏成就「最后一把」（没拿到之前成就列表里看不到它）。箱子没开就走了，下次进门它还在原地。
  * 灯光：不加真的点光源（会让全校材质重新编译），六盏灯写在这间屋自己的材质里（rm），颜色和亮度每帧能变。
  * 家具（FLO）：每件记住自己的原位，飘的时候在原位上加一点偏移，落下时偏移归零，所以不会卡住。碰撞一直按原位算。
- * 不给钱、不存档、不联网。室内开关 window.XINDOOR = 'ray'（indoorNow() 在 js/40-vehicles.js）。
+ * 不给钱、不联网。存档 localStorage 'xmum-ray-v1' = {did, gift, best}：did 五样各占一位，gift 0 没给 / 1 箱子在地上 / 2 开过了，best 靶场最好成绩。室内开关 window.XINDOOR = 'ray'（indoorNow() 在 js/40-vehicles.js）。
  * 对外：window.XRay（测试和控制台用）。 */
 'use strict';
 (() => {
+  /* ---------- the prize: his hair for 奶娃. quest:true = not sold, the wardrobe only shows it once you have it ---------- */
+  const CURLS = 'raycurls', HAIRC = ['#231914', '#2c201a', '#35271f', '#1c1411'];
+  if (typeof WD !== 'undefined' && typeof wardSave !== 'undefined' && !WD.byId[CURLS]){
+    const it = {id:CURLS, slot:'head', name:'Ray 同款卷毛', desc:'蓬松、遮光、熬夜不塌，Ray 亲手扔过来的', price:0, tier:'l', quest:true, sw:'#3a2a20', build(k){
+      const rr = mkRng(520), L = [], n = 150; wdShell(k, wdMat(HAIRC[1], {roughness:.95}), wdBrow(1.75, 1.6, 1.5), .03);
+      const curl = (th, y, off, r) => { const p = wdAt(th, y, off); L.push(geoTint(geoAt(new THREE.SphereGeometry(r, 8, 6), p.x, p.y, p.z), HAIRC[(rr() * 4) | 0])); };
+      for (let i = 0; i < n; i++){ const th = i * 2.39996, a = Math.abs(Math.atan2(Math.sin(th), Math.cos(th))), lo = a < 1.05 ? 1.792 : a < 1.5 ? 1.7 : 1.56, y = lo + (1.818 - lo) * Math.pow((i + .5) / n, .8); curl(th, y, .035 + rr() * .045, .042 + rr() * .02); }
+      for (let i = 0; i < 26; i++){ const p = wdAt(0, 1.82, 0), q = i * 2.4, d = Math.sqrt(i / 26) * .15; L.push(geoTint(geoAt(new THREE.SphereGeometry(.045 + rr() * .02, 8, 6), p.x + Math.sin(q) * d, p.y + .075 - d * d * 2 + rr() * .03, p.z + Math.cos(q) * d - .03), HAIRC[(rr() * 4) | 0])); }
+      k.put(k.N.body, new THREE.Mesh(geoMerge(L), wdMat('#ffffff', {vertexColors:true, roughness:.95})));
+    }};
+    WD_ITEMS.push(it); WD.byId[CURLS] = it;
+    /* the wardrobe read its save before this item existed: read again whether it is owned and worn (as js/89-dorm-ui.js does) */
+    try { const d = JSON.parse(localStorage.getItem(WD_KEY) || 'null'); if (d && (d.own || []).includes(CURLS)){ wardSave.own.add(CURLS); if (d.look && d.look.head === CURLS && wardSave.look.head !== CURLS){ wardSave.look.head = CURLS; nwDress(NW, wardSave.look); } } } catch(e){}
+  }
+  /* hidden: it only joins the list once you have it */
+  const LAST = ['lastgame', '最后一把', '把 Ray 的奇妙小屋玩了个遍', 0]; if (typeof achAdd === 'function' && achSaved.lastgame) achAdd([LAST]);
+  const SV = {did:0, gift:0, best:0}, SKEY = 'xmum-ray-v1'; try { const d = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (d) for (const k in SV) SV[k] = Math.max(0, d[k] | 0); } catch(e){}
+  const save = () => { try { localStorage.setItem(SKEY, JSON.stringify(SV)); } catch(e){} };
+
   if (typeof DZ_BLOCKS === 'undefined' || typeof gx === 'undefined' || typeof indoorNow !== 'function') return;
   const OX = 0, OZ = -5200, W2 = 10, D2 = 6, WH = 4.4, G0 = 24, PI = Math.PI, S = Math.sin, C = Math.cos;
   const V = (x, y, z) => new THREE.Vector3(x || 0, y || 0, z || 0), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); }, turn = a => Math.atan2(S(a), C(a));
@@ -136,7 +158,7 @@
   }
 
   /* ---------- Ray. Metres of a 1.75 m person facing +z, scaled up like the other people in the game ---------- */
-  const RS = 1.35, SKIN = '#e3b48d', SKIN2 = '#d9a47b', TEE = '#7f868d', TEE2 = '#6f757c', PANTS = '#2c3448', HAIRC = ['#231914', '#2c201a', '#35271f', '#1c1411'];
+  const RS = 1.35, SKIN = '#e3b48d', SKIN2 = '#d9a47b', TEE = '#7f868d', TEE2 = '#6f757c', PANTS = '#2c3448';
   const RAY = {g:null, sw:null, torso:null, head:null, arms:[], st:'play', t:0, yaw:0, hy:0, hp:0, blink:0, blinkT:2, L:V(), Rt:V(), grin:0, nod:0, mad:0, next:3};
   const H0 = 1.32;   /* which way he faces at the desk: east, a little towards the camera */
   function curls(K, rr){   /* a loose mop: balls for the mass, little rings on the outside so it reads as curls */
@@ -244,19 +266,149 @@
 
   /* ---------- the machine with the gravity knob ---------- */
   const GM = [{n:'地球', c:'#4fd8ff', a:.85, sub:'9.8 米每二次方秒，正常上班'}, {n:'月球', c:'#a77bff', a:0, sub:'跳一下试试'}, {n:'关', c:'#ff5fc4', a:-.85, sub:'重力没了，抓稳'}];
-  const MC = {knob:null, ring:null, ring2:null, ball:null, x:-1.5, z:-4.55}, seamCol = new THREE.Color(GM[0].c), seamTo = new THREE.Color(GM[0].c);
+  const MC = {bulbs:[], knob:null, ring:null, ring2:null, ball:null, x:-1.5, z:-4.55}, seamCol = new THREE.Color(GM[0].c), seamTo = new THREE.Color(GM[0].c);
   const crackMat = [new THREE.MeshBasicMaterial({transparent:true, depthWrite:false, blending:THREE.AdditiveBlending}), new THREE.MeshBasicMaterial({transparent:true, depthWrite:false, blending:THREE.AdditiveBlending}), new THREE.MeshBasicMaterial({color:'#4fd8ff'})];
+  const bulbs = () => MC.bulbs.forEach((b, i) => b.material.color.set(SV.did >> i & 1 ? '#6dff9c' : '#3d4354'));
+  function played(i){ if (SV.did >> i & 1) return; SV.did |= 1 << i; save(); bulbs(); }   /* 0 Ray, 1 noodles, 2 gravity, 3 box, 4 range */
   function buildMachine(){
     const k = kit(); k.box(1.7, .72, 1, 0, .42, 0, '#2d3040', {r:.07}).box(1.86, .1, 1.14, 0, .07, 0, '#1d1f2a', {r:.03}).box(1.5, .1, .5, 0, .86, -.16, '#3b3f53', {r:.03});
     for (const s of [-1, 1]) k.cyl(.06, .08, 1.0, s * .72, 1.3, -.2, '#8d93a3').ball(.1, s * .72, 1.84, -.2, '#c9ced8').cyl(.1, .1, .05, s * .72, 1.0, -.2, '#d8a646');
     for (let i = 0; i < 5; i++) k.box(.045, .3, .02, -.52 + i * .1, .4, .505, '#171923');
-    const m = k.mesh(room, null, MC.x, 0, MC.z), pt = cvTex(384, 256, (g, w, h) => { g.fillStyle = '#e9e3d2'; g.fillRect(0, 0, w, h); g.strokeStyle = '#2d3040'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); g.strokeStyle = '#6f7488'; g.lineWidth = 6; g.beginPath(); g.arc(192, 166, 84, PI * 1.12, PI * 1.88); g.stroke(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 36px ${FONT}`; GM.forEach((q, i) => { g.fillStyle = ['#1284a8', '#6a3fd0', '#c42585'][i]; g.fillText(q.n, [66, 192, 318][i], [98, 44, 98][i]); }); g.font = `800 24px ${FONT}`; g.fillStyle = '#5a5f70'; g.fillText('重力', 62, 222); g.fillStyle = '#c03a32'; g.fillText('别乱拧', 318, 222); });
+    const m = k.mesh(room, null, MC.x, 0, MC.z); for (let i = 0; i < 5; i++){ const b = new THREE.Mesh(new THREE.SphereGeometry(.045, 12, 8), new THREE.MeshBasicMaterial({color:'#3d4354'})); b.position.set(.1 + i * .14, .42, .51); m.add(b); MC.bulbs.push(b); } bulbs();
+    const pt = cvTex(384, 256, (g, w, h) => { g.fillStyle = '#e9e3d2'; g.fillRect(0, 0, w, h); g.strokeStyle = '#2d3040'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8); g.strokeStyle = '#6f7488'; g.lineWidth = 6; g.beginPath(); g.arc(192, 166, 84, PI * 1.12, PI * 1.88); g.stroke(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 36px ${FONT}`; GM.forEach((q, i) => { g.fillStyle = ['#1284a8', '#6a3fd0', '#c42585'][i]; g.fillText(q.n, [66, 192, 318][i], [98, 44, 98][i]); }); g.font = `800 24px ${FONT}`; g.fillStyle = '#5a5f70'; g.fillText('重力', 62, 222); g.fillStyle = '#c03a32'; g.fillText('别乱拧', 318, 222); });
     const pn = new THREE.Group(); pn.position.set(0, 1.12, .3); pn.rotation.x = -.5; m.add(pn); kit().box(1.3, .88, .08, 0, 0, -.045, '#3b3f53', {r:.03}).mesh(pn); mapMesh(new THREE.PlaneGeometry(1.2, .8), pt, pn, 0, 0, .002);
     const kb = MC.knob = new THREE.Group(); kb.position.set(0, -.12, .05); pn.add(kb); kit().cyl(.17, .19, .12, 0, 0, .02, '#23252f', {rx:PI / 2, seg:24}).box(.055, .3, .07, 0, .02, .1, '#f4f1ea', {r:.02}).box(.03, .09, .01, 0, .115, .14, '#ff5a3d', {glow:1}).mesh(kb);
     MC.ring = new THREE.Mesh(new THREE.TorusGeometry(.6, .045, 10, 48), crackMat[2]); MC.ring2 = new THREE.Mesh(new THREE.TorusGeometry(.42, .024, 8, 40), crackMat[2]); MC.ball = new THREE.Mesh(new THREE.IcosahedronGeometry(.15, 2), crackMat[2]); for (const q of [MC.ring, MC.ring2, MC.ball]){ q.position.set(0, 2.0, -.2); m.add(q); }
     /* cables running off into the sand */
     const ck = kit(); for (const [c, pts] of [['#23252f', [[-.8, .08, .2], [-1.6, .04, .9], [-2.5, .04, .4], [-3.3, .03, 1.0]]], ['#c03a32', [[.8, .08, .1], [1.3, .04, .8], [2.1, .04, .7], [3.0, .04, .3]]], ['#d8a646', [[-.5, .08, .5], [-.9, .04, 1.5], [-.3, .04, 2.2], [-.7, .03, 3.1]]]]) ck.L.push(geoTint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => V(...p))), 26, .035, 6), c)); ck.mesh(room, null, MC.x, 0, MC.z);
   }
+
+  /* ---------- Schrödinger's box: what is in it is settled the moment you open it ---------- */
+  const BXP = {x:-4.4, z:-2.4}, BX = {g:null, f:null, in:null, flaps:[], cat:null, awake:null, asleep:null, paper:[], st:'shut', t:0, w:null, last:-1, n:0, mew:3};
+  const BOX = [{n:'活的', sub:'它戴着耳机，也说是最后一把', c:'#ff9d3c', cat:1}, {n:'装死的', sub:'听见开罐头的声音就活了', c:'#a77bff', cat:2}, {n:'又活又死', sub:'说明你观察得还不够认真', c:'#4fd8ff', cat:3}, {n:'空的', sub:'纸条上写着：猫去上早八了', c:'#8fa3b5', paper:1}, {n:'Ray 的实验报告', sub:'打开之前，它既写了又没写', c:'#ffd24a', paper:2}];
+  function buildBox(){
+    kit().cyl(.62, .74, .5, 0, .25, 0, '#c39757', {seg:8}).cyl(.72, .72, .1, 0, .52, 0, '#dcb57e', {seg:8}).mesh(room, null, BXP.x, 0, BXP.z);
+    const g = BX.g = new THREE.Group(); g.position.set(BXP.x, .57, BXP.z); g.rotation.y = .3; room.add(g); const C1 = '#c08a4f', C2 = '#a87540', W = 1.0, H = .66, D = .8, k = kit();
+    k.box(W, .03, D, 0, .015, 0, C2); for (const s of [-1, 1]) k.box(W, H, .03, 0, H / 2, s * D / 2, C1).box(.03, H, D, s * W / 2, H / 2, 0, C1).box(.15, H + .004, .034, 0, H / 2, s * D / 2, '#e0c088'); k.mesh(g);
+    const lab = cvTex(256, 160, (c, w, h) => { c.fillStyle = '#c08a4f'; c.fillRect(0, 0, w, h); c.strokeStyle = '#5d3d20'; c.lineWidth = 7; c.beginPath(); c.arc(128, 86, 44, 0, 7); c.moveTo(91, 62); c.lineTo(94, 22); c.lineTo(120, 43); c.moveTo(136, 43); c.lineTo(162, 22); c.lineTo(165, 62); c.stroke(); c.font = `900 58px ${HAND}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#c03a32'; c.fillText('?', 128, 90); });
+    mapMesh(new THREE.PlaneGeometry(.72, .45), lab, g, 0, .33, D / 2 + .019);
+    for (const s of [-1, 1]){ const f = new THREE.Group(); f.position.set(0, H, s * D / 2); g.add(f); kit().box(W, .025, D / 2 - .005, 0, .012, -s * D / 4, '#cf9b61').box(.15, .028, D / 2 - .003, 0, .013, -s * D / 4, '#e0c088').mesh(f); f.userData.s = s; BX.flaps.push(f); }
+    const inn = BX.in = new THREE.Group(); g.add(inn); const cat = BX.cat = new THREE.Group(); inn.add(cat); const ck = kit(), O = '#ef9a3f', O2 = '#d27a26', WH_ = '#fff3e0';
+    ck.ball(.25, 0, .24, -.04, O, {sy:.98, sz:.95}).ball(.17, 0, .22, .09, WH_, {sz:.75}).ball(.215, 0, .56, .04, O, {ws:20, hs:14, sx:1.08, sy:.94}).ball(.085, 0, .5, .205, WH_, {sx:1.25, sy:.75, sz:.7}).ball(.022, 0, .535, .272, '#d8616a', {sy:.75});
+    for (const s of [-1, 1]){ ck.L.push(geoTint(geoAt(new THREE.ConeGeometry(.08, .16, 12), s * .135, .755, .03, 0, 0, -s * .28), O2)); ck.ball(.06, s * .15, .3, .24, WH_, {sz:1.2}); for (const y of [0, 1]) ck.box(.15, .007, .007, s * .19, .5 - y * .035, .2, '#8a5a34', {rz:s * (.12 - y * .22)}); }
+    for (const x of [-1, 0, 1]) ck.box(.028, .014, .12, x * .062, .757 - Math.abs(x) * .012, .06, O2, {rz:-x * .28}); ck.cap(.045, .035, .5, .2, .62, -.2, O2, {rx:.15, rz:-.25}).ball(.05, .325, .12, -.12, O2); ck.mesh(cat);
+    kit().tor(.245, .018, 0, .56, .02, '#23262d', {arc:PI, seg:24}).cyl(.075, .075, .05, .245, .55, .02, '#23262d', {rz:PI / 2}).cyl(.075, .075, .05, -.245, .55, .02, '#23262d', {rz:PI / 2}).tor(.045, .007, .272, .55, .02, '#55e6ff', {ry:PI / 2, glow:1}).tor(.045, .007, -.272, .55, .02, '#55e6ff', {ry:PI / 2, glow:1}).mesh(cat);
+    { const a = kit(), b = kit(); for (const s of [-1, 1]){ a.ball(.036, s * .088, .59, .222, '#1b1411', {sy:1.2, sz:.45}).ball(.011, s * .088 + .012, .605, .24, '#ffffff', {glow:1}); for (const q of [-1, 1]) b.box(.075, .016, .012, s * .088, .59, .235, '#1b1411', {rz:q * PI / 4}); } BX.awake = a.mesh(cat); BX.asleep = b.mesh(cat); }
+    const sheet = (draw) => { const t = cvTex(256, 340, draw), p = new THREE.Group(); mapMesh(new THREE.PlaneGeometry(.5, .66), t, p, 0, .42, 0, 0, {side:THREE.DoubleSide}); inn.add(p); p.visible = false; BX.paper.push(p); };
+    sheet((c, w, h) => { c.fillStyle = '#fff3a8'; c.fillRect(0, 0, w, h); c.fillStyle = '#3a2a1e'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 50px ${HAND}`; c.fillText('猫去上', 128, 96); c.fillText('早八了', 128, 164); c.strokeStyle = '#3a2a1e'; c.lineWidth = 6; for (const [x, y, r] of [[128, 266, 22], [98, 232, 9], [118, 222, 9], [140, 222, 9], [160, 232, 9]]){ c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } });
+    sheet((c, w, h) => { c.fillStyle = '#fbfbf7'; c.fillRect(0, 0, w, h); c.fillStyle = '#27407c'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 38px ${HAND}`; c.fillText('实验报告', 128, 44); c.font = `700 24px ${HAND}`; c.fillText('姓名：Ray', 128, 92); c.strokeStyle = '#c9d2da'; c.lineWidth = 3; for (let y = 126; y < 300; y += 30){ c.beginPath(); c.moveTo(24, y); c.lineTo(232, y); c.stroke(); } c.save(); c.translate(150, 232); c.rotate(-.25); c.strokeStyle = c.fillStyle = '#c03a32'; c.lineWidth = 6; c.strokeRect(-78, -30, 156, 60); c.font = `900 36px ${HAND}`; c.fillText('明天写', 0, 2); c.restore(); });
+    BX.f = flo(g, 0, .8, 0, 0, .3); inn.visible = false;
+  }
+  function openBox(){ BX.st = 'open'; BX.t = 0; BX.w = null; BX.shut = false; R.go = {x:BXP.x + 1.75, z:BXP.z + .35, h:Math.atan2(-1.75, -.35), t:0}; R.shot = 'box'; tone('sine', 150, 260, .5, .12); noise(.4, .08, 700); }
+  function settle(){   /* the first one is always the cat */
+    let i = 0; if (SV.did >> 3 & 1 || BX.n) do i = Math.floor(Math.random() * BOX.length); while (i === BX.last); BX.last = i; BX.n++; const w = BX.w = BOX[i];
+    BX.in.visible = true; BX.cat.visible = !!w.cat; BX.paper.forEach((p, k) => { p.visible = w.paper === k + 1; }); noise(.18, .25, 900); sfx.sparkle(); gx.callout(w.n, w.sub, w.c, 2800); played(3);
+    if (w.cat){ const a = w.cat === 2 ? [520, 330] : [560, 880]; tone('triangle', a[0], a[1], .16, .14, .25); tone('triangle', a[1], a[0] * .8, .3, .13, .41); }
+    for (let k = 0; k < 10; k++) spawnPart('dust', OX + BXP.x + (Math.random() - .5) * .7, 1.35 + BX.f.h, OZ + BXP.z + (Math.random() - .5) * .5, .3, {vx:(Math.random() - .5) * 2, vy:1.5 + Math.random() * 2, vz:(Math.random() - .5) * 2, g:4, life:.7, op:.8, color:w.c});
+  }
+  function boxTick(dt){
+    BX.t += dt; const T = R.t, op = BX.st === 'open', t = BX.t, near = Math.hypot(nw.x - OX - BXP.x, nw.z - OZ - BXP.z);
+    if (op && !BX.w && t > .75) settle(); if (op && t > 4.6 && !BX.shut){ BX.shut = true; if (R.shot === 'box') R.shot = null; } if (op && t > 5.6){ BX.st = 'shut'; BX.t = 0; BX.w = null; BX.in.visible = false; noise(.1, .16, 420); }
+    /* shut: it shivers now and then, as if something was still making up its mind */
+    BX.mew -= dt; if (BX.mew < 0) BX.mew = 3.5 + Math.random() * 3; const sh = op ? t < .75 ? .045 : 0 : BX.mew < .5 ? .028 : 0; if (!op && BX.mew < .5 && !BX.rat && near < 6){ BX.rat = true; noise(.25, .035, 600); } else if (BX.mew > .5) BX.rat = false;
+    if (sh){ BX.g.rotation.z += S(T * 46) * sh; BX.g.position.x += S(T * 53) * sh * .3; }
+    const o = op && t > .7 && !BX.shut ? 1 : 0; for (const f of BX.flaps) f.rotation.x += (f.userData.s * o * (f.userData.s > 0 ? 3.75 : 2.15) - f.rotation.x) * (1 - Math.exp(-dt * (o ? 13 : 7)));
+    if (!BX.w) return; const w = BX.w, u = smooth((t - .75) / .45) * (BX.shut ? 1 - smooth((t - 4.6) / .5) : 1); BX.in.position.y = -.12 + u * (w.paper ? .62 : .56); BX.in.scale.setScalar(.6 + .4 * u);
+    if (w.paper) BX.in.rotation.set(S(T * 1.6) * .06, S(T * 1.1) * .16 - .3, 0);
+    else { const dead = w.cat === 2 || w.cat === 3 && S(T * (REDUCED ? 3 : 15)) > 0; BX.asleep.visible = dead; BX.awake.visible = !dead; BX.in.rotation.set(0, dead ? 0 : S(T * 1.9) * .22 - .3, 0); BX.cat.rotation.set(dead ? -.25 : 0, 0, dead ? 1.4 : S(T * 3.4) * .05); BX.cat.position.set(dead ? .4 : 0, dead ? .12 : Math.abs(S(T * 3.4)) * .02, 0); }
+  }
+
+  /* ---------- the range: cardboard food pops up behind the counter, the game's own water gun does the rest ---------- */
+  const RGP = {x:-4.2, z:1.4}, RG = {on:false, t:0, T:20, n:0, next:0, back:0, lit:0, keep:null, spots:[], pal:null, best:false}, SPOTS = [[-9.0, -.6, 0], [-9.0, 1.4, 1], [-9.0, 3.4, 2], [-7.1, .4, 1], [-7.1, 2.4, 0]];
+  function buildRange(){
+    const k = kit(); k.box(.62, .1, 5.0, -5.1, .92, 1.4, '#c99a66', {r:.03}); for (const z of [-.85, .65, 2.15, 3.65]) k.box(.46, .88, .16, -5.1, .44, z, '#8d6a45'); for (let i = 0; i < 3; i++) k.box(.05, .2, 4.8, -4.88, .2 + i * .27, 1.4, i % 2 ? '#b98450' : '#a8743f');
+    k.box(.42, .26, .3, -5.1, 1.1, 3.5, '#4f8fc4', {r:.03}).cyl(.09, .09, .3, -5.12, 1.12, -.7, '#4f8fc4').cyl(.03, .05, .08, -5.12, 1.31, -.7, '#ff7a2f');
+    for (let r = 0; r < 2; r++) for (let i = 0; i < 4 - r; i++) k.cap(.17, .17, .42, -5.75 - (i + r * .5) * .62, .17 + r * .29, -1.05, ['#b59a6a', '#a98d5e', '#bfa678'][(i + r) % 3], {rz:PI / 2}); for (const [x, z] of SPOTS) k.box(.34, .03, 1.2, x, .015, z, '#6b4a28', {r:.01}); k.mesh(room);
+    const face = (q, x) => { for (const s of [-1, 1]) q.ball(.06, x, 1.4, s * .17, '#1f1a16', {sx:.4}); q.tor(.13, .02, x, 1.3, 0, '#1f1a16', {ry:PI / 2, arc:PI, rx:PI}); };
+    for (const [x, z, kind] of SPOTS){ const g = new THREE.Group(); g.position.set(x, 0, z); room.add(g); const q = kit(); q.box(.07, .95, .12, 0, .47, 0, '#8d6a45');
+      if (kind === 2) q.box(.07, 1.0, .84, 0, 1.38, 0, '#e4574a', {r:.02}).box(.08, .2, .86, .002, 1.62, 0, '#fff6e2').box(.08, .07, .96, 0, 1.88, 0, '#fff6e2'); else { q.cyl(.52, .52, .07, 0, 1.4, 0, kind ? '#ffd23a' : '#fff3dd', {rz:PI / 2, seg:30}); if (kind) q.box(.08, .13, .34, .012, 1.24, 0, '#ff8a3d', {r:.03}); else for (const a of [-.5, 0, .5]) q.box(.08, .2, .02, .004, 1.74, a * .3, '#dccbb0', {rx:a}); }
+      if (kind !== 1) face(q, .045); else for (const s of [-1, 1]) q.ball(.06, .045, 1.44, s * .19, '#1f1a16', {sx:.4}); q.L.push(geoTint(geoAt(new THREE.CylinderGeometry(.55, .55, .09, 28, 1, false, 0, PI), .004, kind === 2 ? 1.84 : 1.52, 0, 0, 0, PI / 2), '#5f7a45')); const food = q.mesh(g); RG.spots.push({g, food, x, z, up:0, want:0, life:0, pal:false, spin:0, rest:0}); }
+    /* the friendly: do not shoot the one with the headphones */
+    { const q = kit(), rr = mkRng(3); q.box(.07, .95, .12, 0, .47, 0, '#8d6a45').box(.07, .42, .74, 0, .98, 0, TEE, {r:.03}).cyl(.4, .4, .07, 0, 1.44, 0, SKIN, {rz:PI / 2, seg:28}); for (let i = 0; i < 17; i++){ const a = (i / 16 - .5) * 3.5; q.cyl(.12, .12, .1, -.002 + (i % 2) * .012, 1.5 + C(a) * .39, S(a) * .43, HAIRC[(rr() * 4) | 0], {rz:PI / 2, seg:12}); } face(q, .04); for (const s of [-1, 1]) q.box(.12, .24, .13, .01, 1.42, s * .45, '#23262d', {r:.03}).box(.02, .13, .05, .075, 1.42, s * .45, '#55e6ff', {glow:1}); RG.pal = q.mesh(RG.spots[0].g); RG.pal.visible = false; }
+    rangeIdle();
+  }
+  const rangeIdle = () => { RG.spots.forEach((s, i) => { s.want = i < 3 ? 1 : 0; s.life = 1e9; s.rest = 0; if (s.pal) unpal(s); }); }, unpal = s => { s.pal = false; s.food.visible = true; RG.pal.visible = false; };
+  const PAL = ['诶，打我干嘛！友军！', '你瞄哪呢，那是我！'], SC = [['就这？你还是回去拆泡面吧。', '枪法跟我队友一模一样。'], ['还行，比我队友强。', '可以，下把你来补位。'], ['我靠，这枪法。来，陪我打最后一把。', '你开了吧？……再来最后一把。']];
+  const gunEl = document.createElement('div'); gunEl.id = 'rayGun'; gunEl.className = 'panel'; gunEl.hidden = true; gunEl.innerHTML = '<b class="t">20</b><span></span><small></small>'; document.body.append(gunEl);
+  function gunShow(){ const a = gunEl.children, t = String(clamp(Math.ceil(RG.T + 1 - RG.t), 0, RG.T)), n = `打中 ${RG.n} 个`; if (RG.sT !== t) a[0].textContent = RG.sT = t; if (RG.sN !== n) a[1].textContent = RG.sN = n; }
+  function rangeStart(){
+    Object.assign(RG, {on:true, t:0, n:0, next:0, sT:'', sN:'', keep:{y:camYaw, d:camDist, p:camPitch}}); for (const s of RG.spots){ s.want = 0; s.life = 0; } WG.drawn = true; R.shot = 'range'; nw.h = -PI / 2; RG.told = WG.told; WG.told = true;
+    gunEl.children[2].textContent = TOUCH ? '左边转方向，点「开枪」' : '鼠标瞄准，点左键或按 E 开枪'; gunEl.hidden = false; gunShow(); gx.callout('打靶', '20 秒，别打戴耳机的友军', '#7cc7ff', 1600); tone('square', 520, 520, .12, .08); tone('square', 780, 780, .2, .08, .5);
+  }
+  function rangeStop(){ if (!RG.on) return; RG.on = false; WG.told = RG.told; if (R.shot === 'range') R.shot = null; gunEl.hidden = true; RG.back = .9; wgHolster(); rangeIdle(); }
+  function rangeEnd(){
+    const n = RG.n, rec = n > SV.best; rangeStop(); if (rec){ SV.best = n; save(); } gx.callout(`打中 ${n} 个`, rec ? '新纪录' : `最好成绩 ${SV.best} 个`, '#ffd24a', 2400); tone('triangle', 660, 660, .14, .12); tone('triangle', 880, 880, .3, .12, .14); played(4);
+    R.late = {t:.7, fn:() => speak(pick(SC[n < 8 ? 0 : n < 18 ? 1 : 2]))};
+  }
+  function rangeHit(s){
+    s.want = 0; s.spin = 1; splashAt(OX + s.x + .2, 1.2, OZ + s.z); if (!RG.on){ s.life = 0; s.rest = 2.2; tone('triangle', 620, 620, .1, .1); return; }
+    if (s.pal){ RG.n = Math.max(0, RG.n - 1); tone('sawtooth', 200, 120, .3, .1); speak(pick(PAL), 2.2); } else { RG.n++; const f = 620 * Math.pow(1.03, Math.min(18, RG.n)); tone('triangle', f, f, .09, .13); tone('triangle', f * 1.5, f * 1.5, .16, .1, .07); } gunShow();
+  }
+  function rangeTick(dt){
+    if (RG.on){ RG.t += dt; WG.drawn = true; WG.drawnT = 3; WG.ammo = WG.max; gunShow(); const t = RG.t - 1, up = RG.spots.filter(s => s.want);
+      if (t > RG.T){ rangeEnd(); return; }
+      if (t > 0 && (RG.next -= dt) <= 0 && up.length < (t < 7 ? 2 : 3)){ RG.next = t < 7 ? .55 : .35; const free = RG.spots.filter(s => !s.want && s.up < .05 && s !== RG.lastS), s = pick(free.length ? free : RG.spots.filter(q => !q.want && q.up < .05)); if (s){ RG.lastS = s; if (s.pal) unpal(s); if (t > 3 && !RG.spots.some(q => q.pal) && Math.random() < .24){ s.pal = true; s.food.visible = false; s.g.add(RG.pal); RG.pal.visible = true; } s.want = 1; s.life = (2.7 - 1.2 * t / RG.T) * (TOUCH ? 1.3 : 1); spawnPart('dust', OX + s.x + .2, .2, OZ + s.z, .8, {vy:.7, life:.6, op:.5, color:'#e9dcc3'}); noise(.06, .07, 500); } } }
+    for (const s of RG.spots){ if (s.want && RG.on && (s.life -= dt) <= 0) s.want = 0; if (!RG.on && s.rest > 0 && (s.rest -= dt) <= 0) s.want = 1; s.up += (s.want - s.up) * (1 - Math.exp(-dt * (s.want ? 13 : 9))); if (s.up < .02 && !s.want){ s.up = 0; if (s.pal) unpal(s); } s.spin = s.want ? Math.max(0, s.spin - dt * 4) : s.spin; s.g.position.y = (s.up - 1) * 2.4; s.g.visible = s.up > .01; s.g.rotation.y = s.spin * (1 - s.up) * 9 + S(R.t * 2 + s.z) * .05; }
+    /* the camera turns to the targets for the round, then back */
+    const q = RG.keep; if (!q) return; const e = 1 - Math.exp(-dt * 6);
+    if (RG.on && RG.t < 1.2){ camYaw += turn(PI / 2 - camYaw) * e; camDist += ((innerWidth < innerHeight ? 11 : 8.5) - camDist) * e; camPitch += (.36 - camPitch) * e; } else if (RG.back > 0){ RG.back -= dt; camYaw += turn(q.y - camYaw) * e; camDist += (q.d - camDist) * e; camPitch += (q.p - camPitch) * e; if (RG.back <= 0) RG.keep = null; }
+  }
+  if (typeof wgAddTarget === 'function'){
+    wgAddTarget(() => !R.in || CS.on || END.on || !(RG.on || (WG.told || WG.drawn) && !R.shot && nw.x - OX < -1.4 && nw.z - OZ > -1.2) ? null : RG.spots.filter(s => s.want && s.up > .55).map(s => ({x:OX + s.x, z:OZ + s.z, r:.5, hit:() => rangeHit(s)})));
+    wgAddBlock((x, z) => R.in && (Math.abs(x - OX) > W2 || Math.abs(z - OZ) > D2));
+  }
+
+  /* ---------- the ending: he turns round, says his line, throws you a box ---------- */
+  const END = {on:false, t:0, w:0, step:0}, GF = {g:null, t:0, x:2.75, z:.45}, CS = {on:false, t:0, x:0, won:false, last:-1, tw:0};
+  function buildGift(){
+    const g = GF.g = new THREE.Group(); room.add(g); g.visible = false; const k = kit(); k.box(.86, .62, .7, 0, .31, 0, '#3b4254', {r:.05}).box(.9, .16, .74, 0, .62, 0, '#4d566d', {r:.05}).box(.14, .72, .76, 0, .36, 0, '#ffb13d', {r:.02}).box(.9, .035, .76, 0, .52, 0, '#55e6ff', {glow:1});
+    for (const s of [-1, 1]) k.tor(.11, .035, s * .11, .77, 0, '#ffb13d', {rx:.3, ry:s * .5}); k.mesh(g); const t = cvTex(192, 96, (c, w, h) => { c.fillStyle = '#f3e6cb'; c.fillRect(0, 0, w, h); c.font = `800 62px ${HAND}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#2f3a4a'; c.fillText('Ray', w / 2, h / 2 + 3); }); const m = mapMesh(new THREE.PlaneGeometry(.4, .2), t, g, 0, .28, .386); m.rotation.z = -.08; g.rotation.y = .25;
+  }
+  function endTick(dt){
+    if (!END.on){ const idle = RAY.st === 'play' && !say.on && !ND.on && !RG.on && !R.go && !R.shot && !R.late && BX.st === 'shut' && !CS.on && nw.state !== 'fly' && nw.state !== 'flop'; END.w = SV.did === 31 && !SV.gift && idle ? END.w + dt : 0; if (END.w < .9) return;
+      Object.assign(END, {on:true, t:0, w:0, step:0}); R.go = {x:1.7, z:-.7, h:Math.atan2(RAYAT.x - 1.7, RAYAT.z + .7), t:0}; R.shot = 'point'; RAY.st = 'point'; RAY.t = 0; speak(RAYD, 3.4); return; }
+    END.t += dt; if (!END.step && END.t > 3.0){ END.step = 1; SV.gift = 1; save(); GF.t = 0; GF.g.visible = true; R.shot = 'gift'; tone('sine', 300, 620, .3, .1); } else if (END.step && END.t > 5.6){ END.on = false; if (R.shot === 'gift') R.shot = null; }
+  }
+  function giftTick(dt){
+    if (!GF.g.visible) return; const t0 = GF.t; GF.t += dt; const u = clamp(GF.t / .85, 0, 1), fl = R.grav === 2 ? .9 : 0; GF.y = (GF.y || 0) + (fl - (GF.y || 0)) * (1 - Math.exp(-dt * 2));
+    GF.g.position.set(4.3 + (GF.x - 4.3) * u, (1 - u) * 1.8 + S(u * PI) * 1.7 + GF.y + (u < 1 ? 0 : Math.abs(S(GF.t * 9)) * .3 * Math.exp(-(GF.t - .85) * 4) + S(R.t * 1.3) * .04 * GF.y), -2.2 + (GF.z + 2.2) * u); GF.g.rotation.set((1 - u) * 5, .25, 0); GF.g.scale.setScalar(u < 1 ? .6 + .4 * u : 1 + Math.max(0, S(R.t * 4)) * .025);
+    if (t0 < .85 && GF.t >= .85){ noise(.2, .3, 380); tone('sine', 130, 55, .2, .25); camShake = Math.max(camShake, .15); for (let i = 0; i < 6; i++) spawnPart('dust', OX + GF.x + (Math.random() - .5), .15, OZ + GF.z + (Math.random() - .5), .8, {vy:.7, life:.7, op:.5, color:'#e9dcc3'}); }
+  }
+  /* opening it: a strip of junk rolls past and always stops on the same thing */
+  const JUNK = [['🧦', '只剩一只的袜子', '#8fa3b5'], ['🥡', '上周的外卖', '#8fa3b5'], ['🖱️', '双击失灵的鼠标', '#4b8fe0'], ['📄', '没写的实验报告', '#4b8fe0'], ['🍜', '泡面调料包', '#8fa3b5'], ['🔋', '没电的充电宝', '#a77bff'], ['🥤', '半瓶没气的可乐', '#ff5fc4']], WIN_AT = 24;
+  const HAIR_SVG = '<svg viewBox="0 0 48 40" aria-hidden="true"><path fill="#e3b48d" d="M14 20h20v8a10 10 0 0 1-20 0z"/><g fill="#2c201a"><circle cx="12" cy="20" r="7"/><circle cx="36" cy="20" r="7"/><circle cx="14" cy="12" r="7"/><circle cx="34" cy="12" r="7"/><circle cx="24" cy="9" r="8"/><circle cx="19" cy="16" r="5"/><circle cx="29" cy="16" r="5"/><circle cx="24" cy="17" r="4.4"/></g><g fill="none" stroke="#6b5140" stroke-width="1.5" stroke-linecap="round"><path d="M10 12a3 3 0 1 1 3 3M21 7a3 3 0 1 1 3 3M32 11a3 3 0 1 1 3 3M9 21a2.5 2.5 0 1 1 3 2M34 21a2.5 2.5 0 1 1 3 2"/></g></svg>';
+  const caseEl = document.createElement('div'); caseEl.id = 'rayCase'; caseEl.hidden = true; caseEl.setAttribute('role', 'dialog'); caseEl.setAttribute('aria-label', 'Ray 的箱子');
+  caseEl.innerHTML = '<div class="panel"><h2>Ray 的箱子</h2><div class="win"><div class="strip"></div><i></i></div><div class="got"><b></b><span></span></div><div class="row"><button type="button" class="btn" data-k="keep">先收着</button><button type="button" class="btn buy" data-k="wear">戴上</button></div></div>'; document.body.append(caseEl);
+  const strip = caseEl.querySelector('.strip'), winEl = caseEl.querySelector('.win'), gotEl = caseEl.querySelector('.got');
+  function caseOpen(){
+    SV.gift = 2; save(); if (WD.byId[CURLS]){ wardSave.own.add(CURLS); wardWrite(); }   /* yours from here on, even if the page closes while it rolls */
+    let h = '', j = -1; for (let i = 0; i < WIN_AT + 4; i++){ if (i === WIN_AT){ h += `<div class="it top" style="--c:#ffb13d"><em>${HAIR_SVG}</em><span>Ray 同款卷毛</span></div>`; continue; } j = (j + 1 + Math.floor(Math.random() * (JUNK.length - 1))) % JUNK.length; const q = JUNK[j]; h += `<div class="it" style="--c:${q[2]}"><em>${q[0]}</em><span>${q[1]}</span></div>`; }
+    strip.innerHTML = h; gotEl.children[0].textContent = 'Ray 同款卷毛'; gotEl.children[1].textContent = '蓬松、遮光、熬夜不塌，Ray 亲手扔过来的'; Object.assign(CS, {on:true, t:0, won:false, last:-1, len:REDUCED ? 1.2 : 5.2, off:(Math.random() - .5) * .5}); caseEl.classList.remove('won'); caseEl.hidden = false; caseTick(0); noise(.25, .2, 600);
+  }
+  function caseTick(dt){
+    if (!CS.on || CS.won) return; CS.t += dt; const w = strip.firstChild.getBoundingClientRect().width || 110, u = clamp(CS.t / CS.len, 0, 1), e = 1 - Math.pow(1 - u, 3.4), pos = (WIN_AT + .5 + CS.off) * w * e + w * 1.5 * (1 - e); strip.style.transform = `translateX(${(winEl.clientWidth / 2 - pos).toFixed(1)}px)`;
+    const i = Math.floor(pos / w); if (i !== CS.last){ CS.last = i; tone('square', 1100, 900, .025, .05); }
+    if (u >= 1){ CS.won = true; caseEl.classList.add('won'); sfx.sparkle(); for (let n = 0; n < 4; n++) tone('triangle', [523, 659, 784, 1047][n], [523, 659, 784, 1047][n], .3, .13, n * .09); const b = caseEl.querySelector('[data-k=wear]'); if (!TOUCH) b.focus({preventScroll:true}); }
+  }
+  const medal = () => { if (typeof achAdd !== 'function' || prog.ach.lastgame) return; achAdd([LAST]); unlock('lastgame'); };
+  function caseClose(wear){
+    if (!CS.on) return; CS.on = false; caseEl.hidden = true; GF.g.visible = false; medal(); if (document.activeElement && caseEl.contains(document.activeElement)) document.activeElement.blur();
+    if (wear == null) return; if (!wear){ toast('收进衣橱了', '衣橱 · 头饰 · Ray 同款卷毛', 2400); return; }
+    if (WD.byId[CURLS]){ wardSave.look.head = CURLS; wardWrite(); nwDress(NW, wardSave.look); }
+    nw.h = .35; nw.state = 'idle'; const x = nw.x - OX, z = nw.z - OZ; SHOT.hair.p = [x + 1.35, 2.75, z + 3.7]; SHOT.hair.t = [x, 2.0, z]; R.shot = 'hair'; sfx.sparkle(); R.late = {t:3.6, fn:() => { if (R.shot === 'hair') R.shot = null; }};
+  }
+  caseEl.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b && CS.won) caseClose(b.dataset.k === 'wear'); });
+  window.addEventListener('keydown', e => { if (!CS.on || gx.paused || e.code === 'Tab') return; e.preventDefault(); e.stopImmediatePropagation(); if (!CS.won || e.repeat) return; if (e.code === 'Escape') caseClose(false); else if (e.code === 'KeyF' || e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') caseClose(!(document.activeElement && document.activeElement.dataset.k === 'keep')); }, true);
 
   /* ---------- things that can float: home place, how high they hover now and with the gravity off ---------- */
   const FLO = [];
@@ -269,7 +421,7 @@
       if (f.h > to + .06){ f.v -= (moon ? 3.2 : 15) * dt; f.h += f.v * dt; if (f.h <= to){ f.h = to; if (f.v < -2.5 && !f.rest){ if (R.thud <= 0){ R.thud = .07; noise(.16, Math.min(.2, -f.v * .022), 420); } dustAt(f); } f.v = f.v < -2 && !moon ? -f.v * .24 : 0; } }
       else { f.v = f.v > .2 ? f.v - 15 * dt : 0; if (f.v > 0) f.h += f.v * dt; else f.h += (to - f.h) * (1 - Math.exp(-dt / .3)); } }
     /* small things slide out of 奶娃's way and creep back once he has passed */
-    if (f.light){ const x = f.x + OX - nw.x, z = f.z + OZ - nw.z, d = Math.hypot(x, z) || .01, q = nw.y < f.h + .9 && nw.y + 2.2 > f.h ? Math.max(0, 1.15 - d) : 0, e = 1 - Math.exp(-dt * (q ? 14 : 1.6)); f.px += (clamp(f.x + x / d * q, -9.3, 9.3) - f.x - f.px) * e; f.pz += (clamp(f.z + z / d * q, -5.4, 5.4) - f.z - f.pz) * e; }
+    if (f.light){ const x = f.x + OX - nw.x || .01, z = f.z + OZ - nw.z, d = Math.hypot(x, z), q = nw.y < f.h + .9 && nw.y + 2.2 > f.h ? Math.max(0, 1.15 - d) : 0, e = 1 - Math.exp(-dt * (q ? 14 : 1.6)); f.px += (clamp(f.x + x / d * q, -9.3, 9.3) - f.x - f.px) * e; f.pz += (clamp(f.z + z / d * q, -5.4, 5.4) - f.z - f.pz) * e; }
     const k = f.k, a = R.t * f.sp * .8 + f.ph; f.g.position.set(f.x + f.px + (f.dx + S(a * .7) * .12) * k, f.y + f.h, f.z + f.pz + (f.dz + C(a * .6) * .12) * k); f.g.rotation.set(f.rx + S(a) * f.tilt * k, f.ry + S(a * .5 + 1) * f.tilt * 1.4 * k, f.rz + C(a * .9) * f.tilt * k + (f.rest ? S(a * .8) * .035 : 0));
   }
   const dustAt = f => { if (f.hi > .4) for (let i = 0; i < 2; i++) spawnPart('dust', OX + f.x + (Math.random() - .5), .2, OZ + f.z + (Math.random() - .5), .7, {vy:.8, life:.7, op:.45, color:'#e9dcc3'}); };
@@ -342,24 +494,22 @@
     /* ---- the desert side ---- */
     const ct = crateTex(), cm = rm({map:ct, roughness:.8}); const crate = (s, x, y, z, ry, hi, dx, dz) => { const m = new THREE.Mesh(geoTint(new THREE.BoxGeometry(s, s, s), '#ffffff'), cm); m.position.y = s / 2; m.castShadow = m.receiveShadow = true; const g = new THREE.Group(); g.add(m); g.position.set(x, y, z); g.rotation.y = ry; room.add(g); return flo(g, 0, hi, dx, dz, .22); };
     crate(1.7, -8.75, 0, -4.7, .06, .9, .3, .35); crate(1.35, -8.8, 1.7, -4.75, -.2, 1.5, .5, .6); crate(1.25, -7.2, 0, -5.0, .22, 2.0, .4, .6); crate(1.5, -8.85, 0, -2.75, -.08, 1.5, .5, .1); crate(1.0, -3.55, 0, -5.1, .3, 1.3, 0, .5);
-    { const k = kit(); for (let r = 0; r < 3; r++) for (let i = 0; i < 4 - r; i++) k.cap(.2, .2, .55, -.1 + (i + r * .5) * .74 - 1.0, .2 + r * .33, .1, ['#b59a6a', '#a98d5e', '#bfa678'][(i + r) % 3], {rz:PI / 2, sx:.9}); k.mesh(room, null, -6.6, 0, 4.9); }   /* sandbags */
-    /* kept for later: the box on its stand, three cardboard targets. Nothing to press yet */
-    { const k = kit(); k.cyl(.62, .74, .5, 0, .25, 0, '#c39757', {seg:8}).cyl(.72, .72, .1, 0, .52, 0, '#dcb57e', {seg:8}); k.mesh(room, null, -4.5, 0, 1.3); const b = kit(); b.box(.95, .7, .75, 0, .35, 0, '#c08a4f', {r:.02}); for (const s of [-1, 1]) b.box(.95, .025, .4, 0, .72, s * .32, '#cf9b61', {rx:s * .22}); b.box(.14, .705, .755, 0, .352, 0, '#e0c088'); const g = b.mesh(room, null, -4.5, .57, 1.3); g.rotation.y = .35; flo(g, 0, .8, 0, 0, .4); }
-    [[-.4, '#fff3dd', 0], [1.5, '#ffd23a', 1], [3.4, '#e4574a', 2]].forEach(([z, c, i]) => { const k = kit(); k.box(.06, .9, .1, 0, .45, 0, '#8d6a45').box(.5, .06, .5, 0, .03, 0, '#7c4f26'); if (i === 2) k.box(.06, .95, .8, .05, 1.35, 0, c, {r:.02}).box(.07, .2, .81, .055, 1.4, 0, '#fff6e2'); else k.cyl(.5, .5, .06, .05, 1.36, 0, c, {rz:PI / 2, seg:28}); k.cyl(.52, .52, .05, .06, i === 2 ? 1.72 : 1.62, 0, '#5f7a45', {rz:PI / 2, seg:28}); for (const s of [-1, 1]) k.ball(.055, .1, 1.36, s * .16, '#1f1a16', {sx:.4}); k.tor(.13, .018, .1, 1.26, 0, '#1f1a16', {ry:PI / 2, arc:PI, rx:PI}); k.mesh(room, null, -9.1, 0, z); });
+    { const k = kit(); for (let r = 0; r < 3; r++) for (let i = 0; i < 4 - r; i++) k.cap(.2, .2, .55, -.1 + (i + r * .5) * .74 - 1.0, .2 + r * .33, .35, ['#b59a6a', '#a98d5e', '#bfa678'][(i + r) % 3], {rz:PI / 2, sx:.9}); k.mesh(room, null, -6.6, 0, 4.9); }   /* sandbags */
+    buildBox(); buildRange(); buildGift();
     /* stars and floating dust round the room, so the dark outside is not just black */
     { const rr = mkRng(4), a = []; for (let i = 0; i < 420; i++){ const th = rr() * 6.28, y = -.75 + rr() * 1.3, q = Math.sqrt(Math.max(.1, 1 - y * y)); a.push(C(th) * q * 95, y * 95, S(th) * q * 95); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({color:'#b9b4ff', size:2.1, sizeAttenuation:false, transparent:true, opacity:.75, fog:false})); p.frustumCulled = false; room.add(p); }
     /* solid things (off while you are outside); you stop a good arm's length away, as in the bought houses */
     const col = (x, z, hx, hz) => { const c = addBox(OX + x, OZ + z, hx, hz, 0); c.dead = true; cols.push(c); };
     col(0, -D2 - .1, W2, .3); col(0, D2 + .1, W2, .3); col(-W2 - .1, 0, .3, D2); col(W2 + .1, 0, .3, D2);
-    col(5.05, -3.75, 1.55, 1.95); col(8.8, -3.75, .75, 1.75); col(9.5, .15, .35, .75); col(MC.x, MC.z - .2, .55, .45); col(-8.6, -4.0, 1.1, 1.6); col(-3.55, -5.3, .2, .3); col(-4.5, 1.3, .3, .3); col(-9.4, 1.5, .25, 2.2); col(-6.6, 5.2, 1.0, .2);
+    col(5.05, -3.75, 1.55, 1.95); col(8.8, -3.75, .75, 1.75); col(9.5, .15, .35, .75); col(MC.x, MC.z - .2, .55, .45); col(-8.6, -4.0, 1.1, 1.6); col(-3.55, -5.3, .2, .3); col(BXP.x, BXP.z, .25, .25); col(-7.5, 2.35, 2.45, 3.6);   /* the last one: everything behind the counter of the range */
     exitLbl = addLabel('出门', OX + W2 - 1, 3.5, OZ + 3.4, true); exitLbl.dead = true;
   }
-  const lampMat = new THREE.MeshBasicMaterial({vertexColors:true});
+  const _lr = new THREE.Color(), lampMat = new THREE.MeshBasicMaterial({vertexColors:true});
   /* lights that move or flicker */
   function lights(dt){
     const f = .86 + .1 * S(R.t * 11) * S(R.t * 7.3) + (game.dead > 0 ? -.2 : 0), up = FLO[0] ? FLO[0].h : 0; seamCol.lerp(seamTo, 1 - Math.exp(-dt * 3)); const hex = seamCol, pul = .9 + .14 * S(R.t * 1.9);
     lamp(0, 6.42, 1.95 + up, -4.9, 6.6, '#ffab55', .72); lamp(1, 4.75, 1.75 + up, -2.75, 2.9, game.dead > 0 ? '#ff8a8a' : '#8fc4ff', .5 * f); LP[2].set(OX + MC.x, 2.1, OZ + MC.z + .5, 7.2); LC[2].set(hex.r, hex.g, hex.b).multiplyScalar(.55 * pul);
-    lamp(3, -8.0, 3.6, 4.4, 10, '#7a52ff', .5); lamp(4, 7.6, 4.6, 2.2, 9, '#ffcf96', .2); lamp(5, -5.75, 2.1, -4.3, 7.5, '#ffb45a', .5);
+    { const k = RG.lit += ((R.shot === 'range' ? 1 : 0) - RG.lit) * (1 - Math.exp(-dt * 4)); lamp(3, -8.0 + 1.6 * k, 3.6 - .8 * k, 4.4 - 3 * k, 10 - 3 * k, _lr.set('#7a52ff').lerp(_lc.set('#ffe2b0'), k), .5 + .25 * k); } lamp(4, 7.6, 4.6, 2.2, 9, '#ffcf96', .2); lamp(5, -5.75, 2.1, -4.3, 7.5, '#ffb45a', R.shot === 'box' ? .5 - .3 * R.shotK : .5);
     crackMat[0].color.copy(hex).multiplyScalar(pul); crackMat[1].color.copy(hex).multiplyScalar(.75 * pul); crackMat[2].color.copy(hex).lerp(_lc.set('#ffffff'), .25);
     MC.ring.rotation.set(R.t * .7, R.t * .9, 0); MC.ring2.rotation.set(-R.t * 1.3, 0, R.t * .8); MC.ball.scale.setScalar(1 + .12 * S(R.t * 4));
   }
@@ -382,13 +532,13 @@
   function enter(){
     if (R.in) return; if (!built) build(); if (mode !== 'naiwa') setMode('naiwa'); if (driving) leaveCar();
     R.in = true; R.visits++; R.keep = {dist:camDist, pitch:camPitch}; window.XINDOOR = 'ray'; window.XINDOOR_AT = doorAt; window.XINDOOR_PITCH = .3; setGrav(0, true); winG.visible = false;
-    room.visible = true; for (const c of cols) c.dead = false; exitLbl.dead = false; sky(true); R.near = null; R.shot = null; R.shotK = 0; R.go = null; RAY.st = 'play'; ndReset();
+    room.visible = true; for (const c of cols) c.dead = false; exitLbl.dead = false; sky(true); R.near = null; R.shot = null; R.shotK = 0; R.go = null; RAY.st = 'play'; ndReset(); BX.st = 'shut'; BX.w = null; BX.in.visible = false; rangeIdle(); for (const s of RG.spots){ s.up = s.want; s.spin = 0; } GF.g.visible = SV.gift === 1; GF.t = 9; GF.y = 0; END.on = false; END.w = 0; if (SV.gift === 2) medal();
     Object.assign(nw, {x:OX + SPAWN.x, z:OZ + SPAWN.z, y:0, h:-PI / 2 - .3, air:false, state:'idle', vx:0, vy:0, vz:0, spd:0}); camYaw = .16; camDist = innerWidth < innerHeight ? 15 : 12; camPitch = .56;
     for (const f of FLO){ f.h = f.rest; f.v = f.k = f.px = f.pz = 0; } lights(9); document.body.classList.add('ray-in');
   }
   function leave(quiet){
-    if (!R.in) return; stopHold(true); setGrav(0, true); R.in = false; R.go = R.late = null; R.shot = null; R.shotK = 0; say.on = false; if (say.L) say.L.dead = true; soup.hidden = true;
-    room.visible = false; for (const c of cols) c.dead = true; exitLbl.dead = true; window.XINDOOR = null; window.XINDOOR_AT = null; window.XINDOOR_PITCH = null; sky(false); document.body.classList.remove('ray-in');
+    if (!R.in) return; stopHold(true); rangeStop(); RG.keep = null; RG.back = 0; caseClose(); END.on = false; setGrav(0, true); R.in = false; R.go = R.late = null; R.shot = null; R.shotK = 0; say.on = false; if (say.L) say.L.dead = true; soup.hidden = true;
+    room.visible = false; for (const c of cols) c.dead = true; exitLbl.dead = true; window.XINDOOR = null; window.XINDOOR_AT = null; window.XINDOOR_PITCH = null; sky(false); document.body.classList.remove('ray-in', 'ray-busy');
     if (R.keep){ camDist = R.keep.dist; camPitch = R.keep.pitch; } if (camera.fov !== 60 && mode === 'naiwa'){ camera.fov = 60; camera.updateProjectionMatrix(); }
     Object.assign(nw, {x:doorAt.x, z:doorAt.z, h:doorAt.h, air:false, state:'idle', vx:0, vy:0, vz:0, spd:0}); nw.y = groundAt(nw.x, nw.z); camYaw = doorAt.h + .35; setF(''); if (!quiet){ doorSound(); fadeIn(); }
   }
@@ -401,14 +551,14 @@
 
   /* ---------- gravity ---------- */
   function setGrav(m, quiet){
-    R.grav = m; seamTo.set(GM[m].c); if (!ND.on) R.shot = null; if (quiet){ seamCol.copy(seamTo); if (MC.knob) MC.knob.rotation.z = GM[m].a; R.fvx = R.fvz = 0; return; }
+    R.grav = m; seamTo.set(GM[m].c); if (!ND.on) R.shot = null; if (!quiet) played(2); if (quiet){ seamCol.copy(seamTo); if (MC.knob) MC.knob.rotation.z = GM[m].a; R.fvx = R.fvz = 0; return; }
     tone('square', 320, 180, .05, .07); tone('sawtooth', [90, 220, 330][m], [220, 420, 900][m], .5, .05, .05); if (m === 2) noise(.7, .08, 1400, 'highpass');
     gx.callout(m === 2 ? '重力：关' : m ? '重力：月球' : '重力：地球', GM[m].sub, GM[m].c); if (m === 2) nw.air = true; camShake = Math.max(camShake, .12);
   }
   /* 奶娃's feet: the game's own walking, with the pull changed around it */
   { const base = updateFoot; updateFoot = function(dt){
       if (!R.in || driving) return base(dt);
-      const g = groundAt(nw.x, nw.z), lock = ND.on || R.go || (RAY.st === 'talk' || RAY.st === 'point') && RAY.t < .45;
+      const g = groundAt(nw.x, nw.z), lock = ND.on || R.go || END.on || CS.on || (RAY.st === 'talk' || RAY.st === 'point') && RAY.t < .45;
       if (R.grav === 2 && (nw.state === 'idle' || nw.state === 'laugh' || nw.state === 'pose')){
         nw.state = 'idle'; const want = g + 1.5 + S(R.t * .9) * .22, x0 = nw.x, z0 = nw.z; nw.air = true;
         if (lock){ nw.t += dt; nw.y += (want - nw.y) * Math.min(1, dt * 1.2); nw.vy = 0; nw.spd = 0; stepTo(dt); return; }
@@ -419,6 +569,8 @@
       if (lock){ nw.t += dt; if (nw.air){ nw.vy -= G0 * dt; nw.y += nw.vy * dt; if (nw.y <= g){ nw.y = g; nw.air = false; } } else nw.y = g; nw.spd = 0; if (nw.state === 'laugh' || nw.state === 'pose') nw.state = 'idle'; stepTo(dt); return; }
       base(dt);
     }; }
+  /* during a round he stays at the counter: side to side is fine, walking off is not */
+  { const base = updateFoot; updateFoot = function(dt){ base(dt); if (RG.on && R.in){ nw.x = clamp(nw.x, OX - 4.45, OX - 3.5); nw.z = clamp(nw.z, OZ - .9, OZ + 3.7); } }; }
   /* steps aside to a fixed spot, so he does not stand in the picture */
   function stepTo(dt){
     const q = R.go; if (!q) return; const dx = OX + q.x - nw.x, dz = OZ + q.z - nw.z, d = Math.hypot(dx, dz), s = Math.min(d, 7.5 * dt); q.t += dt;
@@ -435,12 +587,13 @@
   function nearest(){
     if (driving || nw.state === 'fly' || nw.state === 'flop') return null; const x = nw.x - OX, z = nw.z - OZ; let best = null, bd = 9;
     const o = (k, ax, az, r) => { const d = Math.hypot(x - ax, z - az) / r; if (d < 1 && d < bd){ bd = d; best = k; } };
-    o('exit', EXIT.x, EXIT.z, 1.35); if (ND.st === 'tick') o('noodle', NOODLE.x + .25, NOODLE.z + .6, 1.7); o('ray', RAYAT.x - .3, RAYAT.z + .5, 2.6); o('knob', MC.x, MC.z + .9, 1.75); return best;
+    o('exit', EXIT.x, EXIT.z, 1.35); if (GF.g.visible && GF.t > 1) o('gift', GF.x, GF.z, 1.9); if (BX.st === 'shut') o('box', BXP.x + .6, BXP.z + .3, 1.7); o('range', RGP.x, RGP.z, 2.3); if (ND.st === 'tick') o('noodle', NOODLE.x + .25, NOODLE.z + .6, 1.7); o('ray', RAYAT.x - .3, RAYAT.z + .5, 2.6); o('knob', MC.x, MC.z + .9, 1.75); return best;
   }
-  const canTalk = () => RAY.st === 'play' && !ND.on && !say.on;
-  const SHOT = {talk:{p:[5.55, 2.35, 1.0], t:[4.15, 1.78, -2.8], fov:36, w:2.1}, point:{p:[4.95, 2.05, .7], t:[4.25, 1.72, -2.9], fov:35, w:1.8}, noodle:{p:[4.05, 2.9, 1.9], t:[5.2, 1.62, -2.2], fov:38, w:3.1}, win:{p:[4.75, 2.45, 1.45], t:[4.9, 1.78, -2.5], fov:42, w:2.7}};
+  const canTalk = () => RAY.st === 'play' && !ND.on && !say.on, deskUp = () => FLO[0].h - .07;
+  const SHOT = {talk:{p:[5.55, 2.35, 1.0], t:[4.15, 1.78, -2.8], fov:36, w:2.1, b:1}, point:{p:[4.95, 2.05, .7], t:[4.25, 1.72, -2.9], fov:35, w:1.8, b:1}, noodle:{p:[4.05, 2.9, 1.9], t:[5.2, 1.62, -2.2], fov:38, w:3.1}, win:{p:[4.75, 2.45, 1.45], t:[4.9, 1.78, -2.5], fov:42, w:2.7, b:1},
+    box:{p:[BXP.x - .7, 2.75, BXP.z + 3.3], t:[BXP.x + .3, 1.62, BXP.z], fov:36, w:2.7, up:() => BX.f.h}, gift:{p:[4.7, 2.7, 5.2], t:[2.5, .9, -.3], fov:38, w:3.2, up:() => 0}, range:{p:[-1.1, 4.5, 1.4], t:[-8.2, 1.25, 1.4], fov:44, w:5.4, up:() => 0}, hair:{p:[0, 2, 3], t:[0, 2, 0], fov:34, w:2.2, up:() => nw.y}};
   function talk(){
-    talks++; const pt = talks === 2 || talks > 2 && Math.random() < .2 && !RAY.pt; RAY.pt = pt; RAY.st = pt ? 'point' : 'talk'; RAY.t = 0; { const gx0 = pt ? 1.7 : 2.3, gz0 = pt ? -.7 : -1.5; R.go = {x:gx0, z:gz0, h:Math.atan2(RAYAT.x - gx0, RAYAT.z - gz0), t:0}; } R.shot = pt ? 'point' : 'talk';
+    talks++; played(0); const pt = talks === 2 || talks > 2 && Math.random() < .2 && !RAY.pt; RAY.pt = pt; RAY.st = pt ? 'point' : 'talk'; RAY.t = 0; { const gx0 = pt ? 1.7 : 2.3, gz0 = pt ? -.7 : -1.5; R.go = {x:gx0, z:gz0, h:Math.atan2(RAYAT.x - gx0, RAYAT.z - gz0), t:0}; } R.shot = pt ? 'point' : 'talk';
     if (pt) speak(RAYD, 3.4); else speak(nextLine());
   }
   function ndReset(){ ND.st = 'tick'; ND.on = false; ND.hold = 0; ND.t = 0; bar.hidden = true; if (ND.lid) ND.lid.rotation.x = 0; if (ND.led) ledDraw(); }
@@ -450,12 +603,12 @@
   /* the middle of the top half stays clean: that is where his line appears */
   const drops = () => { let h = ''; const rr = Math.random; for (let i = 0; i < 9; i++){ const s = 26 + rr() * 62, l = 2 + rr() * 90, mid = l > 14 && l < 66; h += `<i style="left:${l.toFixed(1)}%;top:${(mid ? 48 + rr() * 26 : 4 + rr() * 62).toFixed(1)}%;width:${s | 0}px;height:${(s * (.86 + rr() * .3)) | 0}px;--d:${(20 + rr() * 90) | 0}px;animation-delay:${(rr() * .12).toFixed(2)}s"></i>`; } for (let i = 0; i < 6; i++) h += `<u style="left:${(10 + rr() * 78).toFixed(1)}%;top:${(42 + rr() * 34).toFixed(1)}%"></u>`; return h + '<b style="left:22%;top:18%"></b><b style="left:66%;top:34%;--r:70deg"></b><b style="left:44%;top:52%;--r:-24deg"></b>'; };
   function burst(){
-    ND.st = 'burst'; ND.t = 0; R.shake = 1.3; ledDraw(); const x = OX + NOODLE.x, y = 1.6 + FLO[0].h, z = OZ + NOODLE.z; noise(.7, .4, 1500, 'highpass'); tone('sine', 420, 60, .35, .22); tone('sawtooth', 700, 160, .3, .05, .04);
+    played(1); ND.st = 'burst'; ND.t = 0; R.shake = 1.3; ledDraw(); const x = OX + NOODLE.x, y = 1.6 + FLO[0].h, z = OZ + NOODLE.z; noise(.7, .4, 1500, 'highpass'); tone('sine', 420, 60, .35, .22); tone('sawtooth', 700, 160, .3, .05, .04);
     for (let i = 0; i < 18; i++) spawnPart('dust', x, y, z, .28 + Math.random() * .3, {vx:(Math.random() - .3) * 4.5, vy:2 + Math.random() * 4.5, vz:Math.random() * 5, g:9, life:.8 + Math.random() * .4, op:.9, color:pick(['#e08a35', '#c9662a', '#f1b45a'])});
     soup.innerHTML = drops(); soup.hidden = false; soup.classList.remove('go'); void soup.offsetWidth; soup.classList.add('go'); clearTimeout(R.soupT); R.soupT = setTimeout(() => { soup.hidden = true; soup.innerHTML = ''; }, 3200);
     if (!REDUCED) camShake = Math.max(camShake, .3); R.shot = 'win'; R.late = {t:.8, fn:() => { R.shot = 'point'; RAY.st = 'point'; RAY.t = 0; speak(RAYD, 3.6); }};
   }
-  function defused(){ ND.on = false; bar.hidden = true; ND.st = 'done'; ND.t = 0; ND.hold = ND.need; ledDraw(); sfx.sparkle(); tone('sine', 880, 880, .3, .1, .1); R.shot = 'win'; R.late = {t:.7, fn:() => react('cheer', WIN)}; }
+  function defused(){ played(1); ND.on = false; bar.hidden = true; ND.st = 'done'; ND.t = 0; ND.hold = ND.need; ledDraw(); sfx.sparkle(); tone('sine', 880, 880, .3, .1, .1); R.shot = 'win'; R.late = {t:.7, fn:() => react('cheer', WIN)}; }
   function noodleTick(dt){
     ND.t += dt; const x = nw.x - OX - NOODLE.x, z = nw.z - OZ - NOODLE.z, d = Math.hypot(x, z);
     if (ND.on){
@@ -471,7 +624,7 @@
   /* ---------- Ray, every frame ---------- */
   const _w = V(), _u = V(), TL = V(), TR = V(), _hq = new THREE.Quaternion();
   function rayTick(dt){
-    const A = RAY, st = A.st; A.t += dt; const over = st !== 'play' && !say.on && A.t > .8; if (over){ A.st = 'play'; A.t = 0; if (R.shot !== 'noodle') R.shot = null; }
+    const A = RAY, st = A.st; A.t += dt; const over = st !== 'play' && !say.on && A.t > .8; if (over){ A.st = 'play'; A.t = 0; if (R.shot === 'talk' || R.shot === 'point' || R.shot === 'win') if (!END.on) R.shot = null; }
     A.g.updateWorldMatrix(true, false); const hx = OX + RAYAT.x, hz = OZ + RAYAT.z, cam = Math.atan2(R.eye.x - hx, R.eye.z - hz), P = POSE[st === 'point' ? 'point' : st === 'cheer' ? (A.t < 1.1 ? 'cheer' : 'play') : st === 'talk' && A.t > .25 && A.t < say.len * .62 ? 'talk' : 'play'], T = R.t;
     /* the chair: he only really turns round to point at you */
     const yaw = st === 'point' ? cam + .1 : st === 'talk' ? H0 - .12 : H0; A.yaw += turn(yaw - A.yaw) * (1 - Math.exp(-dt * (st === 'point' ? 9 : 5))); A.sw.rotation.y = A.yaw + S(T * .6) * .015;
@@ -494,7 +647,7 @@
   const atDoor = () => !driving && !R.in && mode === 'naiwa' && nw.state !== 'fly' && nw.state !== 'flop' && !indoorNow() && !D5.userData.gone && Math.hypot(nw.x - doorAt.nx, nw.z - doorAt.nz) < 1.9;
   function tryF(){
     if (mode !== 'naiwa' || gx.paused || driving) return false;
-    if (R.in){ if (ND.on || R.go) return true; const n = nearest(); if (n === 'exit') leave(); else if (n === 'ray'){ if (canTalk()) talk(); else if (say.on && say.t > .9 && RAY.st !== 'point') say.t = say.len; } else if (n === 'noodle'){ if (!say.on || RAY.st === 'play') startHold(); } else if (n === 'knob') setGrav((R.grav + 1) % 3); return true; }
+    if (R.in){ if (ND.on || R.go || END.on || CS.on) return true; if (RG.on){ if (RG.t > .5) fireWater(undefined, TOUCH); return true; } const n = nearest(); if (n === 'exit') leave(); else if (n === 'ray'){ if (canTalk()) talk(); else if (say.on && say.t > .9 && RAY.st !== 'point') say.t = say.len; } else if (n === 'noodle'){ if (!say.on || RAY.st === 'play') startHold(); } else if (n === 'knob') setGrav((R.grav + 1) % 3); else if (n === 'box') openBox(); else if (n === 'range') rangeStart(); else if (n === 'gift') caseOpen(); return true; }
     if (R.opening > 0) return true; if (!atDoor()) return false; const w = busyWhy(); if (w){ toast('Ray', w, 2000); return true; } knock(); return true;
   }
   if (typeof roomTryF === 'function'){ const base = roomTryF; roomTryF = function(){ return tryF() || base(); }; } else window.roomTryF = tryF;
@@ -512,12 +665,12 @@
     if (R.late && (R.late.t -= dt) <= 0){ const f = R.late.fn; R.late = null; f(); }
     for (const f of FLO) floTick(f, dt); MC.knob.rotation.z += (GM[R.grav].a - MC.knob.rotation.z) * Math.min(1, dt * 12);
     lights(dt); game.acc = (game.acc || 0) + dt; if (game.acc > (XQ.tier ? .09 : .15)){ gameDraw(game.acc); game.acc = 0; }
-    noodleTick(dt); sayTick(dt); rayTick(dt);
+    document.body.classList.toggle('ray-busy', RG.on || ND.on || CS.on || !!R.shot); noodleTick(dt); boxTick(dt); rangeTick(dt); endTick(dt); giftTick(dt); caseTick(dt); sayTick(dt); rayTick(dt);
     /* walking off ends the close-up */
-    const mv = Math.hypot(joy.x, joy.y) > .3 || keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight; if (mv && !ND.on && !R.go && R.shot && !(RAY.st !== 'play' && RAY.t < .6)) R.shot = null;
-    const n = R.near = ND.on || R.go ? null : nearest(); let l = '';
-    if (n === 'exit'){ l = '出门'; R.prompt = pr('出门'); } else if (n === 'ray'){ l = '说话'; if (canTalk()) R.prompt = TOUCH ? '点「说话」叫 Ray' : '按 F 跟 Ray 说话'; } else if (n === 'noodle'){ l = '拆'; R.prompt = TOUCH ? '按住「拆」拆泡面' : '按住 F 拆泡面'; } else if (n === 'knob'){ l = '拧'; R.prompt = `${pr('拧', '拧旋钮')} · ${['重力：地球', '重力：月球', '重力：关'][R.grav]}`; }
-    if (R.shot && n !== 'noodle') R.prompt = ''; setF(ND.on ? '拆' : l || '互动');
+    const mv = Math.hypot(joy.x, joy.y) > .3 || keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight; if (mv && !ND.on && !R.go && !END.on && !RG.on && R.shot && !(RAY.st !== 'play' && RAY.t < .6)) R.shot = null;
+    const n = R.near = ND.on || R.go || RG.on || END.on || CS.on ? null : nearest(); let l = '';
+    if (n === 'exit'){ l = '出门'; R.prompt = pr('出门'); } else if (n === 'ray'){ l = '说话'; if (canTalk()) R.prompt = TOUCH ? '点「说话」叫 Ray' : '按 F 跟 Ray 说话'; } else if (n === 'noodle'){ l = '拆'; R.prompt = TOUCH ? '按住「拆」拆泡面' : '按住 F 拆泡面'; } else if (n === 'knob'){ l = '拧'; R.prompt = `${pr('拧', '拧旋钮')} · ${['重力：地球', '重力：月球', '重力：关'][R.grav]}`; } else if (n === 'box'){ l = '打开'; R.prompt = pr('打开', '打开箱子'); } else if (n === 'range'){ l = '打靶'; R.prompt = pr('打靶'); } else if (n === 'gift'){ l = '开箱'; R.prompt = pr('开箱', '打开 Ray 给的箱子'); }
+    if (R.shot && n !== 'noodle') R.prompt = ''; setF(ND.on ? '拆' : RG.on ? '开枪' : l || '互动');
   }
   /* the close-ups: laid over the normal camera once it has been placed */
   function frame(dt){
@@ -526,7 +679,7 @@
     /* the picture stays on the room: near a wall the camera looks a little past 奶娃, towards the middle */
     { const ox = -(nw.x - OX) * .36, oz = -(nw.z - OZ) * .22; camera.position.x += ox; camera.position.z += oz; camLook.x += ox; camLook.z += oz; camera.updateMatrixWorld(); }
     const s = R.shot && SHOT[R.shot], k0 = R.shotK; R.shotK += ((s ? 1 : 0) - R.shotK) * (1 - Math.exp(-dt * (s ? 5.5 : 4.5))); if (!s && R.shotK < .004) R.shotK = 0;
-    if (s){ const up = FLO[0].h - .07, fov = s.fov * PI / 360, need = s.w / 2 / Math.tan(fov) / Math.min(1.5, camera.aspect); _w.set(s.p[0], s.p[1], s.p[2]); _u.set(s.t[0], s.t[1], s.t[2]); if (R.shot === 'win' && camera.aspect < 1){ _w.x -= .62; _u.x -= .62; } /* upright phones: room for his speech bubble */ if (innerHeight < 520 && R.shot !== 'noodle'){ _w.y += .26; _u.y += .26; } /* phones on their side: keep the bubble under the goal bar */ _w.sub(_u); const d = Math.max(_w.length(), need); _w.setLength(d).add(_u); _w.x += OX; _w.z += OZ; _w.y += up; _u.x += OX; _u.z += OZ; _u.y += up; const e = k0 < .02 ? 1 : 1 - Math.exp(-dt * 6);   /* a new close-up starts in place, it does not fly in from the last one */ R.shotP.lerp(_w, e); R.shotT.lerp(_u, e); R.shotF = s.fov; }
+    if (s){ const up = (s.up || deskUp)(), fov = s.fov * PI / 360, need = s.w / 2 / Math.tan(fov) / Math.min(1.5, camera.aspect); _w.set(s.p[0], s.p[1], s.p[2]); _u.set(s.t[0], s.t[1], s.t[2]); if (R.shot === 'win' && camera.aspect < 1){ _w.x -= .62; _u.x -= .62; } /* upright phones: room for his speech bubble */ if (innerHeight < 520 && s.b){ _w.y += .26; _u.y += .26; } /* phones on their side: keep the bubble under the goal bar */ _w.sub(_u); const d = Math.max(_w.length(), need); _w.setLength(d).add(_u); _w.x += OX; _w.z += OZ; _w.y += up; _u.x += OX; _u.z += OZ; _u.y += up; const e = k0 < .02 ? 1 : 1 - Math.exp(-dt * 6);   /* a new close-up starts in place, it does not fly in from the last one */ R.shotP.lerp(_w, e); R.shotT.lerp(_u, e); R.shotF = s.fov; }
     if (R.shotK > 0){ const k = smooth(R.shotK); camera.position.lerp(R.shotP, k); _w.copy(camLook).lerp(R.shotT, k); camera.lookAt(_w); if (camShake > .01){ camera.position.x += (Math.random() - .5) * camShake * .3; camera.position.y += (Math.random() - .5) * camShake * .3; } camera.fov = 60 + (R.shotF - 60) * k; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); }
     R.eye.copy(camera.position); camK();
   }
@@ -534,7 +687,7 @@
   /* ---------- minimap: the plan of the room ---------- */
   function plan(){
     const Sz = mini.width, k = (Sz - 20) / (W2 * 2), X = x => Sz / 2 + x * k, Z = z => Sz / 2 + z * k; mg.fillStyle = '#1b1830'; mg.fillRect(0, 0, Sz, Sz); mg.fillStyle = '#d9b27a'; mg.fillRect(X(-W2), Z(-D2), 9 * k, D2 * 2 * k); mg.fillStyle = '#d6cab8'; mg.fillRect(X(-1), Z(-D2), 11 * k, D2 * 2 * k);
-    mg.fillStyle = '#9c7a55'; for (const [x, z, w, d] of [[5.75, -3.65, 1.9, 4.3], [8.78, -3.75, 2.1, 4.2], [9.3, .15, 1, 2.1], [-8.6, -4.0, 2, 3.4], [-3.55, -5.1, 1, 1]]) mg.fillRect(X(x - w / 2), Z(z - d / 2), w * k, d * k); mg.strokeStyle = '#1f2a33'; mg.lineWidth = 3; mg.strokeRect(X(-W2), Z(-D2), W2 * 2 * k, D2 * 2 * k);
+    mg.fillStyle = '#9c7a55'; for (const [x, z, w, d] of [[5.75, -3.65, 1.9, 4.3], [8.78, -3.75, 2.1, 4.2], [9.3, .15, 1, 2.1], [-8.6, -4.0, 2, 3.4], [-3.55, -5.1, 1, 1], [BXP.x, BXP.z, 1.2, 1.2], [-5.1, 1.4, .6, 5]]) mg.fillRect(X(x - w / 2), Z(z - d / 2), w * k, d * k); mg.strokeStyle = '#1f2a33'; mg.lineWidth = 3; mg.strokeRect(X(-W2), Z(-D2), W2 * 2 * k, D2 * 2 * k);
     const dot = (x, z, c, r) => { mg.fillStyle = c; mg.beginPath(); mg.arc(X(x), Z(z), r, 0, 7); mg.fill(); mg.strokeStyle = '#1f2a33'; mg.lineWidth = 2; mg.stroke(); }; dot(W2 - .5, 3.4, '#4fd18b', 6);
     mg.save(); mg.translate(X(nw.x - OX), Z(nw.z - OZ)); mg.rotate(-(nw.h + PI)); mg.fillStyle = '#f2c64a'; mg.strokeStyle = '#1f2a33'; mg.lineWidth = 2.5; mg.beginPath(); mg.moveTo(0, -11); mg.lineTo(7.5, 8); mg.lineTo(0, 4); mg.lineTo(-7.5, 8); mg.closePath(); mg.stroke(); mg.fill(); mg.restore();
   }
@@ -551,7 +704,7 @@
       leave(){ if (R.in) leave(true); R.opening = R.veil = 0; fade.className = ''; setF(''); base.leave(); }
     }); }
 
-  window.XRay = {state:R, ray:RAY, noodles:ND, say, flo:FLO, door:doorAt, room, lines:{LINES, WIN, FLOAT, RAYD, BLEEP}, enter, leave, grav:setGrav, talk, win:winG, shots:SHOT, pose:POSE,
+  window.XRay = {state:R, ray:RAY, noodles:ND, say, flo:FLO, door:doorAt, room, sv:SV, box:BX, BOX, range:RG, end:END, gift:GF, cs:CS, lines:{LINES, WIN, FLOAT, RAYD, BLEEP, PAL, SC}, enter, leave, grav:setGrav, talk, win:winG, shots:SHOT, pose:POSE,
     goDoor(){ if (R.in) leave(true); if (driving) leaveCar(); nw.x = doorAt.nx; nw.z = doorAt.nz; nw.y = groundAt(nw.x, nw.z); nw.h = doorAt.h + PI; nw.state = 'idle'; nw.air = false; camYaw = doorAt.h; },
     at(x, z){ nw.x = OX + x; nw.z = OZ + z; }};
 })();
