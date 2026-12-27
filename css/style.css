@@ -1810,3 +1810,20 @@ body:not(.sx-known) .sx-wrap.sx-r .sx-br{animation:sxNudge 1.3s ease-in-out infi
 .tn-up b{font-family:var(--display);font-size:13.5px} .tn-up span{grid-column:1/3;grid-row:2;font-size:12px;color:var(--muted)} .tn-up .btn{grid-column:3;grid-row:1/3;min-height:34px;padding:0 12px;font-size:12.5px}
 .tn-cost s{color:var(--muted);font-size:12px}
 .tn-it em.lk{opacity:.6}
+
+/* Ray 的奇妙小屋 (js/89-ray.js): the door fade, his speech bubble, the noodle bar, soup on the lens */
+#rayFade{position:fixed;inset:0;z-index:40;background:#0b0a14;opacity:0;pointer-events:none;transition:opacity .45s ease}
+#rayFade.on{opacity:1;transition-duration:.3s}
+.lbl.ray-say{width:max-content;max-width:min(290px,72vw);white-space:normal;padding:9px 15px;border-radius:18px;background:#fffdf6;color:#1f2a33;border:2px solid #1f2a33;font-size:15.5px;font-weight:600;line-height:1.45;text-align:center;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
+.lbl.ray-say::after{content:'';position:absolute;left:50%;bottom:-8px;width:12px;height:12px;margin-left:-7px;background:#fffdf6;border:solid #1f2a33;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.lbl.ray-say i{display:inline-block;width:2.1em;margin:0 3px;border-radius:3px;background:#1f2a33;color:transparent;font-style:normal;line-height:1.05}
+#rayBar{position:fixed;z-index:6;left:50%;bottom:calc(var(--safe-b) + 18px);transform:translateX(-50%);display:grid;grid-template-columns:auto auto;gap:6px 14px;align-items:baseline;padding:10px 16px 12px;width:min(300px,calc(100vw - 32px));box-sizing:border-box}
+#rayBar b{font-family:var(--display);font-size:15px} #rayBar small{justify-self:end;font-size:12.5px;color:var(--muted)}
+#rayBar i{grid-column:1/-1;height:10px;border-radius:99px;background:var(--chip);overflow:hidden} #rayBar em{display:block;height:100%;background:var(--tile);transform-origin:0 50%;transform:scaleX(0)}
+#raySoup{position:fixed;inset:0;z-index:5;pointer-events:none;overflow:hidden}
+#raySoup i{position:absolute;border-radius:61% 39% 52% 48%/44% 59% 41% 56%;background:radial-gradient(ellipse at 40% 34%,rgba(247,182,84,.82),rgba(222,122,42,.86) 62%,rgba(176,78,22,.9));box-shadow:26px -20px 0 -16px rgba(222,122,42,.86),-24px 22px 0 -19px rgba(222,122,42,.86),30px 26px 0 -21px rgba(214,112,38,.86),inset 4px 5px 7px rgba(255,238,190,.5);animation:raySoup 3s ease-in both}
+#raySoup u{position:absolute;width:15px;height:13px;border:4px solid #6fae3d;border-radius:50%;background:rgba(214,238,160,.75);animation:raySoup 3s ease-in both;--d:46px}
+#raySoup b{position:absolute;width:120px;height:46px;border:7px solid #f3d98c;border-color:#f3d98c transparent transparent #f3d98c;border-radius:60px 40px 60px 30px;transform:rotate(var(--r,12deg));animation:raySoup 3s ease-in both;--d:70px}
+@keyframes raySoup{0%{opacity:0;scale:.2}5%{opacity:1;scale:1.12}9%{scale:1}40%{opacity:1;translate:0 0}100%{opacity:0;translate:0 var(--d,60px)}}
+@media (max-width:760px) and (min-height:521px){ #rayBar{bottom:calc(var(--safe-b) + 204px)} }
+@media (max-height:520px){ #rayBar{bottom:var(--ls-low,14px);padding:7px 14px 9px} .lbl.ray-say{font-size:14px;padding:7px 12px} }
