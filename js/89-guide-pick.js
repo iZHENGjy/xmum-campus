@@ -89,6 +89,7 @@
   function tipHide(){ if (tipEl) tipEl.hidden = true; clearTimeout(tipT); }
   function tipShow(){
     if (tipN >= TIP_MAX || !comp || comp.hidden || !btn.offsetParent || g(() => XCh1End.first(), false) || g(() => XCh1End.hold(), false) || g(() => XQuest.talking, false)) return false;
+    if (document.body.classList.contains('nt-on') && document.querySelector('#qphone:not([hidden])')) return false;   /* a phone message is there: next time */
     if (!tipEl){
       tipEl = document.createElement('div'); tipEl.id = 'gPickTip'; tipEl.setAttribute('role', 'status');
       tipEl.innerHTML = '<span>点这条<b>目标</b>可以换一个：主线、外卖、今日目标、打卡点，或者关掉。</span><button type="button">知道了</button>';

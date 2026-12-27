@@ -6,7 +6,7 @@
  *   这一步写在目标条上（js/ui-goal.js）；日记从「暂停」或目标条的菜单打开。
  *   操作提示：电脑在屏幕下方写按键；手机不写按键，对应的按钮闪一圈黄边。做完就消失。
  *   对话框：屏幕下方，左边头像，右边名字和一句话；空格 / 回车 / F / 点一下翻下一句，Esc 或「跳过」直接跳完。对话时游戏不暂停，奶娃站住。
- *   手机通知：左上角（手机竖屏在目标条下面），图标 + 名字 + 一句话，3 秒收起；过场、对话、比赛、被保安追的时候先攒着。
+ *   手机通知：左上角（手机竖屏在目标条下面），图标 + 名字 + 一句话，按字数停 3 到 7 秒收起；过场、对话、比赛、被保安追的时候先攒着。
  *   指南最后一页「设置」里的开关「不显示操作提示」：只收起屏幕下方那条按键提示，目标条照常显示。 */
 'use strict';
 (() => {
@@ -78,8 +78,11 @@
   ph.innerHTML = '<i class="q-av"></i><div><b></b><span></span></div>';
   document.body.appendChild(ph);
   const phQ = []; let phT = 0, phBusy = false;
+  /* 1.6 s to notice it, then about 7 Chinese characters or 18 letters a second */
+  const readMs = t => { const zh = (String(t).match(/[\u4e00-\u9fff]/g) || []).length; return Math.round(Math.max(3000, Math.min(7000, 1600 + zh * 145 + (String(t).length - zh) * 55))); };
   /* phone notes wait: a film, a talk, a chase, an activity (gx.extBusy covers the door games), a mini-game (XMini.active), the guide open */
-  const holdNotes = () => g(() => XCine.busy, false) || !!g(() => XMini.active, null) || !box.hidden || g(() => heat > 0, false) || g(() => gx.extBusy(), false) || g(() => XGuide.on, false) || mode !== 'naiwa' || !!document.querySelector('.q-welcome:not([hidden])') || g(() => XCh1End.hold(), false);
+  const holdNotes = () => g(() => XCine.busy, false) || !!g(() => XMini.active, null) || !box.hidden || g(() => heat > 0, false) || g(() => gx.extBusy(), false) || g(() => XGuide.on, false) || mode !== 'naiwa' || !!document.querySelector('.q-welcome:not([hidden])') || g(() => XCh1End.hold(), false)
+    || (document.body.classList.contains('nt-on') && !!document.querySelector('#gPickTip:not([hidden])'));   /* on a phone that tip opens right where the message goes */
   function phShow(){
     if (phBusy || !phQ.length || holdNotes()) return;
     const e = phQ.shift(), m = D.msgs[e.m]; if (!m) return;
@@ -88,7 +91,7 @@
     ph.querySelector('b').textContent = p.name; ph.querySelector('span').textContent = m.text;
     ph.hidden = false; ph.classList.remove('in'); void ph.offsetWidth; ph.classList.add('in');
     g(() => { tone('sine', 1180, 1180, .07, .06); tone('sine', 1480, 1480, .09, .06, .09); });
-    clearTimeout(phT); phT = setTimeout(() => { ph.classList.remove('in'); phT = setTimeout(() => { ph.hidden = true; phBusy = false; }, 300); }, 3000);
+    clearTimeout(phT); phT = setTimeout(() => { ph.classList.remove('in'); phT = setTimeout(() => { ph.hidden = true; phBusy = false; }, 300); }, readMs(g(() => XI18N.t(m.text), m.text)));
   }
   ph.addEventListener('click', () => { view = null; g(() => XGuide.open('diary')); });
   XQ.on('msg', e => { phQ.push(e); phShow(); });
