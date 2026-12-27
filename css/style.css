@@ -1758,7 +1758,7 @@ body:not(.sx-known) .sx-wrap.sx-r .sx-br{animation:sxNudge 1.3s ease-in-out infi
 .q-goB{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:4px;margin:8px 8px 0 0;padding:7px 14px;border-radius:999px;background:var(--tile);color:#fff;font-weight:700;font-size:13.5px;cursor:pointer}
 .q-goB:focus-visible{outline:2px solid #ffc21a;outline-offset:2px}
 .q-todoB .q-more{margin-top:8px}
-.q-noteB{margin:12px 6px 4px;padding:10px 14px;background:#fff6c7;border-radius:4px;transform:rotate(-1deg);box-shadow:0 3px 8px rgba(0,0,0,.12)}
+.q-noteB{--ink:#2b2a26;--muted:#6b675c;--line:rgba(0,0,0,.14);color:var(--ink);margin:12px 6px 4px;padding:10px 14px;background:#fff6c7;border-radius:4px;transform:rotate(-1deg);box-shadow:0 3px 8px rgba(0,0,0,.12)}
 .q-noteB .q-dl{font-style:italic;line-height:1.7}
 .q-noteB::before{content:'📌';position:relative;top:-14px;left:-6px;font-size:14px;display:block;height:0}
 .gb-g{margin:10px 2px 6px;font-size:12px;letter-spacing:.06em;color:var(--muted)}

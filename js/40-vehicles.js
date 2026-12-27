@@ -571,9 +571,11 @@ function carCollisions(){
     if (!carBlocked(b, b.x + nx * pb, b.z + nz * pb, b.h)){ b.x += nx * pb; b.z += nz * pb; }
     const rv = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
     if (rv < 0){
+      /* a patrol car running into you is its doing, not yours: it used to add half a star every time, so a chase only ever grew */
+      const va = a.vx * nx + a.vz * nz, vb = -(b.vx * nx + b.vz * nz), rammed = a === driving ? b.patrol && b.active && vb > va : a.patrol && a.active && va > vb;
       const jimp = -(1.4) * rv / (ia + ib);
       a.vx -= jimp * ia * nx; a.vz -= jimp * ia * nz; b.vx += jimp * ib * nx; b.vz += jimp * ib * nz;
-      if (-rv > 5){ sfx.crash(Math.min(1, -rv / 20)); dustBurst(a.x + nx * a.R, 1, a.z + nz * a.R, 4, 2.5); if (a === driving || b === driving){ camShake = Math.min(2, -rv / 10); if (-rv > 7){ heat += (a.patrol || b.patrol) ? .5 : .3; addStunt('撞车', Math.round(-rv * 8)); } } }
+      if (-rv > 5){ sfx.crash(Math.min(1, -rv / 20)); dustBurst(a.x + nx * a.R, 1, a.z + nz * a.R, 4, 2.5); if (a === driving || b === driving){ camShake = Math.min(2, -rv / 10); if (-rv > 7){ if (!rammed) heat += (a.patrol || b.patrol) ? .5 : .3; addStunt('撞车', Math.round(-rv * 8)); } } }
     }
   }
 }

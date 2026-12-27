@@ -257,6 +257,7 @@
     if (c) want.add(c.npc);
     for (const n of CH) if (S.ch > n.n) want.add(n.npc);   /* met before: they stay where they are (sides, chatter) */
     if (S.born === 'new' || S.ch > 1) want.add('xiaoman');
+    for (const id in D.npcs) if (D.npcs[id].only && following(id)) want.add(id);   /* someone who is only there while walking with you */
     for (const id in D.npcs){ const a = D.npcs[id].appear; if (a && S.ch >= a) want.add(id); }   /* the shopkeepers and the freshman: from their chapter on */
     return [...want].filter(id => D.npcs[id]).slice(0, 12);
   }
@@ -287,8 +288,10 @@
     for (const id of want){
       let o = NPC[id];
       if (following(id)){
-        if (!o){ o = npcBuild(id); if (!o) continue; o.x = nw.x - Math.sin(nw.h) * 2.6; o.z = nw.z - Math.cos(nw.h) * 2.6; }
-        o.fol = true; o.vis = !inside; const n = D.npcs[id];
+        const n = D.npcs[id], klia = n.klia && g(() => XTrain.inside === 'klia' || XTrain.on, false);
+        if (!o){ o = npcBuild(id); if (!o) continue; const hi = klia && !XTrain.on, k = hi ? 12 : -2.6; o.x = nw.x + Math.sin(nw.h) * k; o.z = nw.z + Math.cos(nw.h) * k;
+          if (hi){ toast('接到新生了', '他会跟着你走，去南边坐 ERL 回 Salak Tinggi', 3800); } }
+        o.fol = true; o.vis = !inside || klia;
         o.lbl.dead = !o.vis || o.inCar; const txt = n.short || n.name; if (o.lbl.el.textContent !== txt) o.lbl.el.textContent = txt;
         o.lbl.el.classList.remove('q-bang', 'q-dots');
         continue;
@@ -332,16 +335,25 @@
     if (car){ o.inCar = true; N.root.visible = false; o.lbl.dead = true; o.x = car.x; o.z = car.z; return true; }
     if (o.inCar){ o.inCar = false; o.x = nw.x + Math.cos(nw.h) * 2; o.z = nw.z - Math.sin(nw.h) * 2; }   /* gets out beside you */
     if (!o.vis){ N.root.visible = false; return true; }
+    const ride = D.npcs[o.id].klia && g(() => XTrain.on && XTrain.phase, '');
+    if (ride === 'ride' && XTrain.ride.me){   /* on the train: in the seat facing you */
+      const R = XTrain.ride, m = R.me; o.sat = true; N.root.visible = true; o.lbl.dead = true; o.t += dt;
+      N.root.position.set(R.x + m[0] + m[2] * 2.1, -.06, R.z + m[1] - .1); N.root.rotation.y = -m[2] * (Math.PI / 2 + .3);
+      nwMove(N, o.mv || (o.mv = nwNewMove()), {st:'sit', t:0, h:N.root.rotation.y, spd:0, walkT:0, air:false, y:0, vy:0, spin:0, steer:0}, dt, o.t);
+      N.arms[0].rotation.set(-.3, 0, .32); N.arms[1].rotation.set(-.3, 0, -.32); o.x = nw.x; o.z = nw.z; return true; }   /* hands in the lap, looking out of the window */
+    if (ride === 'black'){ N.root.visible = false; o.lbl.dead = true; o.x = nw.x; o.z = nw.z; return true; }
+    if (o.sat){ o.sat = false; o.x = nw.x - Math.sin(nw.h) * 1.6; o.z = nw.z - Math.cos(nw.h) * 1.6; for (const r of [...N.legs, ...N.arms, ...(N.elbows || []), N.body, N.head].filter(Boolean)) r.rotation.set(0, 0, 0); N.body.position.set(0, 0, 0); }
+    const hall = D.npcs[o.id].klia && g(() => XTrain.inside === 'klia' || XTrain.on, false);   /* the hall and the platforms are not on the map's ground */
     N.root.visible = !(talking && talking.hideNpc === o.id);
     o.t += dt;
     /* a step behind and to the right, so the camera behind you still sees you */
     const bx = nw.x - Math.sin(nw.h) * 1.3 - Math.cos(nw.h) * 2, bz = nw.z - Math.cos(nw.h) * 1.3 + Math.sin(nw.h) * 2, dx = bx - o.x, dz = bz - o.z, d = Math.hypot(dx, dz);
-    if (d > 45){ o.x = bx; o.z = bz; }   /* left far behind (a jump, a fall): catch up at once */
+    if (d > (ride ? 6 : 45)){ o.x = bx; o.z = bz; }   /* left far behind (a jump, a fall): catch up at once */
     const sp = d > 1 ? Math.min(11, 2.6 + d * 1.6) : 0, moving = sp > 0;
     if (moving){ const s = Math.min(d, sp * dt); o.x += dx / d * s; o.z += dz / d * s; o.wph = (o.wph || 0) + dt * sp * 1.6; }
     const want = moving ? Math.atan2(dx, dz) : Math.atan2(nw.x - o.x, nw.z - o.z);
     N.root.rotation.y += Math.atan2(Math.sin(want - N.root.rotation.y), Math.cos(want - N.root.rotation.y)) * Math.min(1, dt * 8);
-    const gy = g(() => groundAt(o.x, o.z), 0); N.root.position.set(o.x, gy, o.z); o.lbl.pos.set(o.x, gy + 3.3, o.z);
+    const gy = hall ? nw.y : g(() => groundAt(o.x, o.z), 0); N.root.position.set(o.x, gy, o.z); o.lbl.pos.set(o.x, gy + 3.3, o.z);
     const w = o.wph || 0, [aL, aR] = N.arms, [lL, lR] = N.legs, [eL, eR] = N.elbows || [];
     if (moving){ lL.rotation.set(Math.sin(w) * .6, 0, 0); lR.rotation.set(-Math.sin(w) * .6, 0, 0); aL.rotation.set(-.12 - Math.sin(w) * .5, 0, .5); aR.rotation.set(-.12 + Math.sin(w) * .5, 0, -.5); N.body.position.y = Math.abs(Math.sin(w)) * .05; N.body.rotation.z = Math.sin(w) * .07; }
     else { lL.rotation.set(0, 0, 0); lR.rotation.set(0, 0, 0); aL.rotation.set(NW_REST.sx, 0, NW_REST.sz); aR.rotation.set(NW_REST.sx, 0, -NW_REST.sz); N.body.position.y = Math.sin(o.t * 2) * .01; N.body.rotation.z = 0; }

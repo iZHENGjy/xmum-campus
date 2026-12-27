@@ -14,6 +14,7 @@ function gateNight(lamp){
   gateStoneMat.emissiveIntensity = k * .8;   /* the gilded letters on the name stone (js/10-world.js) */
 }
 const gateClear = [];   /* [x0, z0, x1, z1]: trees, lamps and benches inside these are removed at the end */
+const gateOut = [];     /* things a car knocks over, made after the frame below: outSpot() takes real places, and inside inFrame they were carried over a second time (the cones stood 25 m off) */
 const gateLate = [];    /* colliders added on the first frame (gateClearRun), so nothing placed after this file (delivery spots and so on) moves */
 
 /* ---------- the lawn below the A zone's stairs: a row of low bollards along the foot of the stands; the statue's round stepped base ---------- */
@@ -114,7 +115,7 @@ inFrame(CF.GATE, function(){
     P2.push(geoTint(new THREE.BoxGeometry(.98, .3, .98).translate(x, .15, z), WHITE), geoTint(new THREE.CylinderGeometry(.46, .52, .26, 14).translate(x, .43, z).toNonIndexed(), WHITE),
       geoTint(new THREE.CylinderGeometry(.36, .42, 3.7, 14, 1, true).translate(x, 2.41, z).toNonIndexed(), '#f4efe5'), geoTint(new THREE.CylinderGeometry(.56, .37, .34, 14).translate(x, 4.43, z).toNonIndexed(), WHITE),
       geoTint(new THREE.BoxGeometry(1.06, .2, 1.06).translate(x, 4.7, z), WHITE));
-    addCircle(x, z, .62);
+    addCircle(x, z, .48);
   };
   for (const s of [-1, 1]){
     const xc = GXO + s * GF.porch, zc = 257.8;
@@ -143,9 +144,10 @@ inFrame(CF.GATE, function(){
   /* the lanes: a boom on the outer side of each (by the booth on the east), raised (red and white bands); IN by the west lane for traffic coming in, OUT by the east one */
   for (const s of [-1, 1]){
     const px = GXO + s * (GF.lane + GF.lw / 2 - .45), pz = 257.6, A = 1.22, seg = .9;
-    tbox(P2, .5, 1.1, .5, px, .55, pz, '#d9d6cf'); tbox(P2, .56, .14, .56, px, 1.1, pz, '#c4502a');
-    for (let k = 0; k < 6; k++){ const p0 = [px - s * Math.cos(A) * seg * k, 1.2 + Math.sin(A) * seg * k, pz], p1 = [px - s * Math.cos(A) * seg * (k + 1), 1.2 + Math.sin(A) * seg * (k + 1), pz]; P2.push(geoTint(rodGeo(.07, .06, p0, p1, 6), k % 2 ? '#f4f1ea' : '#c4502a')); }
-    gateLate.push(() => addCircle(px, pz, .35));
+    /* the whole barrier goes over when a car hits it, like the cones: it stood right at the edge of the lane and stopped you dead */
+    const bm = []; tbox(bm, .5, 1.1, .5, 0, .55, 0, '#d9d6cf'); tbox(bm, .56, .14, .56, 0, 1.1, 0, '#c4502a');
+    for (let k = 0; k < 6; k++){ const p0 = [-s * Math.cos(A) * seg * k, 1.2 + Math.sin(A) * seg * k, 0], p1 = [-s * Math.cos(A) * seg * (k + 1), 1.2 + Math.sin(A) * seg * (k + 1), 0]; bm.push(geoTint(rodGeo(.07, .06, p0, p1, 6), k % 2 ? '#f4f1ea' : '#c4502a')); }
+    gateOut.push(() => outSet('boom', [outSpot(...CF.GATE.to(px, pz), CF.GATE.ry, 1)], [[geoMerge(bm), M('#ffffff', {vertexColors:true, roughness:.7})]], true));
     gatePools.push([GXO + s * GF.lane, .1, 259, 5.2]);
     gateClear.push([GXO + Math.min(s * (GF.lane - GF.lw / 2 - .4), s * (GF.lane + GF.lw / 2 + .4)), 244, GXO + Math.max(s * (GF.lane - GF.lw / 2 - .4), s * (GF.lane + GF.lw / 2 + .4)), 268]);
   }
@@ -167,9 +169,10 @@ inFrame(CF.GATE, function(){
      the campus sets are cleared out of the gateway on the first frame, and these also stay out of the black hole's tally) */
   const coneGeo = geoMerge([geoTint(new THREE.ConeGeometry(.2, .62, 10, 1, true).translate(0, .35, 0).toNonIndexed(), '#f26a1b'), geoTint(new THREE.CylinderGeometry(.115, .15, .13, 10, 1, true).translate(0, .37, 0).toNonIndexed(), '#f6f3ec'),
     geoTint(new THREE.BoxGeometry(.44, .05, .44).translate(0, .025, 0), '#d85a12')]);
-  const li = GF.lane - GF.lw / 2 + .5, lo = GF.lane + GF.lw / 2 - .5;
-  outSet('cone', [[-li, 254.5], [-li, 257], [li, 254.5], [li, 257], [-lo, 266.6], [-lo, 268.6], [lo, 266.6], [lo, 268.6]].map(([dx, z]) => outSpot(...CF.GATE.to(GXO + dx, z), 0, 1)), [[coneGeo, M('#ffffff', {vertexColors:true, roughness:.7})]], false);
+  const li = GF.lane - GF.lw / 2 - .3, lo = GF.lane + GF.lw / 2 + .3;   /* just outside the lanes */
+  gateOut.push(() => outSet('cone', [[-li, 254.5], [-li, 257], [li, 254.5], [li, 257], [-lo, 259.4], [-lo, 261], [lo, 259.4], [lo, 261]].map(([dx, z]) => outSpot(...CF.GATE.to(GXO + dx, z), 0, 1)), [[coneGeo, M('#ffffff', {vertexColors:true, roughness:.7})]], false));
 }, GATE_Y);
+for (const f of gateOut) f();
 
 /* ---------- pools of light under the porches, the stair lanterns and the lawn bollards: one instanced mesh, switched with the street-lamp pools ---------- */
 const gatePoolIm = new THREE.InstancedMesh(glowGeo, glowMat, gatePools.length);
@@ -187,7 +190,7 @@ function gateClearRun(){
   gateCleared = true;
   /* the low cheek walls beside the A-zone steps (js/09-azone.js) go: from now on you walk or drive over them */
   for (const c of AZ.cheeks){ const i = colliders.indexOf(c); if (i >= 0) colliders.splice(i, 1); for (const st of structures){ const j = st.cols.indexOf(c); if (j >= 0) st.cols.splice(j, 1); } }
-  /* the name stone with its pool, on the axis in front of the gate (eaten with the stone); the closed gate and the boom posts */
+  /* the name stone with its pool, on the axis in front of the gate (eaten with the stone); the closed gate */
   inFrame(CF.GATE, () => { const G = GATE_FRONT, z0 = G.sz - .95, c = addBox(GXO, (z0 + G.pz1) / 2, G.hw, (G.pz1 - z0) / 2, 0), st = structures.find(s => s.info === gateInfo); if (st) st.cols.push(c);
     for (const f of gateLate) f(); }, GATE_Y);
   /* a campus cat whose spot is now inside a block that was turned moves to the front of it */
