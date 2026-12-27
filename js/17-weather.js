@@ -70,18 +70,21 @@ const XWeather = window.XWeather = (() => {
   }
 
   /* ---------- lightning: a jagged bolt far off, two or three flickers of light, and thunder after the distance in sound ---------- */
-  const boltGeo = new THREE.BufferGeometry(); boltGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(30 * 6), 3));
-  const boltMat = new THREE.LineBasicMaterial({color:'#e4ecff', transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false, fog:false, toneMapped:false});
-  const bolt = new THREE.LineSegments(boltGeo, boltMat); bolt.frustumCulled = false; bolt.visible = false; bolt.renderOrder = 101; scene.add(bolt);
+  /* drawn as thin ribbons that face the camera (a 1-pixel line disappears on a phone), thinner on the side branches */
+  const boltGeo = new THREE.BufferGeometry(); boltGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(30 * 18), 3));
+  const boltMat = new THREE.MeshBasicMaterial({side:THREE.DoubleSide, color:'#e4ecff', transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false, fog:false, toneMapped:false});
+  const bolt = new THREE.Mesh(boltGeo, boltMat); bolt.frustumCulled = false; bolt.visible = false; bolt.renderOrder = 101; scene.add(bolt);
   function makeBolt(x, z){
     const p = boltGeo.attributes.position.array; let n = 0, px = x, py = 520, pz = z;
-    const seg = (ax, ay, az, bx, by, bz) => { if (n >= 30) return; const o = n++ * 6; p[o] = ax; p[o + 1] = ay; p[o + 2] = az; p[o + 3] = bx; p[o + 4] = by; p[o + 5] = bz; };
+    const dx = x - camera.position.x, dz = z - camera.position.z, dl = Math.hypot(dx, dz) || 1, sx = -dz / dl, sz = dx / dl, W = Math.max(1.4, dl * .0034); S.bolt = [dx / dl, dz / dl];
+    const seg = (ax, ay, az, bx, by, bz, k = 1) => { if (n >= 30) return; const a = W * k * (.45 + .55 * ay / 520), b = W * k * (.45 + .55 * by / 520) * (k < 1 ? .3 : 1);
+      p.set([ax - sx * a, ay, az - sz * a, ax + sx * a, ay, az + sz * a, bx - sx * b, by, bz - sz * b, bx - sx * b, by, bz - sz * b, ax + sx * a, ay, az + sz * a, bx + sx * b, by, bz + sz * b], n++ * 18); };
     while (py > 0 && n < 24){
       const nx = px + (rr() - .5) * 60, ny = Math.max(0, py - 30 - rr() * 40), nz = pz + (rr() - .5) * 60; seg(px, py, pz, nx, ny, nz);
-      if (rr() < .22 && n < 26){ const bx = nx + (rr() - .5) * 110, by = ny - 40 - rr() * 60, bz = nz + (rr() - .5) * 110; seg(nx, ny, nz, bx, Math.max(0, by), bz); }
+      if (rr() < .22 && n < 26){ const bx = nx + (rr() - .5) * 110, by = ny - 40 - rr() * 60, bz = nz + (rr() - .5) * 110; seg(nx, ny, nz, bx, Math.max(0, by), bz, .5); }
       px = nx; py = ny; pz = nz;
     }
-    boltGeo.setDrawRange(0, n * 2); boltGeo.attributes.position.needsUpdate = true;
+    boltGeo.setDrawRange(0, n * 6); boltGeo.attributes.position.needsUpdate = true;
   }
   let thunderBuf = null;
   function thunder(dist){
@@ -153,7 +156,7 @@ const XWeather = window.XWeather = (() => {
       skyU.sunCol.value.lerp(HAZE_SUN, .8 * hz); skyU.glow.value = skyU.glow.value * (1 - hz) + 1.25 * hz;
       cloudMat.opacity *= 1 - .7 * hz; starMat.opacity *= 1 - hz; stars.visible = starMat.opacity > .01;
     }
-    if (fl > .002){ hemi.intensity += fl * 1.25; bg.lerp(FLASH, .45 * fl); skyU.top.value.lerp(FLASH, .35 * fl); }
+    if (fl > .002){ hemi.intensity += fl * .6; bg.lerp(FLASH, .3 * fl); skyU.top.value.lerp(FLASH, .25 * fl); }
     scene.fog.color.copy(bg); skyU.hor.value.copy(bg);
   }
 

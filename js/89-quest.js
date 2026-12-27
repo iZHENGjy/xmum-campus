@@ -113,7 +113,7 @@
   const carStep = () => ({id:'c1_car0', solo:true, text:'坐上你的 Myvi（车就停在旁边）', at:() => { const c = g(() => myCar, null); return c ? [c.x, c.z] : null; }, r:0,
     hint:{pc:'走到车旁按 <kbd>F</kbd> 上车；开车：<kbd>W</kbd><kbd>S</kbd> 油门刹车，<kbd>A</kbd><kbd>D</kbd> 转向', touch:'走到车旁点「上车」；左下摇杆开车', flash:'#act-f'}});
   /* after the last chapter: the 大一 ending (js/89-yearend.js) — go to the A3 steps, everyone is there. Once (flag y1end) */
-  const Y1 = {id:'y1_end', solo:true, text:'大一的最后一天：去 A3 大台阶，大家都在', at:[105, 128], r:7,
+  const Y1 = {id:'y1_end', solo:true, text:'大一的最后一天：去 A3 大台阶，大家都在', at:campusAt([105, 128]), r:7,
     hint:{pc:'期末考完了。走到 A3 大台阶前面（开着车就下车走过去），大家都在等你', touch:'期末考完了。走到 A3 大台阶前面（开着车就下车走过去），大家都在等你'}};
   const yearStep = () => S.ph === 'done' && !S.flags.y1end ? Y1 : null;
   function curStep(){
@@ -125,7 +125,7 @@
     return open.find(s => !waitWhy(s)) || open[0] || reportStep(c);
   }
   /* a step that can't be done right now (the night market is shut in the day): it moves behind the others, and says why and when */
-  function waitWhy(st){ return st && st.wait && !S.done[st.id] ? g(() => st.wait(Q), '') || '' : ''; }
+  function waitWhy(st){ return st && st.wait && !S.done[st.id] ? String(g(() => st.wait(Q), '') || '').replace(/点右上角的「黄昏」/g, '点「暂停」里的「黄昏」') : ''; }
   /* 仓库主人：「剧情模式不要把玩家自己的探索限制太死」. The story guides, it does not gate: driving, the car parks' timing and records,
      the paddock and the ERL train are open from the start. The chapters still tell their story there, and adapt when you got there first
      (小满's keys when you already drive, 小满 on the train when you already rode it). unlocked() stays for the callers; it is always true now. */
@@ -266,7 +266,7 @@
     g(() => nwDress(N, Object.assign(wdLook(null), n.look || {})));
     N.root.traverse(o => { if (o.isMesh){ o.castShadow = !TOUCH && !(typeof XQ !== 'undefined' && XQ.level === 'low'); o.receiveShadow = false; } });
     scene.add(N.root);
-    const gy = g(() => groundAt(at[0], at[1]), 0), lbl = addLabel(n.short || n.name, at[0], gy + 3.3, at[1], true); lbl.el.classList.add('q-npc');
+    const gy = g(() => groundAt(at[0], at[1]), 0), lbl = addLabel(n.short || n.name, at[0], gy + 3.3, at[1], true); lbl.abs = true; lbl.el.classList.add('q-npc');
     lbl.el.addEventListener('click', e => { e.stopPropagation(); if (npcNearId() === id) talk(id); });
     const o = {id, N, x:at[0], z:at[1], h:at[2] || 0, lbl, vis:true, t:Math.random() * 6, wave:0, mark:null};
     N.root.position.set(o.x, g(() => groundAt(o.x, o.z), 0), o.z); N.root.rotation.y = o.h;
@@ -319,9 +319,9 @@
       N.body.position.y = Math.sin(o.t * 2) * .01; N.body.rotation.z = Math.sin(o.t * 1.3) * .02;
       const [aL, aR] = N.arms, [eL, eR] = N.elbows || [];
       const talkNow = talking && talking.npc === id && talking.who === id;
-      aL.rotation.set(-.32, 0, .36); if (eL) eL.rotation.set(-1.22 + Math.sin(o.t * 2) * .03, 0, -.32);
+      aL.rotation.set(NW_REST.sx, 0, NW_REST.sz); if (eL) eL.rotation.set(NW_REST.ex + Math.sin(o.t * 2) * .03, 0, NW_REST.ez);
       const w = Math.max(o.wave, talkNow ? .55 : 0);
-      aR.rotation.set(-.32 - w * .1, 0, -(.36 + w * 2.1)); if (eR) eR.rotation.set(-1.22 + w * (.6 + Math.sin(o.t * (talkNow ? 6 : 9)) * .45), 0, .32);
+      aR.rotation.set(NW_REST.sx - w * .1, 0, -(NW_REST.sz + w * 1.85)); if (eR) eR.rotation.set(NW_REST.ex + w * (.6 + Math.sin(o.t * (talkNow ? 6 : 9)) * .45), 0, -NW_REST.ez * (1 - w));
       N.mouth.scale.y = talkNow ? .02 + Math.abs(Math.sin(o.t * 12)) * .05 : .018;
       N.eyes[0].scale.y = N.eyes[1].scale.y = (o.t % 3.9) < .12 ? .1 : 1;
     }
@@ -343,9 +343,9 @@
     N.root.rotation.y += Math.atan2(Math.sin(want - N.root.rotation.y), Math.cos(want - N.root.rotation.y)) * Math.min(1, dt * 8);
     const gy = g(() => groundAt(o.x, o.z), 0); N.root.position.set(o.x, gy, o.z); o.lbl.pos.set(o.x, gy + 3.3, o.z);
     const w = o.wph || 0, [aL, aR] = N.arms, [lL, lR] = N.legs, [eL, eR] = N.elbows || [];
-    if (moving){ lL.rotation.set(Math.sin(w) * .6, 0, 0); lR.rotation.set(-Math.sin(w) * .6, 0, 0); aL.rotation.set(-.25 - Math.sin(w) * .4, 0, .38); aR.rotation.set(-.25 + Math.sin(w) * .4, 0, -.38); N.body.position.y = Math.abs(Math.sin(w)) * .05; N.body.rotation.z = Math.sin(w) * .07; }
-    else { lL.rotation.set(0, 0, 0); lR.rotation.set(0, 0, 0); aL.rotation.set(-.32, 0, .36); aR.rotation.set(-.32, 0, -.36); N.body.position.y = Math.sin(o.t * 2) * .01; N.body.rotation.z = 0; }
-    if (eL){ eL.rotation.set(-1.22, 0, -.32); eR.rotation.set(-1.22, 0, .32); }
+    if (moving){ lL.rotation.set(Math.sin(w) * .6, 0, 0); lR.rotation.set(-Math.sin(w) * .6, 0, 0); aL.rotation.set(-.12 - Math.sin(w) * .5, 0, .5); aR.rotation.set(-.12 + Math.sin(w) * .5, 0, -.5); N.body.position.y = Math.abs(Math.sin(w)) * .05; N.body.rotation.z = Math.sin(w) * .07; }
+    else { lL.rotation.set(0, 0, 0); lR.rotation.set(0, 0, 0); aL.rotation.set(NW_REST.sx, 0, NW_REST.sz); aR.rotation.set(NW_REST.sx, 0, -NW_REST.sz); N.body.position.y = Math.sin(o.t * 2) * .01; N.body.rotation.z = 0; }
+    if (eL){ const x = moving ? -.6 : NW_REST.ex, z = moving ? -.1 : NW_REST.ez; eL.rotation.set(x, 0, z); eR.rotation.set(x, 0, -z); }
     const talkNow = talking && talking.who === o.id; N.mouth.scale.y = talkNow ? .02 + Math.abs(Math.sin(o.t * 12)) * .05 : .018;
     N.eyes[0].scale.y = N.eyes[1].scale.y = (o.t % 3.9) < .12 ? .1 : 1;
     return true;
@@ -364,7 +364,8 @@
 
   /* ---------- talking: the dialog box itself is in js/89-quest-ui.js (XQuest.ui.say) ---------- */
   let talking = null;
-  const lineText = l => typeof l[1] === 'function' ? g(l[1], '') : l[1];
+  /* translated here, whole: the dialog box types the line out letter by letter, and half a Chinese sentence is not in the dictionary */
+  const lineText = l => { const t = typeof l[1] === 'function' ? g(l[1], '') : l[1]; return g(() => XI18N.t(t), t); };
   function say(lines, npc, done){
     const ui = XQuest.ui; if (!ui || !ui.say){ if (done) done(); return; }
     talking = {npc, who:npc};
@@ -438,14 +439,7 @@
         if (carLocked() && !g(() => driving, null) && g(() => nearestCar(), null)) return '还不能开车 · 先跟小满学姐完成新生报到';
         return '';
       },
-      target(){
-        /* wanted and never shaken them off before: the compass goes straight to the paint shop at Bell (js/13-outskirts.js XSPRAY) */
-        const hs = heatSpray(); if (hs) return hs;
-        const t = base.target(); if (t) return t;
-        if (g(() => mission.on, false) || S.quiet === 'all' || S.hideQ) return null;   /* 收起主线: the compass is yours */
-        return target();
-      },
-      frame(dt, T){ if (base.frame) base.frame(dt, T); npcFrame(dt, T); if (XQuest.ui && XQuest.ui.frame) g(() => XQuest.ui.frame(dt, T)); }
+      frame(dt, T){ if (base.frame) base.frame(dt, T); heatTip(); npcFrame(dt, T); if (XQuest.ui && XQuest.ui.frame) g(() => XQuest.ui.frame(dt, T)); }
     }); }
   /* F next to an npc talks instead of getting into a car */
   if (typeof doF === 'function'){
@@ -479,11 +473,10 @@
     const o = NPC[who], a = o ? [o.x, o.z] : npcAt(who); if (!a) return false;
     const [px, pz] = here(); return Math.hypot(px - a[0], pz - a[1]) < 15;
   }
-  /* the first chase: until you have once driven into the paint shop, any wanted stars send the compass there, with one tip */
-  function heatSpray(){
-    if (!(g(() => heat, 0) >= 1) || g(() => prog.ach.repaint, true) || !window.XSPRAY) return null;   /* a real star (js/80-gta.js: stars = floor(heat)), not just a warning */
-    if (!S.flags.heat1){ flag('heat1'); g(() => toast('被保安盯上了！', '先拐几个弯、穿过树林，甩开保安的视线，再开进 Bell Avenue 的喷漆车间换个颜色。指南针带你去', 4600)); }
-    return {x:XSPRAY.door.x, z:XSPRAY.door.z, label:'甩开保安视线 · 再开进 Bell 喷漆车间'};
+  /* the first chase: one tip about the paint shop (the arrow goes there while you are wanted, js/ui-goal.js) */
+  function heatTip(){
+    if (!(g(() => heat, 0) >= 1) || g(() => prog.ach.repaint, true) || !window.XSPRAY || S.flags.heat1) return;   /* a real star (js/80-gta.js: stars = floor(heat)), not just a warning */
+    flag('heat1'); g(() => toast('被保安盯上了！', '先拐几个弯、穿过树林，甩开保安的视线，再开进 Bell Avenue 的喷漆车间换个颜色。开着自己的车时箭头会指过去', 4600));
   }
   /* where the compass points: the step's place, or the npc to see */
   function target(){
@@ -504,7 +497,7 @@
   const ringsOff = () => false;
 
   /* ---------- the intro: the first time a new player goes into 奶娃 mode ---------- */
-  const GATE = {x:96, z:242, h:Math.PI};   /* just inside the main gate (the 南门 spawn of walk mode), facing up the axis toward A3 */
+  const [gateX, gateZ, gateH] = campusAt([96, 242, Math.PI]), GATE = {x:gateX, z:gateZ, h:gateH};   /* just inside the main gate (the 南门 spawn of walk mode), facing up the axis toward A3 */
   function placeAtGate(){
     if (g(() => driving, null)) g(() => leaveCar());
     nw.x = GATE.x; nw.z = GATE.z; nw.h = GATE.h; nw.y = g(() => groundAt(nw.x, nw.z), 0); nw.state = 'idle'; nw.air = false;
@@ -517,11 +510,15 @@
     msg('mom_arrive');
     setTimeout(() => { const c = chOf(1); if (c && S.ch === 1 && S.ph === 'meet' && !talking) talk('xiaoman'); }, 700);
   }
-  function playIntro(force){
+  /* o.woke: the giant dream (js/89-giant-intro.js) just ended, so the cabin shot is where he wakes up */
+  function playIntro(force, o){
     if (!force){ S.intro = true; S.intro2 = true; save(); }
-    if (window.XCine && XCine.play){ placeAtGate(); if (XCine.play('intro', {quick:!force, onDone:force ? null : afterIntro})) return; }
+    if (window.XCine && XCine.play){ placeAtGate(); if (XCine.play('intro', {quick:!force, woke:!!(o && o.woke), onDone:force ? null : afterIntro})) return; }
     if (!force) afterIntro();
   }
+  /* a brand-new player's first minute is a dream first: 20 s as a giant in front of A3 (js/89-giant-intro.js). take() says it has
+     the opening now (it calls playIntro(false, {woke:true}) when the dream is over); false = play the film as before */
+  const giantTake = () => g(() => !!(window.XGiantIntro && XGiantIntro.take()), false);
   /* 仓库主人：「每个人下次第一次进游戏都安排那个飞机动画」. Returning players (and testers who already have a quest state) see the
      opening once more, the first time they come into 奶娃 mode after this release: after the cloud sync (so two devices don't each
      decide on their own, and a veteran's welcome card waits for it), only right after coming in (never in the middle of play), never
@@ -530,7 +527,7 @@
   function introAgain(){
     if (S.intro2 || !ready || mode !== 'naiwa' || talking || g(() => XCine.busy, false) || g(() => indoorNow(), false)) return;
     if (performance.now() - enterT > 20000) return;   /* came in a while ago (a slow cloud sync): not in the middle of play */
-    if (S.born === 'new' && !S.intro){ playIntro(false); return; }
+    if (S.born === 'new' && !S.intro){ if (!giantTake()) playIntro(false); return; }
     S.intro2 = true; save();
     const done = () => {
       placeAtGate(); diaryAdd('intro', null, {c:0});
@@ -544,6 +541,7 @@
   function introNew(){
     if (S.born !== 'new' || S.intro || mode !== 'naiwa' || talking) return;
     if (g(() => indoorNow(), false) || g(() => XWard.on, false) || g(() => XCine.busy, false)) return;
+    if (giantTake()) return;
     playIntro(false);
   }
   /* the opening is about to play: the veteran's welcome card waits for it (js/89-quest-ui.js) */

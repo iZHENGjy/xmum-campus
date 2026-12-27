@@ -78,9 +78,7 @@
       b.addEventListener('click', open);
       const full = document.getElementById('tFull');
       if (fb) fb.insertBefore(b, full && full.parentNode === fb ? full.nextSibling : fb.firstChild); else t.parentNode.insertBefore(b, t.nextSibling); } }
-  { const head = document.querySelector('#gxpause .shop-h');
-    if (head){ const b = document.createElement('button'); b.type = 'button'; b.className = 'gd-pill tc-pill'; b.id = 'gxpTouch'; b.innerHTML = ICON + '操作';
-      b.setAttribute('aria-label', '手机操作设置'); b.addEventListener('click', open); head.appendChild(b); } }
+  { const b = document.getElementById('gxpTouch'); if (b){ b.hidden = false; b.addEventListener('click', open); } }
 
   /* long-pressing a button or the stick never opens the browser's menu */
   for (const el of [document.getElementById('joy'), document.getElementById('acts')]) if (el) el.addEventListener('contextmenu', e => e.preventDefault());

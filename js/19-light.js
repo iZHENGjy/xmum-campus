@@ -18,7 +18,10 @@ const XTone = (() => {
       vec3 c = max( color, vec3( 0.0 ) );
       vec3 f = sqrt( ACESFilmicToneMapping( c * c ) );
       f = max( mix( vec3( dot( f, vec3( .2126, .7152, .0722 ) ) ), f, 1.1 ), vec3( 0.0 ) );   /* ACES greys out bright colours a little: give some back */
-      return mix( min( c, vec3( 1.0 ) ), f, ${K.toFixed(3)} );
+      vec3 s = mix( c, 1.0 - 0.4 * exp( - ( c - 0.6 ) / 0.4 ), step( 0.6, c ) );   /* the unfiltered half rolls off softly above .6 instead of clipping, so sunlit white walls keep their joints and shade */
+      vec3 o = mix( s, f, ${K.toFixed(3)} );
+      float n = max( o.g - max( o.r, o.b ), 0.0 );                                  /* neon green: pull it toward olive */
+      return o + vec3( 0.16, - 0.22, 0.0 ) * n;
     }`);
   const T = {on:false, ex:1.08, K};
   const mats = () => { scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); };
@@ -77,7 +80,8 @@ const XLight = (() => {
       vec2 xlTo = cameraPosition.xz - xlC.xz; float xlD = max(length(xlTo), 1.0); vec2 xlDir = xlTo / xlD, xlSide = vec2(-xlDir.y, xlDir.x);
       float xlL = min(xlS * 2.4, xlD * .55);
       vec2 xlP = xlC.xz + xlSide * position.x * xlS * .17 + xlDir * (.5 - position.z * .5) * xlL;
-      vec4 mvPosition = viewMatrix * vec4(xlP.x, xlC.y + .02, xlP.y, 1.0);
+      vec3 xlN = normalize(instanceMatrix[1].xyz + vec3(0.0, 1e-4, 0.0));   /* lie along the slope the pool lies on, or the ground cuts the streak off in a straight line */
+      vec4 mvPosition = viewMatrix * vec4(xlP.x, xlC.y + .02 - dot(xlN.xz, xlP - xlC.xz) / max(xlN.y, .5), xlP.y, 1.0);
       gl_Position = projectionMatrix * mvPosition;`);
   };
   const streaks = glowSets.map(g => {
@@ -122,6 +126,6 @@ const XLight = (() => {
     npcBlobInit();
     if (npcBlob) npcBlob.visible = !renderer.shadowMap.enabled && mode !== 'orbit';
   }
-  return {tick, cloudU, streaks, halo, get npcBlob(){ return npcBlob; }};
+  return {tick, cloudU, streaks, streakMat, halo, get npcBlob(){ return npcBlob; }};
 })();
 { const base = gfxRender; gfxRender = function(dt, T){ XLight.tick(dt); base(dt, T); }; }

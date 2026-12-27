@@ -400,7 +400,7 @@ function exStart(kind){
   const streak = run ? ` · 连胜 ${run}，奖金 +${Math.min(5, run) * 10}%` : '', n = door.name;
   gxCallout(K.name, `去 ${n} 教学楼`, K.color);
   toast(K.name, ({
-    exam:exEasy() ? `期末卷在 ${n} 教学楼教室的讲台抽屉里（发金光的圈），${EX.limit} 秒内拿出来送回 A3。跟着指南针走，看见保安就蹲下躲`
+    exam:exEasy() ? `期末卷在 ${n} 教学楼教室的讲台抽屉里（发金光的圈），${EX.limit} 秒内拿出来送回 A3。跟着箭头走，看见保安就蹲下躲`
       : `期末卷藏在 ${n} 教学楼的某个抽屉或柜子里，${EX.limit} 秒内找出来送回 A3。办公室锁着，钥匙也得找`,
     hw:`DDL 过了，老师还在办公室批卷。${EX.limit} 秒内溜进 ${n} 教学楼，趁她低头把作业塞进桌前的作业筐`,
     phone:`同学的手机被没收了，锁在 ${n} 教学楼办公室的没收箱里。钥匙：保安腰上一把（淋他会掉），老师抽屉里一把`,
@@ -623,7 +623,7 @@ function exUpdate(dt, px, pz){
   else if (EX.got) line = '卷子到手 · 找出口';
   else if (EX.paper && EX.paper.lock) line = '撬开教室的讲台抽屉';
   else line = EX.hint ? `卷子在${LV.rooms[EX.hint].name}${EX.hint === 'O' && !EX.key && !EX.poOpen ? ' · 先找钥匙' : ''}` : `找卷子 ${exOpenSpots().length} 处`;
-  missionEl.textContent = TOUCH ? `${T} 秒 · ${line}` : `${T} 秒 · ${line} · ${K.name}`;      /* the phone HUD cuts long lines: time and the next step come first */
+  missionEl.textContent = line || K.name; missionEl.sub = `${T} 秒`;
   missionEl.classList.toggle('urgent', left < 15);
   if (k === 'exam' && EX.got && !ROOM.in && Math.hypot(px - EX_START.x, pz - EX_START.z) < 8) exFinish();
 }

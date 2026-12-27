@@ -8,7 +8,7 @@
  *   买齐了去送：送到的地方再弹一张卡，按 F 送到。报销（refund）把花的钱还给你，支线的奖励照常由 js/89-quest.js 发。
  *   第一次在某家店买某张单子的东西时，店里的人说一句话（gift，送火锅底料之类）。
  * 存档：都在主线存档的 flags 里（js/89-quest.js）：er_单子_东西 = 买的时间，er_单子_spent = 花了多少，er_单子_all = 买齐了，er_单子_done = 送到了。
- * 界面：任务条下面一行袋子（买到的亮、没买的灰、冷冻的带倒计时）；小地图上要去的店是黄点，买齐了送到的地方是绿点；
+ * 界面：暂停菜单里一行袋子（目标条上只写 🛒 几件、冰的还能放多久）（买到的亮、没买的灰、冷冻的带倒计时）；小地图上要去的店是黄点，买齐了送到的地方是绿点；
  *   主线这一步的指南针指最近的一家还要去的店（买齐了指送到的地方）。
  * 对外：window.XErrand = {active(), nextAt(id), count(id), bought(id, item), give(id, item, why), dev:{fill(id), clear(id)}}
  *   give：别的玩法里已经买到的东西直接算进单子（夜市猫山王挑战挑到真猫山王 → 老周那张单子），不再花钱、不记报销。 */
@@ -151,7 +151,7 @@
       }
     }); }
 
-  /* ---------- the bag line under the quest bar ---------- */
+  /* ---------- the bag line in the pause menu ---------- */
   { const st = document.createElement('style'); st.textContent = `
 .er-bag{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;margin-top:4px;padding:5px 8px;border-radius:10px;background:rgba(255,210,58,.14);border:1px solid rgba(201,150,20,.35);
   font-size:12px;line-height:1.35;color:var(--ink, #2b2a26);cursor:pointer;text-align:left;width:100%;box-sizing:border-box;font-family:inherit}
@@ -169,8 +169,7 @@ body.cine .er-bag{display:none}
     while (bags.length < act.length){
       const b = document.createElement('button'); b.type = 'button'; b.className = 'er-bag';
       b.addEventListener('click', () => { g(() => ac()); g(() => XGuide.open('diary')); });
-      const anchor = document.getElementById('qbar') || document.getElementById('mission');
-      if (!anchor) return; (bags.length ? bags[bags.length - 1] : anchor).after(b); bags.push(b);
+      const box = document.getElementById('pmBags'); if (!box) return; box.appendChild(b); bags.push(b);   /* in the pause menu; the goal bar shows 🛒 2/5 (js/ui-goal.js) */
     }
     bags.forEach((b, i) => {
       const id = act[i]; b.hidden = !id; if (!id) return;
@@ -185,7 +184,9 @@ body.cine .er-bag{display:none}
   setInterval(() => g(() => sync(false)), 250);
 
   window.XErrand = {
-    active:() => ACT.slice(), nextAt, count, bought:(id, item) => !!(E[id] && F()['er_' + id + '_' + item]),
+    active:() => ACT.slice(), nextAt, count,
+    /* the thing that melts first: seconds left, or null */
+    cold:id => { const L = (E[id] && !allIn(id) ? E[id].items : []).filter(it => it.cold && has(id, it)).map(it => it.cold - (now() - F()['er_' + id + '_' + it.id]) / 1000).filter(v => v > 0); return L.length ? Math.min(...L) : null; }, bought:(id, item) => !!(E[id] && F()['er_' + id + '_' + item]),
     give(id, item, why){
       const it = E[id] && E[id].items.find(x => x.id === item);
       if (!it || done(id) || has(id, it) || !active().includes(id)) return false;

@@ -82,8 +82,8 @@
     else if (!want && !tip.hidden) tip.hidden = true;
     if (!tip.hidden){
       /* under the top card, and under the car radio strip when it hangs there (it comes and goes with the car) */
-      const tb = D.querySelector('.topbar'), rd = D.getElementById('radio');
-      const y = Math.max(tb ? tb.getBoundingClientRect().bottom : 110, rd && !rd.hidden ? rd.getBoundingClientRect().bottom : 0);
+      const rd = D.getElementById('radio');
+      const y = Math.max(window.XHud ? XHud.bottom() : 110, rd && !rd.hidden ? rd.getBoundingClientRect().bottom : 0);
       tip.style.top = Math.round(y + 10) + 'px';
     }
     /* 不点也只挂 12 秒，下次进游戏再提示 */

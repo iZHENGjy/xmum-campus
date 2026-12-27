@@ -2,18 +2,21 @@
 'use strict';
 /* ---------- ramps ---------- */
 const rampMat = M('#e1b12c', {roughness:.6});
-const RAMPS = [[350, -5, -Math.PI / 2, 11, 6, 3.2],   /* the lake ramp: on the east shore, off the east road (the lake ring road now runs where it used to be) */
-  [360, 150, Math.PI, 11, 6, 3.2], [192, 190, Math.PI / 2, 12, 7, 3], [-564, 30, Math.PI, 11, 7, 3.2]].map(([x, z, h, L, W, H]) => {
-  const r = {x, z, fx:Math.sin(h), fz:Math.cos(h), L, W, H};
+/* the lake ramp stays by the lake; the others on level grass beside the car park road and the south-east lawn, and one on the west ring road */
+const rampPlace = (x0, z0, h0) => x0 === 350 ? [320, -80, 5.5] : x0 === 360 ? [354, 115, Math.PI] : x0 === 192 ? [284, 201, -Math.PI / 2] : [-581.4, -23, -3.03];
+const RAMPS = [[350, -5, -Math.PI / 2, 11, 6, 3.2],   /* the lake ramp: on the east shore, between the walk and the water */
+  [360, 150, Math.PI, 11, 6, 3.2], [192, 190, Math.PI / 2, 12, 7, 3], [-564, 30, Math.PI, 11, 7, 3.2]].map(([x0, z0, h0, L, W, H]) => {
+  const [x, z, h] = rampPlace(x0, z0, h0), r = {x, z, y:groundRaw(x, z), fx:Math.sin(h), fz:Math.cos(h), L, W, H};
   const sh = new THREE.Shape(); sh.moveTo(-L / 2, 0); sh.lineTo(L / 2, 0); sh.lineTo(L / 2, H); sh.closePath();
   const g = new THREE.ExtrudeGeometry(sh, {depth:W, bevelEnabled:false}); g.translate(0, 0, -W / 2);
-  const m = new THREE.Mesh(g, rampMat); m.position.set(x, 0, z); m.rotation.y = Math.atan2(-r.fz, r.fx); m.castShadow = m.receiveShadow = true; scene.add(m);
+  const m = new THREE.Mesh(g, rampMat); m.position.set(x, r.y, z); if (r.y) AZ.lifted.push({g:m, y:r.y}); m.rotation.y = Math.atan2(-r.fz, r.fx); m.castShadow = m.receiveShadow = true; scene.add(m);
   for (const sx of [-1, 1]){ const st = box(L * .98, .08, .5, M('#222222'), 0, 0, 0); st.position.set(0, 0, 0); m.add(st); st.position.set(0, H / 2 + .05, sx * (W / 2 - .25)); st.rotation.z = Math.atan2(H, L); }
   return r;
 });
-/* clear trees and lamps that grew on a ramp */
+/* clear trees and lamps that grew on a ramp or in the 45 m before it */
 for (const set of knockSets) set.spots.forEach((o, i) => {
-  if (RAMPS.some(r => { const dx = o.x - r.x, dz = o.z - r.z; return Math.abs(dx * r.fx + dz * r.fz) < r.L / 2 + 3 && Math.abs(dx * r.fz - dz * r.fx) < r.W / 2 + 3; })){
+  if (RAMPS.some(r => { const dx = o.x - r.x, dz = o.z - r.z; const u = dx * r.fx + dz * r.fz, v = Math.abs(dx * r.fz - dz * r.fx);
+    return Math.abs(u) < r.L / 2 + 3 && v < r.W / 2 + 3 || u < 0 && u > -45 && v < r.W / 2; })){   /* and out of its run-up */
     o.down = true; o.hidden = true; o.s = 0; setKnock(set, i, false, 0, 0);
   }
 });
@@ -25,10 +28,9 @@ function groundAt(x, z){
   const by = bridgeY(x, z); if (by) return by;   /* on the lake bridge (js/10-world.js) */
   for (const r of RAMPS){
     const dx = x - r.x, dz = z - r.z, u = dx * r.fx + dz * r.fz, v = dx * r.fz - dz * r.fx;
-    if (Math.abs(v) < r.W / 2 && u > -r.L / 2 && u < r.L / 2) return r.H * (u + r.L / 2) / r.L;
+    if (Math.abs(v) < r.W / 2 && u > -r.L / 2 && u < r.L / 2) return r.H * (u + r.L / 2) / r.L + (AZ.flat ? 0 : r.y);
   }
-  for (const L of lakes) if (inPoly(x, z, L)) return -.9;
-  const ty = lkTierY(x, z); if (ty) return ty;   /* the grass tiers behind 音乐岛 (js/09-lakeside.js) */
+  for (const L of lakes) if (inPoly(x, z, L)) return (AZ.flat ? 0 : WATER_Y) - .9;
   return typeof terrainY === 'function' ? terrainY(x, z) : 0;   /* hills: js/12-terrain.js */
 }
 
@@ -373,13 +375,14 @@ function nwRoofRing(kind, shape){
     const s = sh.s || 1, y0 = roofAt(seat[0], seat[2]), top = seat[1] + S * (s * 1.825 - NW_SIT_DROP);
     if (y0 == null || y0 < seat[1] + .6 || y0 > top - .3) return null;     /* no roof over the seat, or the head fits under it */
     const at = (th, y, off) => { const p = nwOnBody(th, ((y - seat[1]) / S + NW_SIT_DROP) / s, off); return [seat[0] + S * s * p[0], seat[2] + S * s * p[2]]; };
-    const pts = [], N = 32;
+    /* a roof as low as the shoulders: the arms reach out over the windscreen, so only the part behind them is sealed */
+    const yb = ((y0 - seat[1]) / S + NW_SIT_DROP) / s, low = yb > .9 && yb < 1.42, pts = [], N = 32;
     for (let i = 0; i < N; i++){
-      const th = i / N * Math.PI * 2; let y = y0;
+      const th = low ? 1.75 + i / (N - 1) * (Math.PI * 2 - 3.5) : i / N * Math.PI * 2; let y = y0;
       for (let k = 0; k < 3; k++){ const [x, z] = at(th, y, .02), r = roofAt(x, z); if (r == null) break; y = r; }   /* follow the curve of the roof */
-      const [x, z] = at(th, y, .03); pts.push(new THREE.Vector3(x, y + .012, z));
+      const [x, z] = at(th, y, low && (i === 0 || i === N - 1) ? -.05 : .03); pts.push(new THREE.Vector3(x, y + .012, z));
     }
-    const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 64, .05, 6, true); g.keep = true;
+    const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, !low), 64, .05, 6, !low); g.keep = true;
     return g;
   });
 }
@@ -389,30 +392,108 @@ function nwRingOn(c, shape){
   if (!c.ringM){ c.ringM = new THREE.Mesh(g, CAR_MAT.trim); c.body.add(c.ringM); }
   c.ringM.geometry = g; c.ringM.visible = true;
 }
-makeCar('sedan', '#c0392b', 104, 197, Math.PI);
-makeCar('bus', '#f4f1ea', ...P(1080, 855), Math.PI / 2);
-makeCar('sedan', '#2d5d8a', ...P(1300, 855), Math.PI / 2);
-makeCar('sedan', '#1f1f22', ...P(1000, 258), -Math.PI / 2);
-makeCar('sedan', '#f0eee8', ...P(1580, 620), Math.PI);
-makeCar('cart', '#3f8a5a', ...P(1060, 668), Math.PI / 2);
-makeCar('cart', '#f0eee8', ...P(1530, 250), 0);
-makeCar('cart', '#3f8a5a', ...P(300, 730), Math.PI / 2);
+makeCar('sedan', '#c0392b', ...kerbNear(104, 232));
+makeCar('bus', '#f4f1ea', ...kerbNear(45, 240));
+makeCar('sedan', '#2d5d8a', ...kerbNear(190, 236));
+makeCar('sedan', '#1f1f22', ...kerbNear(12, -108, 'road'));
+makeCar('sedan', '#f0eee8', ...kerbNear(360, 108, 'road'));
+makeCar('cart', '#3f8a5a', ...campusAt([48, 138, Math.PI / 2]));
+makeCar('cart', '#f0eee8', ...kerbNear(330, -112, 'road'));
+makeCar('cart', '#3f8a5a', ...kerbNear(-408, 175, 'road'));
 function carCircles(c, x, z, h){
   const n = c.kind === 'bus' ? 3 : 2, fx = Math.sin(h), fz = Math.cos(h), half = c.T.L / 2 - c.T.W / 2, out = [];
   for (let i = 0; i < n; i++){ const o = n === 1 ? 0 : -half + 2 * half * i / (n - 1); out.push([x + fx * o, z + fz * o]); }
   return out;
 }
-function carBlocked(c, x, z, h){
-  const r = c.T.W / 2 + .1;
-  return carCircles(c, x, z, h).some(([px, pz]) => outOfMap(px, pz, r) || hitsBuilding(px, pz, r));
+/* ---------- what a car runs into ----------
+   A car is a capsule: a line down its middle, W / 2 + .1 thick. carNear lists the solid things about, carTouch says which of them the car would be in at
+   (x, z, h), as [nx, nz, depth]: the way out of that face and how far. Without `out` it only answers yes or no. */
+function carNear(x, z, reach){
+  const out = [];
+  for (const c of colliders){ if (c.dead) continue; const r = reach + (c.t ? c.r : c.hx + c.hz), dx = c.cx - x, dz = c.cz - z; if (dx < r && dx > -r && dz < r && dz > -r) out.push(c); }
+  GR.near(x, z, reach, out);   /* parked cars, js/09-grounds.js */
+  return out;
+}
+function carTouch(c, x, z, h, near, out){
+  const r = c.T.W / 2 + .1, half = Math.max(0, c.T.L / 2 - c.T.W / 2), fx = Math.sin(h), fz = Math.cos(h);
+  for (const [px, pz] of carCircles(c, x, z, h)) if (outOfMap(px, pz, r)){ if (!out) return true; edgeTouch(px, pz, r, out); }
+  for (const k of near){
+    if (k.dead) continue;
+    if (k.t){
+      const dx = x - k.cx, dz = z - k.cz, u = Math.max(-half, Math.min(half, -(dx * fx + dz * fz))), qx = dx + fx * u, qz = dz + fz * u, d2 = qx * qx + qz * qz, R = r + k.r;
+      if (d2 >= R * R) continue; if (!out) return true;
+      const d = Math.sqrt(d2); out.push(d > 1e-4 ? [qx / d, qz / d, R - d, k] : [-fx, -fz, R, k]); continue;
+    }
+    /* in the frame of the box: the car's middle (lx, lz) and heading (ax, az) */
+    const dx = x - k.cx, dz = z - k.cz, lx = dx * k.c - dz * k.s, lz = dx * k.s + dz * k.c, ax = fx * k.c - fz * k.s, az = fx * k.s + fz * k.c;
+    if (Math.abs(lx) >= k.hx + r + Math.abs(ax) * half || Math.abs(lz) >= k.hz + r + Math.abs(az) * half) continue;
+    let nx = 0, nz = 0, dep = 0;
+    const take = (u, v, d) => { if (d > dep){ dep = d; nx = u; nz = v; } };
+    for (let e = -1; e < 2; e += 2){   /* the two round ends against the box */
+      const qx = lx + ax * half * e, qz = lz + az * half * e, ox = Math.abs(qx) - k.hx, oz = Math.abs(qz) - k.hz, sx = qx < 0 ? -1 : 1, sz = qz < 0 ? -1 : 1;
+      if (ox > 0 && oz > 0){ const d = Math.hypot(ox, oz); if (d < r) take(ox / d * sx, oz / d * sz, r - d); }
+      else if (ox > oz){ if (ox < r) take(sx, 0, r - ox); } else if (oz < r) take(0, sz, r - oz);
+    }
+    if (!dep) for (let i = -1; i < 2; i += 2) for (let j = -1; j < 2; j += 2){   /* the corners of the box against the car's side */
+      const qx = lx - k.hx * i, qz = lz - k.hz * j, u = -(qx * ax + qz * az); if (u < -half || u > half) continue;
+      const vx = qx + ax * u, vz = qz + az * u, d = Math.hypot(vx, vz); if (d < r && d > 1e-6 && vx * i + vz * j > 0) take(vx / d, vz / d, r - d);
+    }
+    if (!dep){   /* a thin wall right across the middle of the car */
+      let t0 = -half, t1 = half; for (const [q, a, w] of [[lx, ax, k.hx], [lz, az, k.hz]]){ if (Math.abs(a) < 1e-9){ if (Math.abs(q) > w) t0 = 1e9; continue; } const m = (-w - q) / a, n = (w - q) / a; t0 = Math.max(t0, Math.min(m, n)); t1 = Math.min(t1, Math.max(m, n)); }
+      if (t0 <= t1){ const X = k.hx + r + Math.abs(ax) * half - Math.abs(lx), Z = k.hz + r + Math.abs(az) * half - Math.abs(lz); X < Z ? take(lx < 0 ? -1 : 1, 0, X) : take(0, lz < 0 ? -1 : 1, Z); }
+    }
+    if (!dep) continue; if (!out) return true;
+    out.push([nx * k.c + nz * k.s, nz * k.c - nx * k.s, dep, k]);
+  }
+  return !!out && out.length > 0;
+}
+/* the rim of the map has known sides; the rest of MAP.wall (the campus fence, the swing's feet) only says yes or no, so feel round for the open side */
+function edgeTouch(x, z, r, out){
+  const n = out.length;
+  if (x - r < MAP.x0) out.push([1, 0, MAP.x0 - x + r]); if (x + r > MAP.x1) out.push([-1, 0, x + r - MAP.x1]);
+  if (z - r < MAP.z0) out.push([0, 1, MAP.z0 - z + r]); if (z + r > MAP.z1) out.push([0, -1, z + r - MAP.z1]);
+  if (out.length > n) return;
+  for (const e of [.04, .12, .3, .7, 1.5]){ let u = 0, v = 0; for (let k = 0; k < 16; k++){ const s = Math.sin(k * Math.PI / 8), c = Math.cos(k * Math.PI / 8); if (!outOfMap(x + s * e, z + c * e, r)){ u += s; v += c; } } const l = Math.hypot(u, v); if (l > .3){ out.push([u / l, v / l, e]); return; } }
+}
+function carBlocked(c, x, z, h){ return carTouch(c, x, z, h, carNear(x, z, c.T.L / 2 + .2)); }
+/* the car is in something (its tail swung into a wall as it turned, or another car pushed it): ease it out along the faces it is in */
+function carEaseOut(c, near, h0){
+  const x0 = c.x, z0 = c.z, T = [];
+  for (let k = 0; k < 10; k++){ T.length = 0; if (!carTouch(c, c.x, c.z, c.h, near, T)) return; let q = T[0]; for (const t of T) if (t[2] > q[2]) q = t; c.x += q[0] * (q[2] + .004); c.z += q[1] * (q[2] + .004); if (Math.hypot(c.x - x0, c.z - z0) > 2) break; }
+  if (!carTouch(c, c.x, c.z, c.h, near)) return;
+  c.x = x0; c.z = z0; if (!carTouch(c, x0, z0, h0, near)){ c.h = h0; return; }   /* no room to turn here */
+  for (const rr of [.3, .6, 1, 1.6, 2.4, 3.5]) for (let a = 0; a < 8; a++){ const x = c.x + Math.cos(a * .785) * rr, z = c.z + Math.sin(a * .785) * rr; if (!carBlocked(c, x, z, c.h)){ c.x = x; c.z = z; return; } }
+}
+/* move the car for dt. At a wall the speed into it goes, the speed along it stays: it slides. Returns {vn, k, nx, nz}: how hard it hit and that face, k = 0 a scrape ... 1 a hit; null when it touched nothing */
+const RUB = .05, _hits = [];
+function carSlide(c, dt, near){
+  let left = dt, res = null; const v0 = Math.hypot(c.vx, c.vz), faces = [];
+  for (let k = 0; k < 5 && left > 1e-5; k++){
+    const n = Math.max(1, Math.ceil(Math.hypot(c.vx, c.vz) * left / .45)), sx = c.vx * left / n, sz = c.vz * left / n; let i = 0;
+    while (i < n && !carTouch(c, c.x + sx, c.z + sz, c.h, near)){ c.x += sx; c.z += sz; i++; }
+    if (i === n) break;
+    let lo = 0, hi = 1; for (let q = 0; q < 5; q++){ const m = (lo + hi) / 2; if (carTouch(c, c.x + sx * m, c.z + sz * m, c.h, near)) hi = m; else lo = m; }
+    _hits.length = 0; carTouch(c, c.x + sx * hi, c.z + sz * hi, c.h, near, _hits);
+    c.x += sx * lo; c.z += sz * lo; left *= 1 - (i + lo) / n;
+    let any = false;
+    for (const [nx, nz] of _hits){ const vn = c.vx * nx + c.vz * nz; if (vn >= -1e-7) continue; any = true; faces.push([nx, nz]);
+      if (!res || -vn > res.vn) res = {vn:-vn, k:smooth01(.28, .6, -vn / Math.max(v0, .01)), nx, nz}; c.vx -= vn * nx; c.vz -= vn * nz; }
+    /* a hair's breadth off the face, so sliding along it does not catch on it again */
+    for (const [nx, nz] of _hits){ const e = any ? .004 : .03; if (!carTouch(c, c.x + nx * e, c.z + nz * e, c.h, near)){ c.x += nx * e; c.z += nz * e; } }
+    if (faces.some(f => c.vx * f[0] + c.vz * f[1] < -1e-3)){ c.vx = c.vz = 0; res = res || {vn:0, k:0, nx:0, nz:0}; break; }   /* the corner between two walls */
+  }
+  if (!res) return null;
+  const v = Math.hypot(c.vx, c.vz), hard = smooth01(3, 6, res.vn), f = v > 0 ? Math.max(0, 1 - RUB * res.vn / v) * (1 - hard * .75 * smooth01(.78, .94, res.vn / Math.max(v0, .01))) : 0;   /* rubbing along it; nearly head-on it stops */
+  c.vx = c.vx * f + res.nx * res.vn * .2 * hard * res.k; c.vz = c.vz * f + res.nz * res.vn * .2 * hard * res.k;
+  return res;
 }
 let driving = null, camShake = 0;
 function updateCar(c, dt, inp){
-  const T = c.T;
+  const T = c.T, h0 = c.h;
   let fx = Math.sin(c.h), fz = Math.cos(c.h), rx = fz, rz = -fx;
   let vf = c.vx * fx + c.vz * fz, vl = c.vx * rx + c.vz * rz;
   const wasWet = c.wet; c.wet = lakes.some(L => inPoly(c.x, c.z, L));
-  if (c.wet && !wasWet && Math.hypot(c.vx, c.vz) > 4){ sfx.splash(); for (let i = 0; i < 14; i++) spawnPart('dust', c.x + (rnd() - .5) * 4, .5, c.z + (rnd() - .5) * 4, 2.5, {vx:(rnd() - .5) * 8, vy:6 + rnd() * 6, vz:(rnd() - .5) * 8, g:18, life:1, op:.9, color:'#cfeaf5'}); }
+  if (c.wet && !wasWet && Math.hypot(c.vx, c.vz) > 4){ sfx.splash(); for (let i = 0; i < 14; i++) spawnPart('dust', c.x + (rnd() - .5) * 4, (AZ.flat ? 0 : WATER_Y) + .5, c.z + (rnd() - .5) * 4, 2.5, {vx:(rnd() - .5) * 8, vy:6 + rnd() * 6, vz:(rnd() - .5) * 8, g:18, life:1, op:.9, color:'#cfeaf5'}); }
   if (!c.air){
     const thr = c.wrecked ? 0 : inp.thr;
     if (thr > 0) vf += T.acc * thr * dt * (vf < -.5 ? 2.5 : 1) * (c.wet ? .35 : 1);
@@ -420,42 +501,34 @@ function updateCar(c, dt, inp){
     else vf -= Math.sign(vf) * Math.min(Math.abs(vf), 2.2 * dt);
     vf -= vf * (.1 + (c.wet ? 1.5 : 0)) * dt;
     vf = Math.max(-T.maxV * .35, Math.min(T.maxV, vf));
-    vl -= vl * Math.min(1, (inp.brake ? 1.1 : T.grip) * dt);
+    const v2 = vf * vf + vl * vl; vl -= vl * Math.min(1, (inp.brake ? 1.1 : T.grip) * dt);
+    if (c.rubT > 0 && !inp.brake && Math.abs(vf) > 1) vf = Math.sign(vf) * Math.min(T.maxV, Math.sqrt(Math.max(0, v2 - vl * vl)));   /* along a wall the tyres turn the car's speed, they do not eat it */
     if (inp.brake) vf -= vf * .55 * dt;
     c.steer += (inp.steer * T.steer - c.steer) * Math.min(1, dt * 7);
     const se = c.steer / (1 + Math.abs(vf) * .025);
     c.vx = fx * vf + rx * vl; c.vz = fz * vf + rz * vl;
     c.h += vf / T.wb * Math.tan(se) * dt * (inp.brake ? 1.9 : 1);
     fx = Math.sin(c.h); fz = Math.cos(c.h); rx = fz; rz = -fx;
-    c.slip = Math.abs(c.vx * rx + c.vz * rz);
+    c.slip = c.rubT > 0 ? 0 : Math.abs(c.vx * rx + c.vz * rz);   /* rubbing along a wall is not a drift: no points for it */
     if (c.slip > 3.5 && !c.wet){ for (const sx of [-1, 1]) skidAt(c.x - fx * T.wb / 2 + rx * sx * (T.W / 2 - .1), c.z - fz * T.wb / 2 + rz * sx * (T.W / 2 - .1), c.h, c.y); }
   } else c.slip = 0;
   c.crashCd -= dt;
-  if (carBlocked(c, c.x, c.z, c.h)){
-    outer: for (const rr of [.3, .6, 1, 1.6, 2.4, 3.5]) for (let a = 0; a < 8; a++){
-      const x = c.x + Math.cos(a * .785) * rr, z = c.z + Math.sin(a * .785) * rr;
-      if (!carBlocked(c, x, z, c.h)){ c.x = x; c.z = z; break outer; }
-    }
-  }
-  const ox = c.x, oz = c.z, wedged = false;
-  const nSub = Math.max(1, Math.ceil(Math.hypot(c.vx, c.vz) * dt / .7));
-  let hit = false;
-  for (let si = 1; si <= nSub; si++){
-    const nx2 = ox + c.vx * dt * si / nSub, nz2 = oz + c.vz * dt * si / nSub;
-    if (!wedged && carBlocked(c, nx2, nz2, c.h)){ hit = true; break; }
-    c.x = nx2; c.z = nz2;
-  }
-  if (hit){
-    const rem = dt * .9, okX = !carBlocked(c, c.x + c.vx * rem, c.z, c.h), okZ = !carBlocked(c, c.x, c.z + c.vz * rem, c.h);
-    let impact;
-    if (okX && !okZ){ impact = Math.abs(c.vz); c.x += c.vx * rem; c.vz *= -.25; c.vx *= .975; }
-    else if (okZ && !okX){ impact = Math.abs(c.vx); c.z += c.vz * rem; c.vx *= -.25; c.vz *= .975; }
-    else { impact = Math.hypot(c.vx, c.vz); c.vx *= -.3; c.vz *= -.3; }
+  FENCE.ram(c, dt, inp);   /* the campus fence gives way (js/13-fence.js) */
+  const near = THIN.ram(c, dt, inp, carNear(c.x, c.z, T.L / 2 + 4 + Math.hypot(c.vx, c.vz) * dt));   /* court fences, hoops and light masts go over (js/13-thin.js) */
+  c.rubT = Math.max(0, (c.rubT || 0) - dt); c.rubS = Math.max(0, (c.rubS || 0) - dt);
+  if (carTouch(c, c.x, c.z, c.h, near)) carEaseOut(c, near, h0);
+  const bump = c.vx || c.vz ? carSlide(c, dt, near) : null;
+  if (bump){
+    c.rubT = .12;
+    /* the nose (or the tail, backing up) comes round along the wall */
+    const d = c.vx * fx + c.vz * fz < 0 ? -1 : 1, into = -(fx * bump.nx + fz * bump.nz) * d, sp1 = Math.hypot(c.vx, c.vz);
+    if (into > 0 && into < .87 && sp1 > .5){ const side = Math.sign(fx * bump.nz - fz * bump.nx) || 1, turn = Math.min(Math.asin(into), 3 * Math.min(1, sp1 / 5) * dt) * side * d, h1 = c.h - turn; if (!carTouch(c, c.x, c.z, h1, near)) c.h = h1; }
+    const impact = bump.vn * bump.k;   /* only the speed into the wall counts: a scrape is not a crash */
     if (impact > 5 && c.crashCd <= 0){
       c.crashCd = .35;
       sfx.crash(Math.min(1, impact / 25)); dustBurst(c.x + fx * T.L / 2, 1, c.z + fz * T.L / 2, 5, 3);
       if (c === driving){ camShake = Math.min(2.5, impact / 10); judgeCrash(c, impact); }
-    }
+    } else if (bump.vn > 1.5 && c === driving && !(c.rubS > 0)){ c.rubS = .25; sfx.thud(Math.min(.5, bump.vn / 14)); camShake = Math.max(camShake, Math.min(.3, bump.vn / 24)); }
   }
   const sp = Math.hypot(c.vx, c.vz);
   if (sp > 4){
@@ -590,8 +663,8 @@ function updateFoot(dt){
     const fst = footBlocked(nw.x, nw.z);
     if (fst || !footBlocked(nw.x + dx * v, nw.z)) nw.x += dx * v;
     if (fst || !footBlocked(nw.x, nw.z + dz * v)) nw.z += dz * v;
-    nw.spd = v / dt; nw.walkT += dt * (run ? 13 : 9);
-    if (Math.floor(nw.walkT / Math.PI) !== Math.floor((nw.walkT - dt * (run ? 13 : 9)) / Math.PI)) knockAround(nw.x, nw.z, 1.6, nw.x - dx, nw.z - dz);
+    nw.spd = v / dt; nw.walkT += dt * (run ? 16 : 11.5);
+    if (Math.floor(nw.walkT / Math.PI) !== Math.floor((nw.walkT - dt * (run ? 16 : 11.5)) / Math.PI)) knockAround(nw.x, nw.z, 1.6, nw.x - dx, nw.z - dz);
   }
   const g = groundAt(nw.x, nw.z);
   if (nw.air){ nw.vy -= 24 * dt; nw.y += nw.vy * dt; if (nw.y <= g){ nw.y = g; nw.air = false; if (nw.vy < -8){ sfx.thud(.4); dustBurst(nw.x, .3, nw.z, 3, 2); } } }
@@ -602,12 +675,12 @@ function shoreNear(x, z){
     const px = x + Math.cos(a / 16 * 6.283) * r, pz = z + Math.sin(a / 16 * 6.283) * r;
     if (!footBlocked(px, pz)) return [px, pz];
   }
-  return [114, 200];
+  return campusNew(114, 200);
 }
 function footAction(k){
   if (driving || nw.state === 'fly' || nw.state === 'flop') return;
   if (k === 'jump' && !nw.air && nw.state !== 'laugh' && nw.state !== 'pose'){ nw.air = true; nw.vy = 8.5; sfx.boing(); }
   if (k === 'laugh' && !nw.air){ nw.state = 'laugh'; nw.t = 0; sfx.laugh(); }
   if (k === 'pose' && !nw.air){ nw.state = 'pose'; nw.t = 0; sfx.sparkle();
-    for (const n of npcs) if (n.state === 'walk' && Math.hypot(n.x - nw.x, n.z - nw.z) < 20) spawnPart('heart', n.x, 2.5, n.z, .8, {vy:2, life:1.4, op:1, color:'#ff6fa3'}); }
+    for (const n of npcs) if (n.state === 'walk' && Math.hypot(n.x - nw.x, n.z - nw.z) < 20) spawnPart('heart', n.x, groundAt(n.x, n.z) + 2.5, n.z, .8, {vy:2, life:1.4, op:1, color:'#ff6fa3'}); }
 }

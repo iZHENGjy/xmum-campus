@@ -134,14 +134,14 @@
   }
   function camAdd(c, dt){
     const other = !c || (window.XJumps && XJumps.cam) || c.loopRide;
-    if (!fx || other){ C.back = C.bv = 0; C.fov = 0; return; }
+    camRig.pull = 0; if (!fx || other){ C.back = C.bv = 0; C.fov = 0; return; }
     C.t += dt;
     const want = clamp(S.acc * .045, -1.5, 1.3) + S.nos * .8, h = Math.min(dt, .05);
     C.bv += ((want - C.back) * 42 - C.bv * 10) * h; C.back = clamp(C.back + C.bv * h, -2, 2.6);
     const dx = camera.position.x - camLook.x, dz = camera.position.z - camLook.z, d = Math.hypot(dx, dz) || 1, fast = smooth(22, 75, S.v);
     /* js/90-main.js trails further and further behind the faster you go (24 m at 288 km/h, the car a dot; a passenger's camera follows more softly and trails more): pull most of that back in */
-    let b = C.back - (driving ? .1 : .16) * S.v * smooth(12, 45, S.v); if (d + b < 4) b = Math.min(0, 4 - d);
-    if (b > 0 && hitsBuilding(camera.position.x + dx / d * (b + .5), camera.position.z + dz / d * (b + .5), .6)) b = 0;
+    camRig.pull = (driving ? .1 : .16) * S.v * smooth(12, 45, S.v); let b = C.back - camRig.pull; if (d + b < 4) b = Math.min(0, 4 - d);
+    if (b > 0) b = Math.min(b, Math.max(0, camRig.spare));   /* a wall behind (js/90-main.js) */
     const j = .028 * fast + S.nos * .03;                       /* a light buzz at speed */
     C.off.set(dx / d * b + Math.sin(C.t * 41) * j, -fast * 1.1 + Math.sin(C.t * 53 + 1) * j, dz / d * b + Math.sin(C.t * 47 + 2) * j);
     const gy = groundAt(camera.position.x + C.off.x, camera.position.z + C.off.z) + .7; if (camera.position.y + C.off.y < gy) C.off.y = gy - camera.position.y;
@@ -250,16 +250,7 @@
 
   /* ---------- the switch, in the pause panel ---------- */
   function setFx(on){ fx = !!on; try { localStorage.setItem(KEY, JSON.stringify({fx})); } catch(e){} }
-  if (typeof gxRenderPause === 'function'){
-    const r0 = gxRenderPause;
-    gxRenderPause = function(){
-      r0.apply(this, arguments);
-      const b = $('#gxpBody'); if (!b) return;
-      const d = document.createElement('div'); d.className = 'gxp-sj'; d.id = 'gxpFeel'; d.innerHTML = '<span>开车特效（镜头晃动、速度线）</span>';
-      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn'; const put = () => { btn.textContent = fx ? '开' : '关'; btn.setAttribute('aria-pressed', String(fx)); }; put();
-      btn.addEventListener('click', () => { setFx(!fx); put(); }); d.appendChild(btn);
-      const h = b.querySelector('h3'); h ? b.insertBefore(d, h) : b.appendChild(d);
-    };
-  }
+  { const b = $('#gxpFeel'); if (b){ const put = () => { b.querySelector('small').textContent = fx ? '开' : '关'; b.setAttribute('aria-pressed', String(fx)); }; put();
+      b.title = '镜头晃动、速度线'; b.addEventListener('click', () => { setFx(!fx); put(); }); } }
   window.XFeel = {st:S, nw:N, get fx(){ return fx; }, setFx};
 })();

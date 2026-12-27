@@ -3,7 +3,7 @@
  * 联机时出现（XNet.online）；离线、预览版整套隐藏。数据库规则还没发布时入口照样显示，面板里说「好友功能暂时不可用」，2 分钟后自己再试。本地测试见 docs/friends.md（test/social.html 两个窗口互测，?bots&friends 本地假好友）。
  *
  *   加好友：走到别的玩家旁边按 F（手机点他头上的按钮），菜单里选「⭐ 加好友」，对方收到邀请卡（接 / 不接），接了两边都记下。
- *   好友列表：Y，或「⭐ 好友」按钮（电脑在顶上「在线 N 人」旁边，手机在「车行」「暂停」那一排），或暂停面板里的「好友」。在线 / 离线、最后上线时间、大概在哪、开着什么车；「导航过去」；「解除」。
+ *   好友列表：Y，或「⭐ 好友」按钮（电脑在顶上「在线 N 人」旁边，奶娃模式在「暂停」菜单里）。在线 / 离线、最后上线时间、大概在哪、开着什么车；「导航过去」；「解除」。
  *   大地图（M）：在线的好友是粉色星星，点一下弹小卡片，可以「导航过去」。导航时指南针和小地图指着他，走到 15 米内自动结束。
  *   上线提醒：好友上线时弹一条小提示（同一个好友 10 分钟最多一次，几个人一起上线合成一条），列表底下可以关掉。
  *
@@ -334,10 +334,10 @@
   function navTo(uid){
     if (!isFriend(uid)) return;
     if (!F.onl.has(uid)){ toast(nameOf(uid) + ' 不在线', '', 1400); return; }
-    if (mode !== 'naiwa'){ toast('去「奶娃」模式才能导航', '漫游模式没有指南针', 1800); return; }
+    if (mode !== 'naiwa'){ toast('去「奶娃」模式才能导航', '漫游模式没有箭头', 1800); return; }
     F.nav = {uid, name:nameOf(uid), t0:pnow(), lost:0};
     syncSt(); F.dirty = true;
-    toast('⭐ 导航去找 ' + F.nav.name, '跟着指南针走 · 小地图上是粉色的点', 2200);
+    toast('⭐ 导航去找 ' + F.nav.name, '跟着箭头走 · 小地图上是粉色的点', 2200);
   }
   function navTick(){
     const N = F.nav; if (!N) return;
@@ -401,18 +401,13 @@
 #frPop button{flex:1;min-height:32px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:12.5px;cursor:pointer}
 #frPop button.go{background:${COL};border-color:${COL};color:#fff;font-weight:600}
 body.wd-open #frPanel,body.arc-in #frPanel,body.arc-in #frBtn{display:none!important}
-#frGBtn{display:none}
-#frGBtn b{color:${COL};margin-left:3px}
-#frGBtn.on{border-color:${COL}}
 /* phones: the top strip is full (mode tabs, 在线 N 人, weather), so the button sits with 车行 and 暂停 instead */
 @media (max-width:760px){
   #frPanel{bottom:auto;top:calc(var(--safe-t,0px) + 66px);max-height:calc(100% - 250px)}
 }
 @media (max-width:760px),(max-height:520px){
   #frBtn{display:none!important}
-  #frGBtn:not([hidden]){display:inline-flex;align-items:center;justify-content:center}
 }
-@media (max-width:560px){ body.naiwa #gstat #frGBtn{grid-column:2 / 3;justify-self:end} }
 @media (max-height:520px){ #frPanel{bottom:auto;top:calc(var(--safe-t,0px) + 54px);max-height:calc(100% - 70px)} }
 @media (pointer:coarse){ #frPanel kbd{display:none} }`; document.head.appendChild(st); }
 
@@ -422,28 +417,18 @@ body.wd-open #frPanel,body.arc-in #frPanel,body.arc-in #frBtn{display:none!impor
   { const on = document.getElementById('online'); if (on && on.parentNode) on.parentNode.insertBefore(btn, on.nextSibling); else { btn.style.cssText = 'position:fixed;top:8px;right:8px;z-index:6'; document.body.appendChild(btn); } }
   btn.addEventListener('pointerdown', e => e.stopPropagation());
   btn.addEventListener('click', e => { e.stopPropagation(); g(() => ac()); toggle(); });
-  /* phones: the same button in the row with 车行 and 暂停 */
-  const gbtn = document.createElement('button');
-  gbtn.type = 'button'; gbtn.className = 'btn gbtn'; gbtn.id = 'frGBtn'; gbtn.hidden = true;
-  { const gb = document.getElementById('garageBtn') || document.getElementById('gxPauseBtn'); if (gb && gb.parentNode) gb.parentNode.insertBefore(gbtn, gb); }   // 排在车行前面：手机竖屏时同一行（车行、暂停占后两格）
-  gbtn.addEventListener('pointerdown', e => e.stopPropagation());
-  gbtn.addEventListener('click', e => { e.stopPropagation(); g(() => ac()); toggle(); });
+  /* playing 奶娃: the 好友 button of the pause menu (index.html, js/ui-hud.js) */
+  const pill = document.getElementById('gxpFriends');
   let btnKey = '';
   function renderBtn(){
     const n = F.onl.size, key = F.on + ':' + F.down + ':' + n + ':' + F.list.size;
     if (key === btnKey) return; btnKey = key;
-    btn.hidden = gbtn.hidden = pill.hidden = !shown();
+    btn.hidden = pill.hidden = !shown();
     btn.innerHTML = n ? `⭐ 好友 <b>${n}</b>` : '⭐ 好友';
-    gbtn.innerHTML = n ? `⭐ 好友<b>${n}</b>` : '⭐ 好友';
+    pill.querySelector('small').textContent = n ? `${n} 个在线` : '';
     btn.title = F.list.size ? `好友 ${F.list.size} 个，${n} 个在线（Y）` : '好友（Y）';
-    gbtn.setAttribute('aria-label', F.list.size ? `好友：${F.list.size} 个，${n} 个在线` : '好友');
   }
 
-  /* the pause panel: a pill in its header, like the game guide's (js/ui-guide.js) */
-  const pill = document.createElement('button');
-  pill.type = 'button'; pill.className = 'gd-pill'; pill.id = 'gxpFriends'; pill.hidden = true; pill.textContent = '⭐ 好友';
-  pill.style.marginLeft = '6px';
-  { const head = document.querySelector('#gxpause .shop-h'); if (head) head.appendChild(pill); }
   pill.addEventListener('click', () => { if (gx.paused) g(() => gx.togglePause()); open(); });
 
   const panel = document.createElement('div');
@@ -499,9 +484,9 @@ body.wd-open #frPanel,body.arc-in #frPanel,body.arc-in #frBtn{display:none!impor
   function open(){
     if (!shown()){ toast('联机以后才能用好友', '', 1400); return; }
     if (!(mode === 'naiwa' || mode === 'walk')) return;
-    F.panel = true; panel.hidden = false; btn.classList.add('on'); gbtn.classList.add('on'); syncSt(); render();
+    F.panel = true; panel.hidden = false; btn.classList.add('on'); syncSt(); render();
   }
-  function close(){ if (!F.panel) return; F.panel = false; panel.hidden = true; btn.classList.remove('on'); gbtn.classList.remove('on'); F.confirm = null; }
+  function close(){ if (!F.panel) return; F.panel = false; panel.hidden = true; btn.classList.remove('on'); F.confirm = null; }
   function toggle(){ F.panel ? close() : open(); }
   const refocus = () => g(() => canvas.focus({preventScroll:true}));
   panel.addEventListener('click', e => {
@@ -518,7 +503,7 @@ body.wd-open #frPanel,body.arc-in #frPanel,body.arc-in #frBtn{display:none!impor
     }
     else if (b.dataset.note != null){ store.note = b.checked; save(); toast(store.note ? '好友上线会提醒你' : '不再提醒好友上线', '', 1400); }
   });
-  window.addEventListener('pointerdown', e => { if (F.panel && !e.target.closest('#frPanel,#frBtn,#frGBtn,#gxpFriends')) close(); }, true);
+  window.addEventListener('pointerdown', e => { if (F.panel && !e.target.closest('#frPanel,#frBtn,#gxpFriends')) close(); }, true);
   window.addEventListener('keydown', e => {
     if (!shown() || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const tg = e.target && e.target.tagName; if (tg === 'INPUT' || tg === 'TEXTAREA' || document.querySelector('dialog[open]') || g(() => XMini.inside, false)) return;

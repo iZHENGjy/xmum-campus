@@ -34,7 +34,15 @@ const DESTS = infos.filter(i => ['宿舍', '教学', '主楼', '二期', '交流
 let money = 0, deliveries = 0;
 const mission = {on:false, from:null, to:null, t:0, limit:0};
 const DELIV_EASE = 1.35;   /* delivery time limits are 35% longer than before (players found them too tight); pay is unchanged */
-const missionEl = $('#mission'), moneyEl = $('#money');
+const moneyEl = $('#money');
+/* what is going on right now (a delivery, a race, a heist…), in one line. Every activity writes its own line here each frame; js/ui-goal.js
+   shows it on the goal bar and wipes it, so an empty line means "nothing going on". .sub is the small second line; writing textContent clears it.
+   It used to be a row in the wallet panel, hence the element-like names */
+const missionEl = (() => {
+  const cls = new Set(); let text = '';
+  return {sub:'', get textContent(){ return text; }, set textContent(v){ text = String(v); this.sub = ''; }, wipe(){ text = this.sub = ''; cls.clear(); },
+    classList:{add:c => cls.add(c), remove:c => cls.delete(c), contains:c => cls.has(c), toggle(c, on){ (on == null ? !cls.has(c) : on) ? cls.add(c) : cls.delete(c); }}};
+})();
 /* story chapter 1 for a new player (js/89-quest.js): only the tutorial is on the map; races, heists, dorms, the arcade… come with the car keys */
 const qCalm = () => !!(window.XQuest && XQuest.calm && XQuest.calm());
 /* the story has a step on that is not a delivery: the delivery hints (the idle line, the compass to the nearest pick-up) step aside for it */
@@ -43,14 +51,18 @@ const qDeliv = () => { if (!window.XQuest || !XQuest.ready || XQuest.ph !== 'ste
 const qStep = () => { if (!window.XQuest || !XQuest.ready || XQuest.ph === 'done' || XQuest.state.quiet === 'all' || XQuest.state.hideQ) return null; const s = XQuest.step && XQuest.step(); return s && !/deliv/.test(s.id) ? s : null; };
 /* one order from this pick-up: rush = less time, more pay; far ones carry a distance fee (RM 4 per 100 m), so the three on the card are really worth different money.
    est is what it pays if you drive it at an ordinary pace */
+/* how far it is by car: the length of the route the car can take (js/ui-road-arrow.js), or 0 when there is none to be found */
+const drivenM = (ax, az, bx, bz) => window.XRoadArrow && XRoadArrow.dist ? XRoadArrow.dist(ax, az, bx, bz) : 0;
+/* the distance an order on campus is timed and paid by: the drive over 1.3 (on the old map the drive was 1.3 × the straight line, and the rates were set on straight lines) */
+const DETOUR = 1.3, orderM = (ax, az, bx, bz) => drivenM(ax, az, bx, bz) / DETOUR || Math.hypot(bx - ax, bz - az);
 function missionOrder(pk, to, rush){
-  const dist = Math.hypot(to.x - pk.x, to.z - pk.z), hot = pk === hotPk && prog.daily !== dayKey();
+  const dist = orderM(pk.x, pk.z, to.x, to.z), hot = pk === hotPk && prog.daily !== dayKey();
   const cross = typeof outCross === 'function' ? outCross(pk, to) : null;   /* through the gate: longer limit, better pay (js/89-outskirts-play.js) */
   /* DELIV_EASE: 35% more time than the pay is worked out from; the extra seconds are a cushion, not money (grace below) */
   /* story chapter 1 (js/89-quest.js): on foot, campus orders only, 1.5× the time; the extra is cushion (grace), not pay */
   const q1 = window.XQuest && XQuest.ch1Deliv() ? 1.5 : 1;
-  const base = Math.round((cross ? cross.limit : dist / 13 + 14) * (rush ? .72 : 1)), limit = Math.round(base * DELIV_EASE * q1), grace = limit - base, mult = rush ? 1.5 : 1, route = cross ? cross.route : dist;
-  const fee = route * .04, est = (25 + fee + Math.max(0, base - route / 16) * 1.2) * (hot ? 2 : 1) * (cross ? cross.mult : 1) * mult * (typeof outCred === 'function' ? outCred() : 1);
+  const base = Math.round((cross ? cross.limit : dist / 11 + 16) * (rush ? .72 : 1)), limit = Math.round(base * DELIV_EASE * q1), grace = limit - base, mult = rush ? 1.5 : 1, route = cross ? cross.route : dist * DETOUR;
+  const fee = (cross ? route : dist) * .04, est = (25 + fee + Math.max(0, base - route / 16) * 1.2) * (hot ? 2 : 1) * (cross ? cross.mult : 1) * mult * (typeof outCred === 'function' ? outCred() : 1);
   return {to, dist, route, limit, grace, hot, cross, rush:!!rush, mult, fee, est};
 }
 /* what a pick-up has on the counter right now: a short one, a long one (through the gate when there is one), and a rush order */
@@ -71,7 +83,9 @@ function startMission(pk, o){
   const {to, hot, cross} = o;
   Object.assign(mission, {on:true, from:pk, to, limit:o.limit, grace:o.grace || 0, t:0, hot, cross, mult:o.mult, fee:o.fee, rush:o.rush, stolen:false, recovered:false}); mission.t = mission.limit;
   destMark.position.set(to.x, .1, to.z); destMark.visible = true;
-  sfx.ding(); toast((hot ? '今日加急：' : o.rush ? '加急单：' : '接单：') + pk.name + ' → ' + to.name, `限时 ${mission.limit} 秒` + (hot ? ' · 今天第一单报酬翻倍' : o.rush ? ' · 时间紧，报酬 ×1.5' : cross ? ` · 跨区远单报酬 ×${cross.mult}` : driving ? '' : '，找辆车会快很多'), 3000);
+  /* where to and how long is on the goal bar (js/ui-goal.js): a notice only when there is something more to say */
+  const more = hot ? ['今日加急', '今天第一单报酬翻倍'] : o.rush ? ['加急单', '时间紧，报酬 ×1.5'] : cross ? ['跨区单', `跨区远单报酬 ×${cross.mult}`] : driving ? null : ['接到了', '找辆车会快很多'];
+  sfx.ding(); if (more) toast(more[0], more[1], 2400);
 }
 /* the card at a pick-up ring (js/89-offers.js): pick one of the orders, or skip */
 function offerMission(pk){
@@ -90,18 +104,8 @@ function updateMission(dt, px, pz){
   destMark.visible = mission.on && mode === 'naiwa';
   if (mode !== 'naiwa') return;
   refreshHot();
-  missionEl.style.display = '';
   if (!mission.on){
-    if (busy){ missionEl.classList.remove('urgent'); return; }
-    if (qStep()){ missionEl.style.display = 'none'; }   /* the quest bar under it says what to do; walking into a ring still offers orders */
-    else if (qOff){ missionEl.style.display = 'none'; return; }
-    else {
-      const off = typeof OFFER !== 'undefined' && !OFFER.on;
-      /* the story wants a delivery but orders are switched off: say how to switch them back on, in red */
-      const t = off ? (qDeliv() ? (TOUCH ? '接单关着 · 点指南针旁的「不接单」打开，才能接主线的外卖' : '接单关着 · 按 J 打开，才能接主线的外卖') : '现在不接单 · 路过光圈不弹卡片') : '到橙色光圈挑一单外卖';
-      if (missionEl.textContent !== t) missionEl.textContent = t;
-      missionEl.classList.toggle('urgent', off && qDeliv());
-    }
+    if (busy || qOff) return;
     /* near a ring the card with its orders comes up (a little before the ring, so there is time to read it while rolling in); without js/89-offers.js the order starts at once, as before */
     for (const pk of PICKUPS){
       if (c1 && pk.out) continue;
@@ -114,7 +118,8 @@ function updateMission(dt, px, pz){
   mission.t -= dt;
   const d = Math.hypot(px - mission.to.x, pz - mission.to.z);
   /* a thief can snatch the order on the way (js/89-outskirts-play.js sets mission.stolen): the clock keeps running, and it cannot be handed over until it is won back */
-  missionEl.textContent = mission.stolen ? `被抢了 ${Math.max(0, Math.ceil(mission.t))} 秒 · 追上小偷拿回来` : `${mission.from.name} → ${mission.to.name} · ${Math.max(0, Math.ceil(mission.t))} 秒 · ${Math.round(d)} 米`;
+  missionEl.textContent = mission.stolen ? '追上小偷，把外卖抢回来' : `把外卖送到${mission.to.name}`;
+  missionEl.sub = `${Math.max(0, Math.ceil(mission.t))} 秒`;
   missionEl.classList.toggle('urgent', mission.t < 10 || !!mission.stolen);
   /* out of time is out of time, even when you are standing at the door (e.g. won it back from a thief or a monkey right there) */
   if (d < 5.5 && !mission.stolen && mission.t > 0){
@@ -130,34 +135,7 @@ function updateMission(dt, px, pz){
 }
 const compass = $('#compass'), cdist = $('#cdist'), compassSvg = compass.querySelector('svg');
 let compassTgt = null;   /* where the arrow points now ({x, z, label}, null = nowhere): the big map rings it (js/ui-map-pins.js) */
-const _fw = new THREE.Vector3();
-function updateCompass(px, pz){
-  const pk = window.XGuidePick ? XGuidePick.pick(px, pz) : null;   /* what the player chose for the arrow (🎯, js/89-guide-pick.js); null = the rules below */
-  compassTgt = null;
-  if (pk && pk.x == null){ compassSvg.style.visibility = 'hidden'; cdist.textContent = pk.text || ''; return; }
-  const tgtP = mission.on ? mission.to : null, act = pk || gx.target();
-  let tx, tz, label;
-  if (act){ tx = act.x; tz = act.z; label = act.label; }
-  else if (tgtP){ tx = tgtP.x; tz = tgtP.z; label = '送到 ' + tgtP.name; }
-  else if (qStep() || (window.XQuest && XQuest.ringsOff && XQuest.ringsOff())){
-    /* a story step with no place (run, open the map, win a race, save up…): just the step, no arrow to the nearest pick-up */
-    const st = XQuest.step(); compassSvg.style.visibility = 'hidden';
-    cdist.textContent = '主线 · ' + (st ? st.text.replace(/（.*?）/g, '') : '跟着任务条走'); return;
-  }
-  else {
-    /* story chapter 1 only has campus orders: the off-campus pick-ups (Al-Hajeera, 星爸爸, KIP) would offer nothing */
-    const c1 = !!(window.XQuest && XQuest.ch1Deliv && XQuest.ch1Deliv()), qd = qDeliv();
-    let best = null, bd = 1e9; for (const pk of PICKUPS){ if (c1 && pk.out) continue; const d = Math.hypot(pk.x - px, pk.z - pz); if (d < bd){ bd = d; best = pk; } }
-    if (!best){ compassSvg.style.visibility = 'hidden'; return; }   /* no pickup to point at (or a bad position for a frame): nothing to show */
-    tx = best.x; tz = best.z; label = (qd ? '主线 · 去 ' + best.name + ' 接单' : '取餐 ' + best.name);
-  }
-  compassTgt = {x:tx, z:tz, label};
-  camera.getWorldDirection(_fw);
-  const way = window.XRoadArrow ? XRoadArrow.next(px, pz, tx, tz) : null;   /* chapter 1, in the car: along the road (js/ui-road-arrow.js) */
-  const vx = (way ? way.x : tx) - px, vz = (way ? way.z : tz) - pz, a = Math.atan2(vx, vz) - Math.atan2(_fw.x, _fw.z);
-  compassSvg.style.transform = `rotate(${-a}rad)`; compassSvg.style.visibility = '';
-  { const t = `${label} · ${Math.round(way ? way.left : Math.hypot(vx, vz))} 米`; if (cdist.textContent !== t) cdist.textContent = t; }
-}
+let updateCompass = () => {};   /* the goal bar: js/ui-goal.js */
 
 /* ---------- checkpoints ----------
  * Saved per day (Malaysia time) in localStorage 'xmum-checkin-v1' = {day, done:[names], fin, best, full}: today's check-ins

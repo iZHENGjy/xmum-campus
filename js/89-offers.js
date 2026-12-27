@@ -21,7 +21,7 @@
  *   电脑按 F 或回车接（几份时按 1 2 3 选），X 或 Esc 跳过；手机直接点卡片上的按钮。卡片不暂停游戏，也不挡路。
  *   跳过之后，要离开光圈并且过了 6 秒才会再弹。开走了卡片自动收起。
  *   车速 60 以上不弹（只是路过就不打扰）；卡片弹出来的头 0.25 秒不收按键，免得上一下 F 误接。
- *   「接单中」开关：按 J，或者点指南针旁边的小按钮。关掉以后路过任何光圈都不弹，适合只想闲逛的时候。
+ *   接单开关：按 J，或者点目标条（菜单最下面）、「暂停」里的「接单」。关掉以后路过任何光圈都不弹，适合只想闲逛的时候。
  *
  * 这个文件要排在 js/87-classroom.js 后面加载（要包 gx 的钩子），具体在哪一个 89 文件前后都行；offerJob 是运行时才调的，所以前面的文件也能用。
  */
@@ -50,12 +50,6 @@ try { OFFER.on = localStorage.getItem('xmum-offers-v1') !== '0'; } catch(e){}
 .of-opt.go{background:var(--tile);border-color:var(--tile);color:var(--on-accent)}
 .of-opt.go span,.of-opt.go span em,.of-opt.go span.risk{color:inherit}
 .of-opt.go span{opacity:.92}
-#ofTog{flex:none;display:inline-flex;align-items:center;gap:5px;min-height:26px;padding:0 9px;margin-left:2px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:12px;
-  cursor:pointer;touch-action:manipulation;white-space:nowrap}
-#ofTog::before{content:'';width:8px;height:8px;border-radius:50%;background:#2fbf6e}
-#compass svg{flex:none}
-#ofTog[aria-pressed="false"]{color:var(--muted)}
-#ofTog[aria-pressed="false"]::before{background:var(--muted);opacity:.5}
 body.op-open #offer,body.wd-open #offer,body.arc-in #offer{display:none!important}
 @media (max-width:760px){
   /* phones: over the stats panel at the top (nobody reads the wallet while choosing), so as little of the road as possible is covered */
@@ -67,8 +61,7 @@ body.op-open #offer,body.wd-open #offer,body.arc-in #offer{display:none!importan
   .of-opt b{display:inline} .of-opt span.risk{display:inline;margin-left:7px} .of-opt span{line-height:1.4}
   .of-x{min-height:34px}
 }
-@media (max-width:560px){ #ofTog{order:-1;margin:0 2px 0 0;font-size:11.5px;padding:0 7px;gap:4px} }
-@media (pointer:coarse){ #offer kbd{display:none} #ofTog{min-height:30px} }`; document.head.appendChild(st); }
+@media (pointer:coarse){ #offer kbd{display:none} }`; document.head.appendChild(st); }
 const offerEl = document.createElement('div');
 offerEl.className = 'panel'; offerEl.id = 'offer'; offerEl.hidden = true; offerEl.setAttribute('role', 'group'); offerEl.setAttribute('aria-label', '接单');
 document.body.appendChild(offerEl);
@@ -86,9 +79,9 @@ function ofPill(c){
 }
 function ofPlace(){
   if (!offerEl.classList.contains('mini')){ offerEl.style.bottom = ''; return; }
-  /* just above whatever sits under it on the right: the action buttons, and on upright phones the compass row */
+  /* just above the action buttons */
   const me = offerEl.getBoundingClientRect(); let top = 1e9;
-  for (const id of ['acts', 'compass']){
+  for (const id of ['acts']){
     const e = document.getElementById(id); if (!e || e.hidden) continue;
     const r = e.getBoundingClientRect(); if (r.height && r.right > me.left && r.left < me.right) top = Math.min(top, r.top);
   }
@@ -128,7 +121,7 @@ function offerJob(id, build){
   if (window.XQuest && (XQuest.talking || (!/^erto:/.test(id) && (XQuest.npcNear() || (XQuest.visiting && XQuest.visiting()))))) return false;
   const sk = O.skip[id];
   if (sk){ sk.seen = O.frame; ofNote('这单跳过了 · 走开一下再回来可以重新看'); return false; }
-  if (!O.on){ ofNote(TOUCH ? '现在不接单：点指南针旁的「不接单」打开' : '现在不接单：按 J 打开'); return false; }
+  if (!O.on){ ofNote(TOUCH ? '现在不接单：点一下目标条就能打开' : '现在不接单：按 J 打开'); return false; }
   if (O.cur){ if (O.cur.id !== id) return false; O.cur.seen = O.frame; if (O.cur.mini && !(O.frame % 15)) ofPlace(); return true; }
   if (driving && Math.hypot(driving.vx, driving.vz) > O.VMAX){ ofNote('慢一点才看得到单子'); return false; }
   const spec = build(); if (!spec) return false;
@@ -143,17 +136,14 @@ function offerState(id){ return OFFER.cur && OFFER.cur.id === id ? 'open' : OFFE
 function offerToggle(on){
   OFFER.on = on == null ? !OFFER.on : !!on; try { localStorage.setItem('xmum-offers-v1', OFFER.on ? '1' : '0'); } catch(e){}
   if (!OFFER.on) ofClose();
-  ofTogBtn.setAttribute('aria-pressed', String(OFFER.on)); ofTogBtn.textContent = OFFER.on ? '接单中' : '不接单'; ofTogBtn.setAttribute('aria-label', OFFER.on ? '接单中，点一下改成不接单' : '不接单，点一下改成接单中');
+  document.dispatchEvent(new Event('xmum-offers'));
   return OFFER.on;
 }
-/* the switch sits at the end of the compass chip, so it is in reach on every screen size */
-const ofTogBtn = document.createElement('button');
-ofTogBtn.type = 'button'; ofTogBtn.id = 'ofTog'; ofTogBtn.title = '接单开关（J）：关掉后路过光圈不弹接单卡片';
-compass.appendChild(ofTogBtn); offerToggle(OFFER.on);
-ofTogBtn.addEventListener('click', e => {
-  e.stopPropagation(); ac(); const on = offerToggle(); sfx.ding();
-  toast(on ? '接单中' : '不接单', on ? '走进光圈会弹出接单卡片' : '路过光圈不再弹卡片，想接单再点一下', 2200); canvas.focus({preventScroll:true});
-});
+/* the switch, from the J key, the goal menu (js/89-guide-pick.js) and the pause menu (js/ui-hud.js) */
+function offerPress(){
+  ac(); const on = offerToggle(); sfx.ding();
+  toast(on ? '接单打开了' : '接单关掉了', on ? '走进光圈会弹出接单卡片' : '路过光圈不再弹卡片，想接单再打开', 2200); return on;
+}
 offerEl.addEventListener('click', e => {
   const b = e.target.closest('[data-i]'); ac();
   if (e.target.closest('[data-open]') && OFFER.cur){ OFFER.cur.mini = false; OFFER.cur.pill = true; ofRender(OFFER.cur); canvas.focus({preventScroll:true}); return; }
@@ -166,7 +156,7 @@ offerEl.addEventListener('pointerdown', e => e.stopPropagation());
 window.addEventListener('keydown', e => {
   if (mode !== 'naiwa' || gx.paused || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || document.querySelector('dialog[open]')) return;
-  if (e.code === 'KeyJ'){ const on = offerToggle(); sfx.ding(); toast(on ? '接单中' : '不接单', on ? '走进光圈会弹出接单卡片' : '路过光圈不再弹卡片，想接单再按 J', 2200); return; }
+  if (e.code === 'KeyJ'){ offerPress(); return; }
   const c = OFFER.cur; if (!c) return;
   const i = e.code === 'KeyF' || e.code === 'Enter' ? 0 : {Digit1:0, Digit2:1, Digit3:2, Numpad1:0, Numpad2:1, Numpad3:2}[e.code];
   if (e.target.tagName === 'BUTTON' && e.code === 'Enter') return;

@@ -38,7 +38,8 @@ const ANISO = Math.min(4, renderer.capabilities.getMaxAnisotropy());
 
 /* map-pixel -> metres. Pixels refer to the campus plan (Sept 2025), enlarged 3x. North is up. */
 const SC = 0.6, CX = 980, CY = 444, D2R = Math.PI / 180;
-const P = (px, py) => [(px - CX) * SC, (py - CY) * SC];
+const planXZ = (px, py) => [(px - CX) * SC, (py - CY) * SC];   /* a point of the old plan, always in old coordinates */
+const P = (px, py) => { const p = [(px - CX) * SC, (py - CY) * SC]; return P.moved && !FRAME ? campusNew(p[0], p[1]) : p; };   /* once the campus is built (js/10-world.js) the plan's points are carried to their real places */
 const S = v => v * SC;
 
 const scene = new THREE.Scene();
@@ -199,6 +200,7 @@ class ChunkIM {
          shadow: casts, shadowFar: the far model casts too when seen from above, fill: fn(o, i) -> matrix in _cm (default: x, y, z, r, s)} */
   constructor(geo, mat, spots, o){
     o = o || {};
+    frameSpots(spots);   /* drawn inside a frame: moved with it (js/08-campus.js) */
     const n = spots.length, cell = o.cell || 150, size = o.size || 12;
     this.count = n; this.size = size; this.far = o.far || null; this.dist = o.dist || 220; this.cast = o.shadow !== false; this.castFar = !!o.shadowFar; this._vis = true;
     this.m = new Float32Array(n * 16); this.ci = new Uint16Array(n); this.li = new Uint16Array(n); this.chunks = [];
@@ -211,12 +213,12 @@ class ChunkIM {
       const c = new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2 + size / 2, (z0 + z1) / 2), rad = Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + size * 1.6;
       const im = new THREE.InstancedMesh(shareGeo(geo, new THREE.Sphere(c, rad)), mat, idx.length);
       im.castShadow = this.cast; im.receiveShadow = true; im.visible = false; im.frustumCulled = true;   /* r128 turns culling off for InstancedMesh by default */
-      scene.add(im);
+      im.userData.spots = true; scene.add(im);
       idx.forEach((i, l) => { this.ci[i] = this.chunks.length; this.li[i] = l; });
       this.chunks.push({im, idx, c, rad, near:false});
     });
     const all = this.all = new THREE.InstancedMesh(this.far || geo, o.farMat || mat, n);
-    all.frustumCulled = false; all.castShadow = false; all.receiveShadow = true; scene.add(all);
+    all.frustumCulled = false; all.castShadow = false; all.receiveShadow = true; all.userData.spots = true; scene.add(all);
     spots.forEach((s, i) => { if (o.fill) o.fill(s, i); else _cm.compose(_cp.set(s.x, s.y || 0, s.z), _cq.setFromAxisAngle(UP, s.r || 0), _cs.setScalar(s.s == null ? 1 : s.s)); this.setMatrixAt(i, _cm); });
     lodSets.push(this);
   }
@@ -258,6 +260,7 @@ let lodOverview = false;
 function updateLod(){
   const y = camera.position.y; if (lodOverview ? y < 130 : y > 160) lodOverview = !lodOverview;
   for (const s of lodSets) s.update(camera.position, lodOverview);
+  campusLod(camera.position);
 }
 
 /* ---------- facade textures: 0 teaching (rect), 1 teaching (arched), 2 dorm, 3 dorm on a red-brick base; tone 0-2 = slightly different plaster ----------
@@ -430,7 +433,7 @@ function hitsBuilding(x, z, R){
     if (c.t){ if (dx * dx + dz * dz < (c.r + R) * (c.r + R)) return true; }
     else { const lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c; if (Math.abs(lx) < c.hx + R && Math.abs(lz) < c.hz + R) return true; }
   }
-  return false;
+  return GR.hit(x, z, R);   /* parked cars, js/09-grounds.js */
 }
 /* walkable / drivable area; js/12-terrain.js widens it past the hedge and adds the hedge as a wall */
 const MAP = {x0:-600, x1:600, z0:-275, z1:262, wall:null};
@@ -886,7 +889,9 @@ function building(o){
     if (end){ tbox(deco, cd, .35, cw, w / 2 + cd / 2, yc, 0, TRIM); tbox(deco, .2, .5, cw, w / 2 + cd - .1, yc - .25, 0, TRIM2); tbox(deco, .5, 3.3, cw + 1.2, w / 2 + .25, y0 + 1.65, 0, BALC2); }
     else { tbox(deco, cw, .35, cd, 0, yc, d / 2 + cd / 2, TRIM); tbox(deco, cw, .5, .2, 0, yc - .25, d / 2 + cd - .1, TRIM2); tbox(deco, cw + 1.2, 3.3, .5, 0, y0 + 1.65, d / 2 + .25, BALC2); }
   }
-  if (o.extra) o.extra(deco);   /* extra trim from the caller, in this building's own coordinates (crossB: the masts of the aviation lights) */
+  /* extra parts from the caller, in this building's own coordinates (crossB: the masts of the aviation lights; A3: its back). solid(): a wall or column that only collides once the
+     scenery is placed (LATE_COLS), so nothing that was scattered moves */
+  if (o.extra) o.extra(deco, {wq, g, parts, solid:(lx, lz, hx, hz) => { const u = x + lx * Math.cos(rot) + lz * Math.sin(rot), v = z - lx * Math.sin(rot) + lz * Math.cos(rot), c = hz ? addBox(u, v, hx, hz, rot) : addCircle(u, v, hx); c.dead = true; LATE_COLS.push([c, undefined, st]); }});
   const mk = (geo, mat, shadow) => { const m = new THREE.Mesh(geo, mat); m.castShadow = shadow !== false; m.receiveShadow = true; g.add(m); parts.push(m); return m; };
   /* white gable walls and their dark round vents go into the trim mesh */
   roofs.wall.forEach(g2 => deco.push(geoTint(g2, '#f4f0e8'))); roofs.vent.forEach(g2 => deco.push(geoTint(g2, '#5a5550')));

@@ -3,11 +3,11 @@
  *
  * 状态和规则在 js/89-quest.js（window.XQuest），数据在 js/89-quest-data.js（window.XQD）。这里只画。样式在 css/style.css 的「主线」一段（q- 前缀）。
  * 原则（docs/quests.md「怎么展示、怎么引导」）：不另开面板、不挡视线，都放在玩家熟悉的位置；正在送单或比赛时主线让位。
- *   任务条：右上角钱包面板，送单那一行下面多一行「主线 1/7 · 走到 A3 大台阶 · 1/9」，点一下打开日记。
+ *   这一步写在目标条上（js/ui-goal.js）；日记从「暂停」或目标条的菜单打开。
  *   操作提示：电脑在屏幕下方写按键；手机不写按键，对应的按钮闪一圈黄边。做完就消失。
  *   对话框：屏幕下方，左边头像，右边名字和一句话；空格 / 回车 / F / 点一下翻下一句，Esc 或「跳过」直接跳完。对话时游戏不暂停，奶娃站住。
- *   手机通知：右上角，图标 + 名字 + 一句话，3 秒收起；过场、对话、比赛、被保安追的时候先攒着。
- *   指南最后一页「设置」里的开关「不显示操作提示」：只收起屏幕下方那条按键提示，任务条和指南针照常显示。 */
+ *   手机通知：左上角（手机竖屏在目标条下面），图标 + 名字 + 一句话，3 秒收起；过场、对话、比赛、被保安追的时候先攒着。
+ *   指南最后一页「设置」里的开关「不显示操作提示」：只收起屏幕下方那条按键提示，目标条照常显示。 */
 'use strict';
 (() => {
   const XQ = window.XQuest; if (!XQ) return;
@@ -17,7 +17,10 @@
   const S = () => XQ.state;
   const quiet = () => !!S().quiet || !!S().hideQ;   /* 收起主线 hides the hints, the ring and the map star too */
   const person = id => D.people[id] || (D.npcs[id] ? {name:D.npcs[id].name, icon:(D.npcs[id].short || D.npcs[id].name)[0], color:D.npcs[id].color} : {name:id, icon:'?', color:'#888'});
-  const hintText = h => h ? (TOUCH ? h.touch || '' : h.pc || '') : '';
+  /* the story's texts (js/89-quest-data.js) still name the old places: 车行, 衣橱 and the time buttons are in the pause menu now, the compass is the goal bar's arrow */
+  const place = t => String(t || '').replace(/点右上角「车行」/g, '点「暂停」里的「车行」').replace(/点右上角「奶娃衣橱」/g, '点「暂停」里的「衣橱」').replace(/点右上角的「黄昏」/g, '点「暂停」里的「黄昏」').replace(/买到的东西在任务条下面/g, '买到的东西在「暂停」里看').replace(/指南针/g, '箭头');
+  XQ.place = place;
+  const hintText = h => h ? place(TOUCH ? h.touch : h.pc) : '';
 
   /* ================= dialog box ================= */
   const box = el('div', 'panel q-talk'); box.id = 'qtalk'; box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-live', 'polite');
@@ -90,27 +93,11 @@
   ph.addEventListener('click', () => { view = null; g(() => XGuide.open('diary')); });
   XQ.on('msg', e => { phQ.push(e); phShow(); });
 
-  /* ================= the quest bar (under the delivery line in the wallet panel) ================= */
-  const bar = el('button', 'mission q-bar'); bar.type = 'button'; bar.id = 'qbar'; bar.hidden = true;
-  /* 收起主线: a small × right of the bar. The bar, the hints, the compass target, the ground ring and the map star go away until
-     the diary's switch brings them back (仓库主人：「剧情模式不要把玩家自己的探索限制太死」) */
-  const barX = el('button', 'q-barx'); barX.type = 'button'; barX.hidden = true; barX.textContent = '×'; barX.title = '收起主线（指南最后一页「设置」里可以再打开）'; barX.setAttribute('aria-label', '收起主线');
-  { const m = document.getElementById('mission'); if (m){ m.after(bar); bar.after(barX); } }
-  barX.addEventListener('click', e => { e.stopPropagation(); g(() => ac()); S().hideQ = true; XQ.save(); barSync(); hintSync(true);
-    g(() => toast('主线收起了', TOUCH ? '想再看：暂停 → 指南 → 最后一页「设置」，打开「显示主线」' : '想再看：按 P 翻到最后一页「设置」，打开「显示主线」', 3200)); });
-  bar.addEventListener('click', () => { g(() => ac()); view = null; g(() => XGuide.open('diary')); });
-  function barSync(){
-    const c = XQ.chapter(), st = XQ.step();
-    const yr = st && st.id === 'y1_end';   /* the 大一 ending after the last chapter (js/89-yearend.js) */
-    const show = mode === 'naiwa' && !S().hideQ && (yr || (!!c && S().ph !== 'done'));
-    bar.hidden = barX.hidden = !show; if (!show) return;
-    /* the × sits on the bar's line, right end (other rows get inserted after the bar, so it is placed, not flowed) */
-    { const top = bar.offsetTop + Math.max(0, (bar.offsetHeight - 22) / 2 + 3) + 'px'; if (barX.style.top !== top) barX.style.top = top; }
-    const all = XQ.steps(), i = Math.max(0, all.findIndex(s => s.id === (st && st.id))), cnt = st && st.count ? g(() => st.count(XQ.Q), null) : null;
-    const why = st ? XQ.waitWhy(st).split('。')[0] : '';   /* the bar gets the first sentence; the diary's list has the whole of it */
-    const t = yr ? '尾声 · ' + st.text : `主线 ${c.n}/${XQ.chapters.length} · ${st ? st.text.replace(/（.*?）/g, '') : ''}` + (why ? `（${why}）` : cnt ? ` ${cnt[0]}/${cnt[1]}` : st && !st.meet && !st.solo ? ` · ${i + 1}/${all.length}` : '');
-    if (bar.textContent !== t){ bar.textContent = t; bar.title = t + '（点开日记）'; }
-    bar.classList.toggle('q-bang', !!st && (st.meet || st.report));
+  /* 收起主线 (仓库主人：「剧情模式不要把玩家自己的探索限制太死」): the goal bar skips the story, the hints, the ground ring and the map star go away,
+     until the goal menu or the diary's switch brings them back. The story's line itself is on the goal bar (js/ui-goal.js) */
+  function hideStory(on){
+    S().hideQ = !!on; XQ.save(); hintSync(true);
+    if (on) g(() => toast('主线收起了', '想再看：点目标条，选「主线」', 3200));
   }
 
   /* ================= operation hints: one per step, until it is done ================= */
@@ -118,7 +105,9 @@
   let flashEl = null, hintId = '';
   function hintSync(force){
     const st = XQ.step(), onM = !!(st && st.hintOn && g(() => mission.on, false)), h = st && (onM ? st.hintOn : st.hint), busy = !box.hidden || (TOUCH && g(() => !!OFFER.cur, false)) || g(() => XCine.busy, false) || mode !== 'naiwa' || quiet() || g(() => gx.paused, false) || (S().ph !== 'steps' && !(st && st.solo));
-    const want = !busy && h && !XQ.stepDone(st.id) ? st : null;
+    /* still on the way: the goal bar says where; how to do it comes up when you get there (a new player sees it all along) */
+    const at = !onM && h && !g(() => XCh1End.first(), false) ? g(() => XQ.target(), null) : null, me = driving || nw;
+    const want = !busy && h && !XQ.stepDone(st.id) && !(at && Math.hypot(at.x - me.x, at.z - me.z) > 80) ? st : null;
     const id = want ? want.id + (onM ? ':on' : '') : '';
     if (id === hintId && !force) return;
     hintId = id;
@@ -126,7 +115,7 @@
     if (!want){ hint.hidden = true; return; }
     hint.innerHTML = hintText(h); hint.hidden = !hint.innerHTML;
     if (!hint.hidden){ hint.classList.remove('in'); void hint.offsetWidth; hint.classList.add('in'); }
-    if (TOUCH && h.flash){ flashEl = document.querySelector(h.flash); if (flashEl) flashEl.classList.add('q-flash'); }
+    if (TOUCH && h.flash){ flashEl = document.querySelector(h.flash); if (flashEl && flashEl.closest('#gxpause')) flashEl = document.getElementById('gxPauseBtn'); if (flashEl) flashEl.classList.add('q-flash'); }
   }
 
   /* ================= chapter cards, step callouts ================= */
@@ -160,8 +149,8 @@
     if (o.end){
       cardShow({tag:'主线完成', title:`第 ${c.n} 章 ${c.title}`, sub:o.got ? '奖励：' + o.got : '', ms:4600});
       const nx = XQ.chapter();
-      if (nx){ const n = D.npcs[nx.npc] || {}; setTimeout(() => cardShow({tag:'下一章', title:`第 ${nx.n} 章 · ${nx.title}`, sub:`去${nx.place || ''}找${n.name || ''}，指南针会带你去`}), 400); }
-      else setTimeout(() => cardShow({tag:'尾声', title:'期末考完了', sub:'去 A3 大台阶，大家都在等你。指南针会带你去', ms:5200}), 400);
+      if (nx){ const n = D.npcs[nx.npc] || {}; setTimeout(() => cardShow({tag:'下一章', title:`第 ${nx.n} 章 · ${nx.title}`, sub:`去${nx.place || ''}找${n.name || ''}，箭头会带你去`}), 400); }
+      else setTimeout(() => cardShow({tag:'尾声', title:'期末考完了', sub:'去 A3 大台阶，大家都在等你。箭头会带你去', ms:5200}), 400);
     }
   });
   XQ.on('side', ({s, got, quiet:q}) => { if (!q) g(() => gx.callout('✓ 支线 · ' + s.text, got ? '+' + got : '', '#ffc21a')); });
@@ -286,7 +275,7 @@
       if (isCur && !meet && now){ nowStep = all.find(s => s.id === now.id) || null; if (nowStep) rest = all.filter(s => s !== nowStep); }
       if (isCur){
         h += '<ul class="q-todo q-todoB">';
-        if (meet) h += `<li class="q-now"><span class="q-box">☐</span><div><b>去找${esc((D.npcs[c.npc] || {}).name || '')}</b><small class="q-how">在${esc(c.place || '')}，跟着指南针走，${TOUCH ? '走近了点「说话」' : '走近了按 F 说话'}</small><button type="button" class="q-goB">📍 带我去</button></div></li>`;
+        if (meet) h += `<li class="q-now"><span class="q-box">☐</span><div><b>去找${esc((D.npcs[c.npc] || {}).name || '')}</b><small class="q-how">在${esc(c.place || '')}，跟着箭头走，${TOUCH ? '走近了点「说话」' : '走近了按 F 说话'}</small><button type="button" class="q-goB">📍 带我去</button></div></li>`;
         else if (nowStep) h += item(nowStep, true);
         else if (now) h += item(now, true);   /* a step outside the chapter list (坐上你的 Myvi, the year end) */
         h += '</ul>';
@@ -308,16 +297,16 @@
   /* the three switches that used to sit under the diary: a page of their own at the end of the guide */
   function setBody(){
     const st = S();
-    let h = `<label class="q-quiet q-show"><input type="checkbox" ${st.hideQ ? '' : 'checked'}> 显示主线（任务条、指南针、地上的光圈）。想自己逛就关掉</label>`;
-    h += `<label class="q-quiet"><input type="checkbox" ${st.quiet ? 'checked' : ''}> 不显示操作提示（任务条和指南针照常显示）</label>`;
+    let h = `<label class="q-quiet q-show"><input type="checkbox" ${st.hideQ ? '' : 'checked'}> 显示主线（目标条、箭头、地上的光圈）。想自己逛就关掉</label>`;
+    h += `<label class="q-quiet"><input type="checkbox" ${st.quiet ? 'checked' : ''}> 不显示操作提示（目标条照常显示）</label>`;
     if (window.XVoice) h += `<label class="q-quiet q-voice"><input type="checkbox" ${XVoice.on ? 'checked' : ''}> 说话时「叽叽咕咕」的声音</label>`;
     return h;
   }
   function setMount(sec){
     const q = s => sec.querySelector(s);
     { const v = q('.q-voice input'); if (v) v.addEventListener('change', () => g(() => XVoice.set(v.checked))); }
-    const cb = q('.q-quiet:not(.q-show):not(.q-voice) input'); if (cb) cb.addEventListener('change', () => { S().quiet = cb.checked; XQ.save(); barSync(); hintSync(true); });
-    const sh = q('.q-show input'); if (sh) sh.addEventListener('change', () => { S().hideQ = !sh.checked; XQ.save(); barSync(); hintSync(true); });
+    const cb = q('.q-quiet:not(.q-show):not(.q-voice) input'); if (cb) cb.addEventListener('change', () => { S().quiet = cb.checked; XQ.save(); hintSync(true); });
+    const sh = q('.q-show input'); if (sh) sh.addEventListener('change', () => { S().hideQ = !sh.checked; XQ.save(); hintSync(true); });
   }
   function diaryMount(sec){
     const q = s => sec.querySelector(s);
@@ -363,19 +352,19 @@
       if (a){ const r = (st.r || 6) / 4.5; ring.position.set(a[0], g(() => groundAt(a[0], a[1]), 0) + .1, a[1]); ring.scale.set(r, 1 + Math.sin(Tm * 3) * .15, r); }
     }
     if ((syncT += dt) > .25){
-      syncT = 0; barSync(); hintSync(false); phShow(); welcomeTry();
+      syncT = 0; hintSync(false); phShow(); welcomeTry();
       if (g(() => XGuide.mapOn, false)) XQ.flag('map');
       if (g(() => XGuide.guideOn && XGuide.page >= 1, false)) XQ.flag('guide2');
     }
   }
-  XQ.on('state', () => { barSync(); hintSync(true); if (g(() => XGuide.guideOn && XGuide.pageId === 'diary', false)) XGuide.refresh(); });
+  XQ.on('state', () => { hintSync(true); if (g(() => XGuide.guideOn && XGuide.pageId === 'diary', false)) XGuide.refresh(); });
   XQ.on('diary', () => { if (g(() => XGuide.guideOn && (XGuide.pageId === 'diary'), false)) XGuide.refresh(); });
 
   /* first time in 奶娃 mode as a new player: one light hint about the diary, after the first talk */
   XQ.on('chapter', o => {
     if (!o.start || o.c.n !== 1 || g(() => localStorage.getItem('xmum-guide-tip'), '1')) return;
     try { localStorage.setItem('xmum-guide-tip', '1'); } catch(e){}
-    setTimeout(() => g(() => toast(TOUCH ? '要做的事都写在日记里' : '按 P 看日记', TOUCH ? '点钱包下面那行「主线」打开' : '要做的事、操作说明都在里面 · M 打开大地图', 3600)), 2600);
+    setTimeout(() => g(() => toast(TOUCH ? '不知道干嘛就看上面这条' : '按 P 看日记', TOUCH ? '它写着现在去哪儿、干什么。点它能换目标、翻日记' : '要做的事、操作说明都在里面 · M 打开大地图', 3600)), 2600);
   });
 
   /* ================= button guide: the step says which buttons to press (step.press, deepest first); the first one on screen
@@ -388,7 +377,9 @@
   function pressSync(){
     const st = XQ.step(), list = st && st.press && !XQ.stepDone(st.id) && S().ph === 'steps' && mode === 'naiwa' && box.hidden && !g(() => XCine.busy, false) ? st.press : null;
     let tgt = null, label = '';
-    if (list) for (const [sel, lab, only] of list){ if (only === 'touch' && !TOUCH) continue; const e = document.querySelector(sel); if (shown(e)){ tgt = e; label = lab; break; } }
+    if (list) for (const [sel, lab, only] of list){ if (only === 'touch' && !TOUCH) continue; const e = document.querySelector(sel); if (shown(e)){ tgt = e; label = lab.replace('「奶娃衣橱」', '「衣橱」'); break; } }
+    /* 车行, 衣橱: inside the closed pause menu → 「暂停」 first */
+    if (list && !tgt && !gx.paused && list.some(([sel, , only]) => { const e = !(only === 'touch' && !TOUCH) && document.querySelector(sel); return e && e.closest('#gxpause'); })){ const e = document.getElementById('gxPauseBtn'); if (shown(e)){ tgt = e; label = '先点「暂停」'; } }
     if (pressEl !== tgt){
       if (pressEl) pressEl.classList.remove('q-flash'); pressEl = tgt;
       /* the workshop list is rebuilt on every refresh: the same part comes back as a new element. Only scroll when it is a different thing */
@@ -461,5 +452,5 @@
   if (typeof openShop === 'function'){ const base = openShop; openShop = function(){ const r = base.apply(this, arguments); g(() => introShow('shop')); return r; }; }
   if (typeof tnOpen === 'function'){ const base = tnOpen; tnOpen = function(){ const r = base.apply(this, arguments); g(() => { if (tn.on) introShow('tune'); }); return r; }; }
 
-  XQ.ui = {say:sayUI, frame, card:cardShow, get talkOpen(){ return !box.hidden; }, end:talkEnd, next:talkNext};
+  XQ.ui = {hide:hideStory, say:sayUI, frame, card:cardShow, get talkOpen(){ return !box.hidden; }, end:talkEnd, next:talkNext};
 })();
