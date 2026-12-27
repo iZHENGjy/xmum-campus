@@ -184,8 +184,12 @@ const FENCE = (() => {
   api.stamp = (x, z, r, v) => { for (const p of P) if (!p.down){ const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d < r + p.L / 2) fell(p, dx / (d || 1) * v, dz / (d || 1) * v, true); } };
   function sound(k){ const a = ac(); if (!a) return; noise(.42, .3 * k, 3200, 'highpass'); noise(.28, .3 * k, 700); tone('sine', 120, 45, .2, .3 * k); for (const [f, d, v] of [[640, .5, .05], [1130, .38, .035], [1710, .3, .02]]) tone('triangle', f * (.96 + R() * .08), f * .94, d, v * k, .02 + R() * .05); }
 
+  /* 特技分：同一片围栏五分钟内只算一次，全场 20 秒内只算一次（球场围网 js/13-thin.js 一起算） */
+  let told = -1e9; const zone = new Map();
+  function tell(z, text, pts){ const t = performance.now(); if (t - told > 20000 && t - (zone.has(z) ? zone.get(z) : -1e9) > 300000){ told = t; zone.set(z, t); addStunt(text, pts); } }
+  api.kit = {sound, tell, LOW, RAM, WIDE, PUSH, BACK, AWAY, chip:o => toss(bits, Object.assign({bit:true, low:.05, spin:6 + R() * 10}, o))};
   /* ---------- a car against it: called from updateCar before it looks for walls ---------- */
-  let sndT = 0, told = -1e9; const zone = new Map();
+  let sndT = 0;
   api.ram = (c, dt, inp) => {
     c.fenceT = Math.max(0, (c.fenceT || 0) - dt); api.over = false;
     const v = Math.hypot(c.vx, c.vz), reach = c.T.L / 2 + 1 + v * dt; if (!cell(c.x, c.z) && !cell(c.x + c.vx * dt, c.z + c.vz * dt)) return;
@@ -206,8 +210,7 @@ const FENCE = (() => {
     if (!near) return; const pw = Math.min(1, .35 + v / 30), t = performance.now();
     if (t - sndT > 110){ sndT = t; sound(mine ? pw : pw * .4); }
     if (mine){ camShake = Math.max(camShake, first ? .3 + v / 45 : .22);
-      /* 特技分：同一片围栏五分钟内只算一次，全场 20 秒内只算一次 */
-      if (first && v >= 6){ const z = [...got][0].id / 18 | 0; if (t - told > 20000 && t - (zone.has(z) ? zone.get(z) : -1e9) > 300000){ told = t; zone.set(z, t); addStunt('撞开围栏', 60); } } }
+      if (first && v >= 6) tell([...got][0].id / 18 | 0, '撞开围栏', 60); }
   };
   /* ---------- every frame ---------- */
   let chk = 0; const fr = new THREE.Frustum(), sp = new THREE.Sphere(new THREE.Vector3(), 3);
