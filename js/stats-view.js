@@ -2,6 +2,7 @@
  * but computed in the browser straight from the database, so it is current every time it opens
  * instead of waiting for GitHub's scheduled run. Keep the two in step when changing either.
  * Reads only the public /stats and /boards paths; no login, writes nothing.
+ * stats.html?steps adds one more chart from /stats/f: how far brand-new players get (js/stats.js). It is not linked from the page.
  * /stats/h (seconds per clock hour) is read for the last 7 days only, one small node per day.
  */
 'use strict';
@@ -173,9 +174,9 @@ text{font-family:${FONT}}`;
     body += dayLabels(D, x0, bw, gap, y0 + ph + 18);
     return svg(W, H, body, `每天总游戏时长（${unit}）`, D.map((d, i) => `${d.day} ${fmtNum(vals[i])} ${unit}`).join('；'));
   }
-  function hbarPanel(x0, y0, w, title, rows, fmt){
+  function hbarPanel(x0, y0, w, title, rows, fmt, labW = 104, valW = 64){
     let out = text(x0, y0, title, 't1', 16, 'start', 700);
-    const labW = 104, valW = 64, rh = 22, gap = 12, bx = x0 + labW, bwmax = w - labW - valW;
+    const rh = 22, gap = 12, bx = x0 + labW, bwmax = w - labW - valW;
     const top = Math.max(1e-9, ...rows.map(r => r[1]));
     rows.forEach(([label, v], i) => {
       const y = y0 + 20 + i * (rh + gap), bw = Math.max(0, v / top * bwmax);
@@ -229,6 +230,29 @@ text{font-family:${FONT}}`;
     body += text(W - 24, 34, `一半的人玩了 ${med >= 60 ? (med / 60).toFixed(1) + ' 小时' : Math.round(med) + ' 分钟'} 以上`, 't1', 13, 'end', 600);
     return svg(W, HT, body, '每个玩家一共玩了多久', rows.map(([l, v]) => `${l} ${v} 人`).join('，'));
   }
+  /* ---------- ?steps: where new players leave (/stats/f) ---------- */
+  const SHOW_STEPS = /[?&]steps\b/.test(location.search);
+  const FSTEPS = [['open', '看到标题页'], ['start', '点了开始'], ['naiwa', '选了开车'], ['wake', '看完巨人开场'], ['meet', '听完小满说话'],
+                  ['car', '坐上车'], ['deliv', '送完第一单'], ['ch1', '做完第 1 章'], ['ch2', '做完第 2 章']];
+  function chartSteps(raw){
+    const all = Object.values(raw || {}).filter(p => p && isNum(p.open));
+    /* someone who reached a later step also counts for every step before it */
+    const far = p => FSTEPS.reduce((a, [k], i) => isNum(p[k]) ? i : a, 0);
+    const count = P => FSTEPS.map(([, l], i) => [l, P.filter(p => far(p) >= i).length]);
+    const phone = all.filter(p => p.d === 'm'), rest = all.filter(p => p.d !== 'm');
+    const pct = P => v => P.length ? `${v} 人 · ${Math.round(v / P.length * 100)}%` : '0 人';
+    const W = 820, H = 60 + 20 + FSTEPS.length * 34 + 16, A = count(all);
+    let drop = 1; for (let i = 1; i < A.length; i++) if (A[i - 1][1] - A[i][1] > A[drop - 1][1] - A[drop][1]) drop = i;
+    let body = text(24, 32, '新玩家走到哪一步', 't1', 16, 'start', 700);
+    if (all.length) body += text(W - 24, 32, `掉人最多：「${A[drop - 1][0]}」之后，${A[drop - 1][1] - A[drop][1]} 人`, 't1', 13, 'end', 600);
+    body += hbarPanel(24, 64, 380, `手机（${phone.length} 人）`, count(phone), pct(phone), 100, 92) +
+      hbarPanel(428, 64, 380, `电脑和平板（${rest.length} 人）`, count(rest), pct(rest), 100, 92);
+    const med = k => { const v = all.map(p => p[k]).filter(isNum).sort((a, b) => a - b); return v.length ? Math.round(v[Math.floor(v.length / 2)]) : null; };
+    const rows = FSTEPS.map(([k, l], i) => { const m = med(k); return `<tr><td>${l}</td><td>${A[i][1]}</td><td>${i ? A[i - 1][1] - A[i][1] : '–'}</td><td>${m == null ? '–' : m < 90 ? m + ' 秒' : (m / 60).toFixed(1) + ' 分钟'}</td></tr>`; }).join('');
+    return `<div class="scroll">${svg(W, H, body, '新玩家走到哪一步', A.map(([l, v]) => `${l} ${v} 人`).join('，'))}</div>` +
+      `<details open><summary>每一步的人数和时间</summary><table><thead><tr><th>步骤</th><th>走到的人</th><th>在这之前走掉</th><th>一般玩到多久</th></tr></thead><tbody>${rows}</tbody></table>` +
+      `<p class="sub">只算 v28 以后第一次来的新玩家。没连上数据库的人，还有在加载时就关掉的人，记不到。</p></details>`;
+  }
   function table(S){
     const rows = [...S.daily].reverse().map(d => `<tr><td>${d.day}</td><td>${d.new}</td><td>${d.back}</td><td>${d.extra}</td><td>${(d.sec / 60).toFixed(0)}</td></tr>`).join('');
     return `<table><thead><tr><th>日期</th><th>新玩家</th><th>回访玩家</th><th>排行榜补算</th><th>总时长（分钟）</th></tr></thead><tbody>${rows}</tbody></table>`;
@@ -252,11 +276,12 @@ text{font-family:${FONT}}`;
       hs.forEach((v, i) => { if (v) raw.h[addDays(today0, -i)] = v; });
       raw.boards = {};
       await Promise.all(BOARDS.map(async b => { try { raw.boards[b] = (await getJSON(base, 'boards/' + b)) || {}; } catch(e){ raw.boards[b] = {}; } }));
+      const steps = SHOW_STEPS ? await getJSON(base, 'stats/f').catch(() => null) : null;
       const now = Date.now(), today = dayOf(now), hm = new Date(now + MYT).toISOString().slice(11, 19);
       const S = summarize(raw, today);
       uid = 0;
       const wrap = c => `<div class="scroll">${c}</div>`;
-      out.innerHTML = tilesHTML(S, `${today} ${hm}（马来西亚时间）读取，每分钟自动刷新`) + wrap(chartDaily(S)) + wrap(chartPlaytime(S)) + wrap(chartHours(raw.h, today)) + wrap(chartPerPlayer(raw)) + wrap(chartModes(S)) +
+      out.innerHTML = tilesHTML(S, `${today} ${hm}（马来西亚时间）读取，每分钟自动刷新`) + (SHOW_STEPS ? chartSteps(steps) : '') + wrap(chartDaily(S)) + wrap(chartPlaytime(S)) + wrap(chartHours(raw.h, today)) + wrap(chartPerPlayer(raw)) + wrap(chartModes(S)) +
         `<details><summary>看具体数字</summary>${table(S)}</details>`;
       status.textContent = '';
     } catch(e){

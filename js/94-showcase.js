@@ -94,7 +94,7 @@ const SC_DEMOS = [
   {name:'霓虹之夜', value:3100, wear:'pink,detective,fedora,chain', pose:'wave', kind:'mase', paint:'mpurp', decal:'none', fit:{rim:'turbine', rimc:'gun', neon:'kit', neonc:'pink', drl:'quad', skirt:'skirt', low:'l1'}},
   {name:'火焰小钢炮', value:1200, wear:'orange,chubby,redvest,policecap', pose:'flex', kind:'myvi', paint:'tomato', decal:'flames', fit:{rim:'mesh', rimc:'black', lip:'lip', wing:'duck', exh:'dual'}},
   {name:'奶娃 07', value:900, wear:'bag', pose:'hip', kind:'p911', paint:'naiwa', decal:'xmum', fit:{}},
-  {name:'西瓜冰', value:480, wear:'blue,melon,boba', pose:'wave', kind:'myvi', paint:'stock', decal:'melon', fit:{rim:'mesh', rimc:'white'}}
+  {name:'西瓜冰', value:480, wear:'xmumblue,melon,boba', pose:'wave', kind:'myvi', paint:'stock', decal:'melon', fit:{rim:'mesh', rimc:'white'}}
 ].map((d, i) => ({uid:'demo' + i, name:d.name, kind:d.kind, look:scLook(d.paint, d.decal, tnFit(d.fit)), wear:wdLookStr(wdLookParse(d.wear)), pose:d.pose, value:d.value, demo:true}));
 
 /* ---------- state ---------- */

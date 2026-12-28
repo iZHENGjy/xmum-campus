@@ -117,6 +117,29 @@
     }).observe(gain, {childList:true});
   }
 
+  /* ---------- on a computer: the cards in the middle queue downwards instead of lying on each other ----------
+     achievement, chapter card, big stamp, parts, toast each have their own height (css/style.css). When two are up at once and would touch, the lower one
+     moves down by margin-top (their transforms belong to their own animations) and goes back when there is room again */
+  const DESK = [['gxach', 0, e => e.classList.contains('show')], ['qcard', 0, e => !e.hidden && e.classList.contains('show')], ['tnGain', 0, e => e.childElementCount > 0], ['gxcall', .5, e => !e.hidden], ['toast', .5, e => e.classList.contains('show')]]
+    .map(([id, mid, up]) => ({el:D.getElementById(id), id, mid, up, m:0}));
+  function queue(){
+    const on = !B.classList.contains('nt-on'), placed = [];
+    for (const c of DESK){
+      if (!c.el) c.el = D.getElementById(c.id); const e = c.el; if (!e) continue;
+      let m = 0;
+      if (on && c.up(e) && e.offsetHeight){
+        const h = e.offsetHeight, w = e.offsetWidth, x = e.offsetLeft - w / 2, y0 = e.offsetTop - c.m - h * c.mid; let y = y0;
+        for (const p of placed) if (x < p.x + p.w && x + w > p.x && y < p.y + p.h + 8 && y + h + 8 > p.y) y = p.y + p.h + 8;
+        m = Math.round(y - y0); placed.push({x, y, w, h}); placed.sort((a, b) => a.y - b.y);
+      } else if (on && c.m && e.offsetHeight && parseFloat(getComputedStyle(e).opacity) > .05) continue;   /* fading out: leave it where it is */
+      if (m !== c.m){ c.m = m; e.style.marginTop = m ? m + 'px' : ''; }
+    }
+  }
+  { const mo = new MutationObserver(queue); let seen = 0;
+    const watch = () => { for (const c of DESK){ const e = D.getElementById(c.id); if (e && !c.seen){ c.seen = true; seen++; mo.observe(e, {attributes:true, attributeFilter:['class', 'hidden'], childList:true}); } } };
+    watch(); const t = setInterval(() => { watch(); queue(); if (seen === DESK.length) clearInterval(t); }, 1000); setTimeout(() => clearInterval(t), 60000);
+    addEventListener('resize', queue); setInterval(() => { if (DESK.some(c => c.m)) queue(); }, 200); }
+
   addEventListener('resize', place);
   setInterval(() => { if (list.length || (call && !call.hidden)) place(); }, 300);
   window.XNote = {push, place, get list(){ return list.slice(); }};

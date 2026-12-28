@@ -87,8 +87,12 @@
 #gPickTip button:focus-visible{outline:2px solid #ffd24a}`;
   document.head.appendChild(tipSt);
   function tipHide(){ if (tipEl) tipEl.hidden = true; clearTimeout(tipT); }
+  /* on a phone a message comes in where the tip goes, and nearly every new task brings one: the tip waits until it is gone */
+  const msgUp = () => document.body.classList.contains('nt-on') && !!document.querySelector('#qphone:not([hidden])');
+  const tipSoon = n => setTimeout(() => { if (msgUp()){ if (n > 0) tipSoon(n - 1); } else tipShow(); }, 1200);
   function tipShow(){
     if (tipN >= TIP_MAX || !comp || comp.hidden || !btn.offsetParent || g(() => XCh1End.first(), false) || g(() => XCh1End.hold(), false) || g(() => XQuest.talking, false)) return false;
+    if (msgUp()) return false;
     if (!tipEl){
       tipEl = document.createElement('div'); tipEl.id = 'gPickTip'; tipEl.setAttribute('role', 'status');
       tipEl.innerHTML = '<span>点这条<b>目标</b>可以换一个：主线、外卖、今日目标、打卡点，或者关掉。</span><button type="button">知道了</button>';
@@ -120,7 +124,7 @@
     if (last){
       let fresh = false; for (const k of now) if (!last.has(k)){ fresh = true; break; }
       const calm = !g(() => XQuest.talking, false) && !g(() => XCine.busy, false) && !g(() => gx.paused, false) && !g(() => XCh1End.hold(), false) && !g(() => XCh1End.first(), false);
-      if (fresh && calm) setTimeout(tipShow, 1200);
+      if (fresh && calm) tipSoon(20);
       else if (fresh) { last = null; return; }   /* in a talk or a film: try again once it is over */
     }
     last = now;

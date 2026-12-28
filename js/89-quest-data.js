@@ -575,6 +575,11 @@ window.XQD = (() => {
         tip:'回程也是一站。新生第一次坐，让他坐窗边。',
         nudge:'KLIA 大厅南边有往下的 ERL 站台，坐车回去就行。'}
     ]});
+  /* the new student himself: he comes running up in the KLIA hall when it is time to fetch him, walks and rides with you, and is there at the station until you report back.
+     Only then (only: js/89-quest.js npcWanted); same looks as in the film that follows (js/89-cine.js endingShots) */
+  D.npcs.fresh7 = {name:'新生', short:'新生', color:'#f08a3c', only:true, klia:true, at:() => G(() => [nw.x, nw.z, 0], null),
+    follow:() => !!(window.XQuest && XQuest.ch === 7 && XQuest.state.done.c7_klia && (XQuest.ph === 'report' || (XQuest.ph === 'steps' && XQuest.step().id === 'c7_back'))),
+    get look(){ return {skin:G(() => NW.look.skin === 'orange', false) ? 'pink' : 'orange', back:'bag'}; }, shape:'std'};
   D.diary.c7_start = '小满学姐说，这次换我去接新生。我突然想起报到那天她冲我挥手的样子。';
   D.diary.c7_erl = '坐上小火车，窗外的油棕树往后跑，和来的那天一样。';
   D.diary.c7_klia = '在 KLIA 帮问讯台跑了一单，大厅好大，屋顶像一把把伞。';
@@ -758,7 +763,7 @@ window.XQD = (() => {
     chat:['拉茶要拉三尺高，泡泡才香。', '二十四小时开，半夜饿了就来。', 'Roti 要趁热吃，冷了就硬了。']};
   /* 麦当当旁边的加油站，便利店门口 */
   D.npcs.adi = {name:'阿弟', short:'阿弟', color:'#1f86c8', place:'KIP 那边的加油站', appear:5, at:[-694, 1136, Math.PI],
-    look:{skin:'blue', head:'policecap', outfit:'redvest'}, shape:'slim',
+    look:{skin:'xmumblue', head:'policecap', outfit:'redvest'}, shape:'slim',
     chat:['不能加油哦，泵是坏的，便利店可以。', '冰水要不要？天气这么热。', '晚上这条路很多人飙车，你小心。']};
   /* 第 8 章的新生：平时站在南门小满旁边，第 8 章做任务时跟着你走（js/89-quest.js 的 follow） */
   D.npcs.adou = {name:'新生阿豆', short:'阿豆', color:'#f08a3c', place:'南门', appear:8, at:campusAt([97.5, 240.5, 0]),
@@ -830,8 +835,17 @@ window.XQD = (() => {
     /* 仓库主人：「mamak到过生日的剧情衔接有点奇怪，吃完mamak突然就过生日了」. Steps can be done in any order, so for someone who had
        done the others already, the shopping list used to turn up right after the teh tarik. Now: mum mentions the birthday halfway
        through the chapter (ev_bday_mom), and before the list there is a step at the mamak where 阿明 brings it up himself. */
+    /* the birthday is the end of the chapter. The night market is shut by day, and a step that has to wait goes behind the others, so a day-time player had the
+       party first and was sent out for a durian afterwards. The birthday waits for the durian now; not for someone already in it, nor with the clock locked by day (the market would never open) */
+    const bdayWait = () => G(() => { const S = XQuest.state; return S.done.c4_durian || S.done.c4_bdaytalk || S.flags.q_bdaytalk || S.flags.q_bday || (XClock.paused && XClock.phase() === 'day') ? '' : '先去夜市挑一颗榴莲，阿明那边不急。'; }, '');
+    /* and nobody stands about until 17:00: with everything else done, the evening comes by itself */
+    { let t = 0; D.watch.push((Q, flag, dt) => {
+        const ok = G(() => XQuest.ch === 4 && XQuest.ph === 'steps' && XQuest.step().id === 'c4_durian' && XClock.phase() === 'day' && !XClock.paused && !indoorNow() && !gx.paused && !gx.busy() && !(window.XCine && XCine.busy), false);
+        t = ok ? t + dt : 0; if (t < 6) return; t = 0;
+        G(() => { XClock.set(17.1); toast('天快黑了，夜市开了', '去榴莲摊挑一颗真的猫山王', 3600); });
+      }); }
     c4.steps.push(
-      {id:'c4_bdaytalk', text:'回嘛嘛档，阿明有事找你', rm:10, isNew:true, at:() => npcAt0('aming'), r:0,
+      {id:'c4_bdaytalk', wait:bdayWait, text:'回嘛嘛档，阿明有事找你', rm:10, isNew:true, at:() => npcAt0('aming'), r:0,
         /* already shopping or past it (a save from before this step existed): it counts, nobody gets stopped halfway through the list */
         talkTo:'aming', talkFlag:'q_bdaytalk', done:Q => Q.flag('q_bdaytalk') || Q.flag('q_bday') || G(() => Object.keys(XQuest.state.flags).some(k => /^er_bday_/.test(k) && k !== 'er_bday_hb'), false),
         lines:[
@@ -842,13 +856,13 @@ window.XQD = (() => {
         ],
         hint:{pc:'回 Bell 嘛嘛档，走到阿明旁边按 <kbd>F</kbd>', touch:'回 Bell 嘛嘛档，走到阿明旁边点「说话」', flash:'#act-f'},
         tip:'阿明好像在筹划什么。'},
-      {id:'c4_shop', text:'生日火锅局：照采购单买齐东西', rm:50, isNew:true, errand:'bday', at:() => erAt('bday'), r:0,
+      {id:'c4_shop', wait:bdayWait, text:'生日火锅局：照采购单买齐东西', rm:50, isNew:true, errand:'bday', at:() => erAt('bday'), r:0,
         done:Q => Q.flag('er_bday_all'), count:() => erCount('bday'),
         hint:{pc:'走到店门口，卡片弹出来按 <kbd>F</kbd> 买下；买到的东西在任务条下面', touch:'走到店门口，点卡片买下；买到的东西在任务条下面'},
         tip:'肉片和丸子是冷冻的，买了十分钟内要送到，最后再去 KIP。水果夜市天黑才开，白天去 Bell 的鲜果蔬菜。',
         nudge:'采购单上的店：KIP 超市、DIY 五金、上校炸鸡（都在 KIP 那边），嘛嘛档、秘方蛋糕、鲜果蔬菜（都在 Bell）。'},
       /* r 5: the hint says 黄圈, and the errand itself draws nothing on the ground at the drop-off */
-      {id:'c4_party', text:'把东西送到 LY 宿舍楼下', rm:0, isNew:true, errand:'bday', at:() => erAt('bday'), r:5,
+      {id:'c4_party', wait:bdayWait, text:'把东西送到 LY 宿舍楼下', rm:0, isNew:true, errand:'bday', at:() => erAt('bday'), r:5,
         done:Q => Q.flag('q_bday'),
         hint:{pc:'到 LY 宿舍楼下的黄圈，按 <kbd>F</kbd> 送到', touch:'到 LY 宿舍楼下的黄圈，点卡片送到'},
         tip:'大家都在楼上等着了。'}

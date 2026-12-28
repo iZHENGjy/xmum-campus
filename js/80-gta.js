@@ -119,6 +119,8 @@ function busted(){
   [nw.x, nw.z] = campusNew(110, 204); nw.y = groundAt(nw.x, nw.z); nw.state = 'idle'; nw.h = Math.PI; camYaw = 0;
   sfx.fail(); toast('被保安抓住了', fine > .005 ? `罚款 RM ${fine.toFixed(2)}，警戒解除` : '没钱罚，警告一次，警戒解除', 2800);
 }
+/* how fast the patrol cars go at 1–5 stars (times CAR_T.patrol). At 112 km/h from the first star on nobody ever got away by driving; now two stars can be outrun by driving well, five can not */
+const COP_PACE = [.8, .8, .86, .95, 1.1, 1.22], COP_LOSE = 110, COP_LOSE_WOODS = 60;   /* metres from the nearest patrol car at which they lose you (js/ui-guide.js says the numbers) */
 function updateChase(dt){
   /* hiding indoors (a classroom, the dorm: indoorNow() in js/40-vehicles.js): the patrol cars wait at that building's door and cannot arrest you */
   const indoor = indoorNow() && indoorDoor();
@@ -151,7 +153,7 @@ function updateChase(dt){
   spawnCd -= dt;
   if (active.length < Math.min(4, stars) && spawnCd <= 0){ spawnChaser(tx, tz); spawnCd = 2.5 - .4 * lv; }
   let minD = 1e9;
-  const boost = (stars >= 4 ? 1.22 : 1) + (stars >= 3 ? .04 * lv : 0);
+  const boost = COP_PACE[stars] + (stars >= 3 ? .04 * lv : 0);
   const pvx = driving ? driving.vx : 0, pvz = driving ? driving.vz : 0, psp = Math.hypot(pvx, pvz);
   for (let ci = 0; ci < active.length; ci++){
     const c = active[ci];
@@ -178,7 +180,7 @@ function updateChase(dt){
     const mySp = driving ? Math.hypot(driving.vx, driving.vz) : 0;
     if (!indoor && minD < (driving ? 5.5 : 3.2) && mySp < 4) bustT += dt * (driving ? 1 : 1.6); else bustT = Math.max(0, bustT - dt);
     if (bustT > 1.5){ busted(); return; }
-    if (indoor || minD > (inForest ? 70 : 150)){ calmT += dt * (inForest ? 1.6 : 1); if (calmT > 6){ calmT = 0; heat = Math.floor(heat) - 1 + .5; if (heat < 1){
+    if (indoor || minD > (inForest ? COP_LOSE_WOODS : COP_LOSE)){ calmT += dt * (inForest ? 1.6 : 1); if (calmT > 5){ calmT = 0; heat = Math.floor(heat) - 1 + .5; if (heat < 1){
       heat = 0; despawnChasers(); const loot = window.XParts ? XParts.reward('escape', chasePeak >= 4 ? 0 : chasePeak === 3 ? 1 : chasePeak === 2 ? 2 : 3, `甩掉 ${chasePeak} 星保安`) : [];   /* 改装零件, js/93-tuning-ui.js */
       toast('甩掉了保安', (chasePeak >= 4 ? `从 ${chasePeak} 星警戒里溜了` : '警戒解除') + (loot.length ? ' · 改装：' + XParts.text(loot) : '')); sfx.ding(); if (chasePeak >= 4) unlock('escape4'); chasePeak = 0; } } }
     else calmT = 0;
@@ -251,8 +253,9 @@ const SHOP = [
   {kind:'rr',    name:'劳斯来斯',     desc:'又长又稳又抗撞，奶娃坐进去像老板', price:3000, color:'#2b2b2e'}
 ];
 const owned = new Set(); let myCar = null;
+/* achSaved too: a save before every file has registered its achievements (the bay refund in js/93-tuning-ui.js) must not drop the late ones */
 function saveGame(){ try { localStorage.setItem('xmum-gta-v1', JSON.stringify({money, owned:[...owned], stunt:stunt.total, my:myCar ? myCar.kind : null,
-  up:prog.up, ach:prog.ach, best:prog.best, life:prog.life, daily:prog.daily})); } catch(e){} }
+  up:prog.up, ach:Object.assign({}, achSaved, prog.ach), best:prog.best, life:prog.life, daily:prog.daily})); } catch(e){} }
 const fmtRM = v => 'RM ' + (v >= 100 ? Math.floor(v).toLocaleString() : v.toFixed(2));   /* HUD wallet: no decimals once it is 100+ */
 function moneyChanged(){ moneyEl.textContent = fmtRM(money); saveGame(); }
 /* ---------- 总资产 (net worth) = cash + everything bought, at the price it cost new ----------
